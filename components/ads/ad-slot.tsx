@@ -11,26 +11,42 @@ import { classesVisibilite, type FormeEncart } from "@/components/ads/cadres";
 import { AdBanner } from "@/components/ads/ad-banner";
 import { AdCarousel } from "@/components/ads/ad-carousel";
 import { PartnerWall } from "@/components/ads/partner-wall";
+import { BadgeParrainage } from "@/components/ads/badge-parrainage";
+import { SponsorBadge, type Formulation, type Sponsor, type TonBadge } from "@/components/ads/sponsor-badge";
 import { BandeauPartenaires, HouseAd, maisonsDisponibles } from "@/components/ads/house-ads";
 
 const pourLangue = (pubs: PubliciteAffichee[], lang: Langue) => pubs.filter((p) => p.langue === "TOUTES" || p.langue === (lang === "fr" ? "FR" : "EN"));
+
+const FORMES: Partial<Record<ConfigEmplacement["type"], Exclude<FormeEncart, "billboard">>> = { banner: "banner", rectangle: "rectangle", halfpage: "halfpage" };
+// HP-04 et ART-03 n'ont pas de campagne interne : sans annonceur, la colonne reste telle quelle.
 
 export async function AdSlot({
   code,
   lang,
   decalage = 0,
+  cible,
   className,
 }: {
   code: CodeEmplacement;
   lang: Langue;
   /** Différencie plusieurs encarts du même emplacement sur une page (campagne et repli différents). */
   decalage?: number;
+  /** RUB-02 : rubrique de la page (« rubrique:<slug> »). */
+  cible?: string;
   className?: string;
 }) {
   const conf: ConfigEmplacement = adSlots[code];
-  if (!conf.emplacement) return null; // emplacement des phases suivantes, pas encore en service
-  const pubs = pourLangue((await getPublicites())[conf.emplacement], lang);
+  if (!conf.emplacement || conf.type === "sponsor") return null; // parrainages : <SponsorSlot>
+  const toutes = await getPublicites();
+  let pubs = pourLangue(toutes[conf.emplacement], lang);
   const visibilite = classesVisibilite(conf.formats);
+
+  if (conf.emplacement === "RUBRIQUE_LISTE") {
+    // Exclusivité : une rubrique parrainée n'affiche que les bannières qui la ciblent (celles de son sponsor).
+    const ciblees = pubs.filter((p) => p.cible === cible);
+    const parrainee = toutes.PARRAINAGE.some((p) => p.cible === cible);
+    pubs = ciblees.length || parrainee ? ciblees : pubs.filter((p) => !p.cible);
+  }
 
   if (conf.type === "logos") {
     const repli = maisonsDisponibles(conf.maisons).length ? <BandeauPartenaires lang={lang} /> : null;
@@ -52,10 +68,43 @@ export async function AdSlot({
     );
   }
 
-  const forme: Exclude<FormeEncart, "billboard"> = conf.type === "rectangle" ? "rectangle" : "banner";
+  const forme = FORMES[conf.type] ?? "banner";
   const maisons = maisonsDisponibles(conf.maisons);
   const maison = maisons.length ? maisons[decalage % maisons.length] : null;
   const repli = maison ? <HouseAd maison={maison} forme={forme} lang={lang} className={cn(visibilite, className)} /> : null;
   if (!pubs.length) return repli;
   return <AdBanner pubs={pubs} forme={forme} decalage={decalage} repli={repli} className={cn(visibilite, className)} />;
+}
+
+/**
+ * SponsorSlot — mention « présenté par » d'un bloc (HP-03, HP-06, HP-08, HP-09, RUB-01).
+ * Campagne PARRAINAGE du back-office ciblant ce bloc ; à défaut, sponsor fixe saisi sur la rubrique ;
+ * sinon rien (pas de campagne interne pour un parrainage).
+ */
+export async function SponsorSlot({
+  code,
+  cible,
+  lang,
+  wording,
+  ton,
+  bandeau,
+  fixe,
+  className,
+}: {
+  code: Extract<CodeEmplacement, "HP-03" | "HP-06" | "HP-08" | "HP-09" | "RUB-01">;
+  cible: string;
+  lang: Langue;
+  wording?: Formulation;
+  ton?: TonBadge;
+  bandeau?: boolean;
+  /** Sponsor saisi sur la fiche de la rubrique (back-office › Rubriques). */
+  fixe?: Sponsor | null;
+  className?: string;
+}) {
+  const conf: ConfigEmplacement = adSlots[code];
+  const repli = fixe ? <SponsorBadge sponsor={fixe} wording={wording} ton={ton} bandeau={bandeau} lang={lang} className={className} /> : null;
+  if (conf.emplacement !== "PARRAINAGE") return repli;
+  const pubs = pourLangue((await getPublicites()).PARRAINAGE, lang).filter((p) => p.cible === cible);
+  if (!pubs.length) return repli;
+  return <BadgeParrainage pubs={pubs} wording={wording} ton={ton} bandeau={bandeau} className={className} repli={repli} />;
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { CarteArticle } from "@/lib/data";
 import { dico, lien, type Langue } from "@/lib/i18n";
@@ -20,8 +21,18 @@ export function EnTetePage({ surtitre, titre, description }: { surtitre?: string
   );
 }
 
-/** Liste d'articles : le premier en grand, les suivants en cartes horizontales. */
-export function ListeArticles({ articles, lang, miseEnAvant = true }: { articles: CarteArticle[]; lang: Langue; miseEnAvant?: boolean }) {
+/** Liste d'articles : le premier en grand, les suivants en cartes horizontales. `encart` : après le 6e article (RUB-02). */
+export function ListeArticles({
+  articles,
+  lang,
+  miseEnAvant = true,
+  encart,
+}: {
+  articles: CarteArticle[];
+  lang: Langue;
+  miseEnAvant?: boolean;
+  encart?: React.ReactNode;
+}) {
   if (articles.length === 0) return <p className="py-10 text-center text-texte-doux">{dico(lang).aucunArticle}</p>;
   const [premier, ...autres] = miseEnAvant ? articles : [null, ...articles];
   return (
@@ -34,9 +45,13 @@ export function ListeArticles({ articles, lang, miseEnAvant = true }: { articles
       <ul className="divide-y divide-ligne">
         {autres.map((a, i) =>
           a ? (
-            <Apparition as="li" key={a.id} delai={Math.min(i, 4) * 0.05} className="py-6 first:pt-0">
-              <CarteHorizontale article={a} lang={lang} />
-            </Apparition>
+            <Fragment key={a.id}>
+              <Apparition as="li" delai={Math.min(i, 4) * 0.05} className="py-6 first:pt-0">
+                <CarteHorizontale article={a} lang={lang} />
+              </Apparition>
+              {/* Rang de l'article dans la page : la carte mise en avant compte comme le 1er. */}
+              {encart && i + (miseEnAvant ? 2 : 1) === 6 && <li className="py-6">{encart}</li>}
+            </Fragment>
           ) : null,
         )}
       </ul>

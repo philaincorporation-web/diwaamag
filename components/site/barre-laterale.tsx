@@ -6,7 +6,7 @@ import { dico, formatDate, lien, type Langue } from "@/lib/i18n";
 import { CarteClassement, TitreBloc } from "@/components/site/cartes";
 import { FormulaireNewsletter } from "@/components/site/interactifs";
 import { DetailMeteo } from "@/components/site/meteo";
-import { AdSlot } from "@/components/ads/ad-slot";
+import { AdSlot, SponsorSlot } from "@/components/ads/ad-slot";
 import { IconeMarque } from "@/components/site/reseaux";
 import { imageOptimisable } from "@/lib/images";
 
@@ -67,6 +67,8 @@ export function BlocMeteo({ lang }: { lang: Langue }) {
       <h2 id="bloc-meteo" className="mb-4 flex items-center gap-2 font-titre text-xl uppercase text-encre">
         <CloudSun className="size-5 text-or" aria-hidden /> {dico(lang).meteo}
       </h2>
+      {/* HP-03 — météo présentée par */}
+      <SponsorSlot code="HP-03" cible="meteo" lang={lang} className="-mt-2 mb-4" />
       <DetailMeteo />
     </section>
   );
@@ -119,8 +121,21 @@ export async function BlocMotsCles({ lang }: { lang: Langue }) {
 /**
  * `pubMobile` : false quand la page affiche déjà HP-02 dans son flux sur mobile et tablette
  * (accueil : après le 3e article) ; l'encart de la colonne n'est alors rendu que sur ordinateur.
+ * `demiPage` : half-page HP-04 (accueil), ordinateur uniquement.
  */
-export function BarreLaterale({ lang, numero = true, meteo = false, pubMobile = true }: { lang: Langue; numero?: boolean; meteo?: boolean; pubMobile?: boolean }) {
+export function BarreLaterale({
+  lang,
+  numero = true,
+  meteo = false,
+  pubMobile = true,
+  demiPage = false,
+}: {
+  lang: Langue;
+  numero?: boolean;
+  meteo?: boolean;
+  pubMobile?: boolean;
+  demiPage?: boolean;
+}) {
   return (
     <aside className="space-y-12">
       <BlocPlusLus lang={lang} />
@@ -129,6 +144,8 @@ export function BarreLaterale({ lang, numero = true, meteo = false, pubMobile = 
       {meteo && <BlocMeteo lang={lang} />}
       <BlocNewsletter lang={lang} />
       <BlocWhatsApp lang={lang} />
+      {/* HP-04 — half-page 300 × 600, sous la newsletter (ordinateur) */}
+      {demiPage && <AdSlot code="HP-04" lang={lang} />}
       {numero && <BlocNumero lang={lang} />}
       <BlocMotsCles lang={lang} />
     </aside>

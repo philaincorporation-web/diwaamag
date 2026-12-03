@@ -6,7 +6,7 @@ import { exigerAdmin } from "@/lib/admin";
 import { dateHeure } from "@/lib/format";
 import { imageOptimisable } from "@/lib/images";
 import { cn } from "@/lib/cn";
-import { EMPLACEMENTS_PUB } from "@/lib/publicite-emplacements";
+import { EMPLACEMENTS_PUB, libelleCible } from "@/lib/publicite-emplacements";
 import { basculerPublicite, marquerDemandeAnnonceur, reinitialiserStatsPublicite, supprimerDemandeAnnonceur, supprimerPublicite } from "@/lib/actions/publicites";
 import { Carte, EnTeteAdmin, Vide } from "@/components/admin/presentation";
 import { BoutonAction } from "@/components/admin/ui";
@@ -47,10 +47,11 @@ const OFFRES: Record<string, string> = {
 
 export default async function PagePublicites() {
   await exigerAdmin();
-  const [pubs, demandes, medias] = await Promise.all([
+  const [pubs, demandes, medias, rubriques] = await Promise.all([
     prisma.publicite.findMany({ orderBy: [{ actif: "desc" }, { creeLe: "desc" }] }),
     prisma.demandeAnnonceur.findMany({ orderBy: [{ traitee: "asc" }, { creeLe: "desc" }], take: 100 }),
     prisma.media.findMany({ orderBy: { creeLe: "desc" }, take: 120, select: { id: true, url: true, type: true, texteAlternatif: true, legende: true } }),
+    prisma.rubrique.findMany({ orderBy: [{ famille: "asc" }, { ordre: "asc" }], select: { slug: true, nom: true } }),
   ]);
   const maintenant = instantPresent();
   const enLigne = pubs.filter((p) => statut(p, maintenant).libelle === "En ligne");
@@ -62,7 +63,7 @@ export default async function PagePublicites() {
     <>
       <EnTeteAdmin
         titre="Publicités"
-        description="Campagnes des annonceurs : bannières, mur des partenaires et newsletter. Chaque bannière est signalée « Publicité » ; affichages et clics sont comptés pour les bilans."
+        description="Campagnes des annonceurs : bannières, half-pages, parrainages de blocs (« présenté par »), mur des partenaires et newsletter. Chaque bannière est signalée « Publicité » ; affichages et clics sont comptés pour les bilans."
         actions={
           <>
             <a href="/api/admin/publicites.csv" className={classesBouton.secondaire}>
@@ -90,7 +91,7 @@ export default async function PagePublicites() {
       </dl>
 
       <Carte titre="Nouvelle campagne" className="mb-8">
-        <FormulairePublicite medias={medias as MediaLeger[]} />
+        <FormulairePublicite medias={medias as MediaLeger[]} rubriques={rubriques} />
       </Carte>
 
       <Carte titre={`Campagnes (${pubs.length})`} className="mb-8">
@@ -124,6 +125,7 @@ export default async function PagePublicites() {
                     imageMobileUrl: p.imageMobileUrl ?? "",
                     imageAltEn: p.imageAltEn ?? "",
                     langue: p.langue,
+                    cible: p.cible ?? "",
                     lien: p.lien,
                     debut: jour(p.debut),
                     fin: jour(p.fin),
@@ -144,7 +146,10 @@ export default async function PagePublicites() {
                         </p>
                         <span className={cn("mt-1 inline-block px-2 py-0.5 text-xs font-semibold", s.classe)}>{s.libelle}</span>
                       </td>
-                      <td className="py-3 pr-3">{EMPLACEMENTS_PUB[p.emplacement].libelle}</td>
+                      <td className="py-3 pr-3">
+                        {EMPLACEMENTS_PUB[p.emplacement].libelle}
+                        {p.cible && <span className="mt-0.5 block text-xs font-semibold text-or-fonce">→ {libelleCible(p.cible, rubriques)}</span>}
+                      </td>
                       <td className="py-3 pr-3 text-xs">
                         {p.debut ? `du ${jour(p.debut)}` : "dès maintenant"}
                         <br />
@@ -155,7 +160,7 @@ export default async function PagePublicites() {
                       <td className="py-3 pr-3 text-right tabular-nums">{p.affichages ? `${((p.clics / p.affichages) * 100).toFixed(2).replace(".", ",")} %` : "—"}</td>
                       <td className="py-3">
                         <div className="flex flex-wrap gap-1">
-                          <EditionPublicite pub={edition} medias={medias as MediaLeger[]} />
+                          <EditionPublicite pub={edition} medias={medias as MediaLeger[]} rubriques={rubriques} />
                           <BoutonAction action={basculerPublicite.bind(null, p.id)} className="h-8 px-2" titre={p.actif ? "Suspendre" : "Activer"}>
                             {p.actif ? <Pause className="size-4" /> : <Play className="size-4" />}
                           </BoutonAction>

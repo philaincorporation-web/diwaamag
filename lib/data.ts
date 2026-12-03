@@ -312,10 +312,23 @@ export async function getIndexPublic() {
   return { articles, rubriques, numeros, motsCles, auteurs };
 }
 
-export type EmplacementPublicite = "HAUT_PAGE" | "ACCUEIL" | "ARTICLE_HAUT" | "ARTICLE_MILIEU" | "ARTICLE_BAS" | "BARRE_LATERALE" | "SPONSORS" | "NEWSLETTER";
+export type EmplacementPublicite =
+  | "HAUT_PAGE"
+  | "ACCUEIL"
+  | "ARTICLE_HAUT"
+  | "ARTICLE_MILIEU"
+  | "ARTICLE_BAS"
+  | "BARRE_LATERALE"
+  | "SPONSORS"
+  | "NEWSLETTER"
+  | "PARRAINAGE"
+  | "DEMI_PAGE"
+  | "RUBRIQUE_LISTE";
 export type PubliciteAffichee = {
   id: string;
   annonceur: string;
+  /** Bloc visé (parrainages, bannière des rubriques) ; null = sans ciblage. */
+  cible: string | null;
   imageUrl: string;
   imageMobileUrl: string | null;
   imageAlt: string;
@@ -338,11 +351,24 @@ export async function getPublicites(): Promise<Record<EmplacementPublicite, Publ
     where: { actif: true, OR: [{ fin: null }, { fin: { gt: new Date(Date.now() - 86_400_000) } }] },
     orderBy: { creeLe: "asc" },
   });
-  const parEmplacement = { HAUT_PAGE: [], ACCUEIL: [], ARTICLE_HAUT: [], ARTICLE_MILIEU: [], ARTICLE_BAS: [], BARRE_LATERALE: [], SPONSORS: [], NEWSLETTER: [] } as Record<EmplacementPublicite, PubliciteAffichee[]>;
+  const parEmplacement = {
+    HAUT_PAGE: [],
+    ACCUEIL: [],
+    ARTICLE_HAUT: [],
+    ARTICLE_MILIEU: [],
+    ARTICLE_BAS: [],
+    BARRE_LATERALE: [],
+    SPONSORS: [],
+    NEWSLETTER: [],
+    PARRAINAGE: [],
+    DEMI_PAGE: [],
+    RUBRIQUE_LISTE: [],
+  } as Record<EmplacementPublicite, PubliciteAffichee[]>;
   for (const p of liste) {
     parEmplacement[p.emplacement].push({
       id: p.id,
       annonceur: p.annonceur,
+      cible: p.cible,
       imageUrl: p.imageUrl,
       imageMobileUrl: p.imageMobileUrl,
       imageAlt: p.imageAlt,

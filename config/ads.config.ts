@@ -3,12 +3,14 @@
 // par appareil (absent = non rendu sur cet appareil) et une phase de déploiement.
 // Points de rupture : ceux du site (Tailwind md = 768 px, lg = 1024 px), identiques au cahier.
 
+import type { EmplacementPublicite } from "@/lib/data";
+
 export const breakpoints = { tablet: 768, desktop: 1024 } as const;
 
 export type Appareil = "desktop" | "tablet" | "mobile";
 export type FormatPub = { w: number; h: number; fluid?: boolean };
 export type TypeEmplacement = "carousel" | "banner" | "rectangle" | "halfpage" | "logos" | "sponsor";
-export type EmplacementBase = "HAUT_PAGE" | "ACCUEIL" | "ARTICLE_HAUT" | "ARTICLE_MILIEU" | "ARTICLE_BAS" | "BARRE_LATERALE" | "SPONSORS" | "NEWSLETTER";
+export type EmplacementBase = EmplacementPublicite;
 
 /** Campagne interne affichée quand l'emplacement n'est pas vendu (jamais de cadre vide). */
 export type CampagneMaison = "digiewomen-awards" | "devenir-partenaire" | "newsletter" | "whatsapp";
@@ -17,7 +19,7 @@ export type ConfigEmplacement = {
   libelle: string;
   page: "toutes" | "accueil" | "article" | "rubrique";
   type: TypeEmplacement;
-  /** Emplacement en base ; null = pas encore créé (phase 2 ou 3). */
+  /** Emplacement en base ; null = pas encore créé (phase 3). */
   emplacement: EmplacementBase | null;
   formats: Partial<Record<Appareil, FormatPub>>;
   phase: 1 | 2 | 3;
@@ -64,8 +66,8 @@ export const adSlots = {
     mobileOrder: "after-latest-3",
     phase: 1,
   },
-  "HP-03": { libelle: "Météo sponsorisée", page: "accueil", type: "sponsor", emplacement: null, formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 2 },
-  "HP-04": { libelle: "Half-page latéral", page: "accueil", type: "halfpage", emplacement: null, formats: { desktop: { w: 300, h: 600 } }, phase: 2 },
+  "HP-03": { libelle: "Météo présentée par (cible « meteo »)", page: "accueil", type: "sponsor", emplacement: "PARRAINAGE", formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 2 },
+  "HP-04": { libelle: "Half-page latéral", page: "accueil", type: "halfpage", emplacement: "DEMI_PAGE", formats: { desktop: { w: 300, h: 600 } }, phase: 2 },
   "HP-05": {
     libelle: "Bannière inter-sections 1",
     page: "accueil",
@@ -75,9 +77,9 @@ export const adSlots = {
     maisons: ["newsletter"],
     phase: 1,
   },
-  "HP-06": { libelle: "Sponsor de rubrique (accueil)", page: "accueil", type: "sponsor", emplacement: null, formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 2 },
-  // Bannière d'accueil existante (2e emplacement ACCUEIL) : conservée sur ordinateur et tablette en attendant
-  // son déplacement entre « Femmes du numérique » et « Innovation » (phase 2). Jamais rendue sur mobile.
+  "HP-06": { libelle: "Sponsor de rubrique sur l'accueil (Femmes du numérique, Innovation)", page: "accueil", type: "sponsor", emplacement: "PARRAINAGE", formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 2 },
+  // 2e bannière d'accueil (emplacement ACCUEIL, décalage 1), entre « Femmes du numérique » et « Innovation ».
+  // Ordinateur et tablette uniquement (densité mobile).
   "HP-07": {
     libelle: "Bannière inter-sections 2",
     page: "accueil",
@@ -86,8 +88,8 @@ export const adSlots = {
     formats: { desktop: BANNIERE.desktop, tablet: BANNIERE.tablet },
     phase: 2,
   },
-  "HP-08": { libelle: "Espace vidéo présenté par", page: "accueil", type: "sponsor", emplacement: null, formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 3 },
-  "HP-09": { libelle: "Newsletter offerte par", page: "accueil", type: "sponsor", emplacement: null, formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 2 },
+  "HP-08": { libelle: "Espace vidéo présenté par (cible « videos »)", page: "accueil", type: "sponsor", emplacement: "PARRAINAGE", formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 2 },
+  "HP-09": { libelle: "Newsletter offerte par (cible « newsletter »)", page: "accueil", type: "sponsor", emplacement: "PARRAINAGE", formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 2 },
   "HP-10": {
     libelle: "Mur des partenaires",
     page: "toutes",
@@ -110,7 +112,7 @@ export const adSlots = {
     maisons: ["newsletter", "whatsapp"],
     phase: 1,
   },
-  "ART-03": { libelle: "Colonne latérale sticky", page: "article", type: "halfpage", emplacement: null, formats: { desktop: { w: 300, h: 600 } }, phase: 2 },
+  "ART-03": { libelle: "Colonne latérale sticky", page: "article", type: "halfpage", emplacement: "DEMI_PAGE", formats: { desktop: { w: 300, h: 600 } }, phase: 2 },
   "ART-04": {
     libelle: "Bandeau de fin d'article",
     page: "article",
@@ -122,8 +124,16 @@ export const adSlots = {
   },
 
   // ── Rubriques ────────────────────────────────────────────────────────────────────────────
-  "RUB-01": { libelle: "Bandeau sponsor de rubrique", page: "rubrique", type: "sponsor", emplacement: null, formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 2 },
-  "RUB-02": { libelle: "Bannière dans la liste (après le 6e article)", page: "rubrique", type: "banner", emplacement: null, formats: BANNIERE, phase: 2 },
+  "RUB-01": { libelle: "Bandeau sponsor de rubrique (cible « rubrique:<slug> »)", page: "rubrique", type: "sponsor", emplacement: "PARRAINAGE", formats: { desktop: { w: 120, h: 40 }, tablet: { w: 120, h: 40 }, mobile: { w: 100, h: 34 } }, phase: 2 },
+  "RUB-02": {
+    libelle: "Bannière dans la liste (après le 6e article ; exclusivité du sponsor de la rubrique)",
+    page: "rubrique",
+    type: "banner",
+    emplacement: "RUBRIQUE_LISTE",
+    formats: BANNIERE,
+    maisons: ["newsletter"],
+    phase: 2,
+  },
 } satisfies Record<string, ConfigEmplacement>;
 
 export type CodeEmplacement = keyof typeof adSlots;

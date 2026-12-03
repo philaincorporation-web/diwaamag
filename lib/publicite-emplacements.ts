@@ -1,33 +1,78 @@
 // Emplacements publicitaires du back-office : libellés, codes du cahier des charges et formats standards
 // (module neutre, serveur et client). Les dimensions sont celles des fichiers à fournir (@2x).
 // La position et les formats d'affichage sur le site sont dans config/ads.config.ts.
+
+/** Ciblage d'une campagne : aucun, obligatoire (parrainage d'un bloc) ou facultatif (bannière des rubriques). */
+export type CiblagePub = "aucun" | "obligatoire" | "rubrique";
+
 export const EMPLACEMENTS_PUB = {
   HAUT_PAGE: {
     libelle: "HP-01 · Billboard haut de page (toutes les pages)",
     format: "ordinateur 1940 × 500 px (affiché 970 × 250) + mobile 640 × 200 px (affiché 320 × 100)",
     mobile: true,
+    ciblage: "aucun",
   },
   ACCUEIL: {
-    libelle: "HP-05 · Bannière de l'accueil, entre les sections",
+    libelle: "HP-05 / HP-07 · Bannières de l'accueil, entre les sections",
     format: "ordinateur 1456 × 180 px (affiché 728 × 90) + mobile 640 × 200 px (affiché 320 × 100)",
     mobile: true,
+    ciblage: "aucun",
   },
-  BARRE_LATERALE: { libelle: "HP-02 · Rectangle de la barre latérale", format: "600 × 500 px (affiché 300 × 250)", mobile: false },
+  BARRE_LATERALE: { libelle: "HP-02 · Rectangle de la barre latérale", format: "600 × 500 px (affiché 300 × 250)", mobile: false, ciblage: "aucun" },
+  DEMI_PAGE: {
+    libelle: "HP-04 / ART-03 · Half-page de la colonne (accueil et articles, ordinateur)",
+    format: "600 × 1200 px (affiché 300 × 600)",
+    mobile: false,
+    ciblage: "aucun",
+  },
+  PARRAINAGE: {
+    libelle: "HP-03 / 06 / 08 / 09 · RUB-01 · Parrainage d'un bloc (logo « présenté par »)",
+    format: "logo PNG transparent, 240 × 80 px (affiché 120 × 40)",
+    mobile: false,
+    ciblage: "obligatoire",
+  },
   ARTICLE_HAUT: {
     libelle: "ART-01 · Article, avant le texte",
     format: "ordinateur 1456 × 180 px (affiché 728 × 90) + mobile 640 × 200 px (affiché 320 × 100)",
     mobile: true,
+    ciblage: "aucun",
   },
-  ARTICLE_MILIEU: { libelle: "ART-02 · Article, rectangle dans le texte", format: "600 × 500 px (affiché 300 × 250)", mobile: false },
+  ARTICLE_MILIEU: { libelle: "ART-02 · Article, rectangle dans le texte", format: "600 × 500 px (affiché 300 × 250)", mobile: false, ciblage: "aucun" },
   ARTICLE_BAS: {
     libelle: "ART-04 · Article, bandeau de fin",
     format: "ordinateur 1456 × 180 px (affiché 728 × 90) + mobile 640 × 200 px (affiché 320 × 100)",
     mobile: true,
+    ciblage: "aucun",
   },
-  SPONSORS: { libelle: "HP-10 · Mur des partenaires (logo)", format: "logo PNG transparent, 400 × 160 px", mobile: false },
-  NEWSLETTER: { libelle: "Newsletter (en tête de la lettre)", format: "1200 × 300 px (affiché 600 × 150)", mobile: false },
-} as const;
+  RUBRIQUE_LISTE: {
+    libelle: "RUB-02 · Rubriques, bannière après le 6e article",
+    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + mobile 640 × 200 px (affiché 320 × 100)",
+    mobile: true,
+    ciblage: "rubrique",
+  },
+  SPONSORS: { libelle: "HP-10 · Mur des partenaires (logo)", format: "logo PNG transparent, 400 × 160 px", mobile: false, ciblage: "aucun" },
+  NEWSLETTER: { libelle: "Newsletter (en tête de la lettre)", format: "1200 × 300 px (affiché 600 × 150)", mobile: false, ciblage: "aucun" },
+} as const satisfies Record<string, { libelle: string; format: string; mobile: boolean; ciblage: CiblagePub }>;
 export type CleEmplacement = keyof typeof EMPLACEMENTS_PUB;
+
+/** Blocs parrainables hors rubriques (cible d'un PARRAINAGE). Les rubriques s'écrivent « rubrique:<slug> ». */
+export const CIBLES_BLOCS = {
+  meteo: "HP-03 · Météo (accueil)",
+  videos: "HP-08 · Espace vidéo (accueil)",
+  newsletter: "HP-09 · Newsletter (accueil) — « offerte par »",
+} as const;
+
+/** Format accepté pour une cible. */
+export const MOTIF_CIBLE = /^(meteo|videos|newsletter|rubrique:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+export const cibleRubrique = (slug: string) => `rubrique:${slug}`;
+
+/** Libellé lisible d'une cible (tableau et bilan du back-office). */
+export function libelleCible(cible: string | null, rubriques: { slug: string; nom: string }[] = []) {
+  if (!cible) return "";
+  if (cible in CIBLES_BLOCS) return CIBLES_BLOCS[cible as keyof typeof CIBLES_BLOCS];
+  const slug = cible.replace(/^rubrique:/, "");
+  return `Rubrique ${rubriques.find((r) => r.slug === slug)?.nom ?? slug}`;
+}
 
 export const LANGUES_PUB = {
   TOUTES: "Français et anglais",

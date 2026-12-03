@@ -6,8 +6,8 @@
 //   npx tsx scripts/campagnes-initiales.mts --env .env.neon    (base de production, après déploiement)
 //
 // Formats utilisés : billboard 970 × 250 avec sa version mobile 320 × 100 (HP-01), rectangle 300 × 250
-// (HP-02, ART-02). Une campagne existante sans image mobile reçoit la sienne (seul champ complété).
-// Les visuels half-page (300 × 600) et newsletter (600 × 150) sont prêts pour la phase 2.
+// (HP-02, ART-02), half-page 300 × 600 (HP-04, ART-03). Une campagne existante sans image mobile reçoit
+// la sienne (seul champ complété). Les visuels newsletter (600 × 150) ne sont pas encore utilisés.
 import { config } from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type EmplacementPub } from "../lib/generated/prisma/client.ts";
@@ -59,11 +59,6 @@ const VISUELS: Record<string, Visuel> = {
     alt: "Moov Africa Gabon Telecom : rejoignez la 5G.",
     altEn: "Moov Africa Gabon Telecom: join 5G.",
   },
-  "moov-5g-villes": {
-    ...MOOV,
-    alt: "Moov Africa : rejoignez la 5G, déjà accessible à Libreville, Akanda, Owendo et Port-Gentil.",
-    altEn: "Moov Africa: join 5G, already available in Libreville, Akanda, Owendo and Port-Gentil.",
-  },
   "moov-mia-333": {
     ...MOOV,
     alt: "Moov Africa : découvrez MIA, l'assistant IA accessible même sans Internet. Appelez MIA au 333.",
@@ -72,23 +67,31 @@ const VISUELS: Record<string, Visuel> = {
 };
 
 /** [visuel, emplacement, format du fichier, poids de rotation] */
-const CAMPAGNES: [string, EmplacementPub, "billboard" | "rectangle", number][] = [
+const CAMPAGNES: [string, EmplacementPub, "billboard" | "rectangle" | "half-page", number][] = [
   // HP-01 — billboard (avec le visuel DigieWomen Awards permanent ; 2 campagnes tirées par page)
   ["votez-maintenant", "HAUT_PAGE", "billboard", 2],
   ["moov-5g-rejoignez", "HAUT_PAGE", "billboard", 1],
   ["moov-mia-333", "HAUT_PAGE", "billboard", 1],
   ["femme-digitale", "HAUT_PAGE", "billboard", 1],
   // HP-02 — rectangle de la colonne latérale
-  ["moov-5g-villes", "BARRE_LATERALE", "rectangle", 1],
   ["jury", "BARRE_LATERALE", "rectangle", 1],
   ["dejeuner-prive", "BARRE_LATERALE", "rectangle", 1],
   // ART-02 — rectangle dans le texte des articles
   ["moov-mia-333", "ARTICLE_MILIEU", "rectangle", 1],
   ["votez-maintenant", "ARTICLE_MILIEU", "rectangle", 1],
   ["femme-digitale", "ARTICLE_MILIEU", "rectangle", 1],
+  // HP-04 / ART-03 — half-page de la colonne (accueil, articles), ordinateur
+  ["votez-maintenant", "DEMI_PAGE", "half-page", 2],
+  ["femme-digitale", "DEMI_PAGE", "half-page", 1],
+  ["moov-mia-333", "DEMI_PAGE", "half-page", 1],
 ];
 
-const CODES: Partial<Record<EmplacementPub, string>> = { HAUT_PAGE: "HP-01", BARRE_LATERALE: "HP-02", ARTICLE_MILIEU: "ART-02" };
+/** Visuels animés (public/banniere/) utilisés à la place du .jpg du dossier pubs : `visuel/format` → chemin. */
+const ANIMES: Record<string, string> = {
+  "moov-5g-rejoignez/billboard": "/banniere/banniere_moov5g_970x250.gif",
+};
+
+const CODES: Partial<Record<EmplacementPub, string>> = { HAUT_PAGE: "HP-01", BARRE_LATERALE: "HP-02", ARTICLE_MILIEU: "ART-02", DEMI_PAGE: "HP-04/ART-03" };
 
 try {
   let crees = 0;
@@ -110,7 +113,7 @@ try {
         nom: `${visuel} — ${CODES[emplacement]}`,
         annonceur: v.annonceur,
         emplacement,
-        imageUrl: `/pubs/${visuel}/${format}.jpg`,
+        imageUrl: ANIMES[`${visuel}/${format}`] ?? `/pubs/${visuel}/${format}.jpg`,
         imageMobileUrl: mobile,
         imageAlt: v.alt,
         imageAltEn: v.altEn,

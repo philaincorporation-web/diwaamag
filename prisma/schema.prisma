@@ -336,6 +336,9 @@ enum EmplacementPub {
   BARRE_LATERALE  // pavé dans la barre latérale
   SPONSORS        // mur de logos des partenaires, au-dessus du pied de page
   NEWSLETTER      // bannière en tête des lettres d'information
+  PARRAINAGE      // HP-03, HP-06, HP-08, HP-09, RUB-01 : logo « présenté par » d'un bloc (voir `cible`)
+  DEMI_PAGE       // HP-04 (colonne de l'accueil) et ART-03 (colonne sticky de l'article), 300 × 600, ordinateur
+  RUBRIQUE_LISTE  // RUB-02 : bannière après le 6e article des pages rubriques (voir `cible`)
 }
 
 enum LanguePub {
@@ -357,6 +360,9 @@ model Publicite {
   imageAltEn  String?
   /// Langue de diffusion : les deux versions du site, ou seulement /fr ou /en.
   langue      LanguePub      @default(TOUTES)
+  /// Bloc visé. PARRAINAGE : « meteo », « videos », « newsletter » ou « rubrique:<slug> » (obligatoire).
+  /// RUBRIQUE_LISTE : « rubrique:<slug> » ou vide (toutes les rubriques non parrainées).
+  cible       String?
   lien        String
   debut       DateTime?
   fin         DateTime?

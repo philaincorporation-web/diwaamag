@@ -7,8 +7,9 @@ import { prisma } from "@/lib/db";
 import { TAGS } from "@/lib/data";
 import { exigerAdmin, journaliser } from "@/lib/admin";
 import type { Etat } from "@/lib/actions/gestion";
+import { EMPLACEMENTS_PUB, MOTIF_CIBLE, type CleEmplacement } from "@/lib/publicite-emplacements";
 
-const EMPLACEMENTS = ["HAUT_PAGE", "ACCUEIL", "ARTICLE_HAUT", "ARTICLE_MILIEU", "ARTICLE_BAS", "BARRE_LATERALE", "SPONSORS", "NEWSLETTER"] as const;
+const EMPLACEMENTS = Object.keys(EMPLACEMENTS_PUB) as [CleEmplacement, ...CleEmplacement[]];
 const LANGUES = ["TOUTES", "FR", "EN"] as const;
 const adresseImage = (v: string) => /^(https:\/\/|\/)/.test(v);
 
@@ -44,13 +45,22 @@ const schema = z
       .refine((v) => v === null || adresseImage(v), "Adresse de l'image mobile invalide."),
     imageAltEn: z.string().trim().max(200).optional().transform((v) => v || null),
     langue: z.enum(LANGUES).default("TOUTES"),
+    cible: z.string().trim().max(120).optional().transform((v) => v || null),
     lien: z.string().trim().max(1000).refine((v) => /^https?:\/\//i.test(v), "Le lien doit commencer par https://"),
     debut: date(false),
     fin: date(true),
     poids: z.coerce.number().int().min(1).max(10).default(1),
     actif: z.string().optional().transform((v) => v === "on"),
   })
-  .refine((d) => !d.debut || !d.fin || d.fin > d.debut, { message: "La date de fin doit suivre la date de début.", path: ["fin"] });
+  .refine((d) => !d.debut || !d.fin || d.fin > d.debut, { message: "La date de fin doit suivre la date de début.", path: ["fin"] })
+  // Ciblage : obligatoire pour un parrainage, une rubrique (ou rien) pour la bannière des rubriques, ignoré ailleurs.
+  .transform((d) => (EMPLACEMENTS_PUB[d.emplacement].ciblage === "aucun" ? { ...d, cible: null } : d))
+  .refine((d) => EMPLACEMENTS_PUB[d.emplacement].ciblage !== "obligatoire" || d.cible, { message: "Choisissez le bloc parrainé.", path: ["cible"] })
+  .refine((d) => !d.cible || MOTIF_CIBLE.test(d.cible), { message: "Bloc ciblé invalide.", path: ["cible"] })
+  .refine((d) => EMPLACEMENTS_PUB[d.emplacement].ciblage !== "rubrique" || !d.cible || d.cible.startsWith("rubrique:"), {
+    message: "La bannière des rubriques ne peut cibler qu'une rubrique.",
+    path: ["cible"],
+  });
 
 export async function enregistrerPublicite(_: Etat, formData: FormData): Promise<Etat> {
   const admin = await exigerAdmin();
@@ -58,7 +68,7 @@ export async function enregistrerPublicite(_: Etat, formData: FormData): Promise
   if (!p.success) return { ok: false, message: p.error.issues[0]?.message ?? "Formulaire invalide." };
   const { id, ...data } = p.data;
   const pub = id ? await prisma.publicite.update({ where: { id }, data }) : await prisma.publicite.create({ data });
-  await journaliser(admin.id, id ? "MODIFICATION" : "CREATION", "Publicite", pub.id, { nom: pub.nom, annonceur: pub.annonceur, emplacement: pub.emplacement });
+  await journaliser(admin.id, id ? "MODIFICATION" : "CREATION", "Publicite", pub.id, { nom: pub.nom, annonceur: pub.annonceur, emplacement: pub.emplacement, cible: pub.cible });
   updateTag(TAGS.publicites);
   return { ok: true, message: id ? "Campagne mise à jour." : "Campagne créée." };
 }

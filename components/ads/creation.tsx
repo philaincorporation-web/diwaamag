@@ -52,19 +52,33 @@ export function Creation({
     fetchPriority: prioritaire ? ("high" as const) : ("auto" as const),
   };
   const { props: principale } = getImageProps({ ...commun, src: pub.imageUrl, width: lo, height: ha, unoptimized: !imageOptimisable(pub.imageUrl) });
-  const img = (
-    // getImageProps : balise <img> volontaire, pour servir une création distincte sur mobile (direction artistique).
-    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
-    <img {...principale} onError={onErreur} className="size-full object-cover" />
-  );
-  if (!pub.imageMobileUrl || VIDEO.test(pub.imageMobileUrl)) return img;
+  const mobile =
+    pub.imageMobileUrl && !VIDEO.test(pub.imageMobileUrl)
+      ? getImageProps({ ...commun, src: pub.imageMobileUrl, width: SOURCES[forme].mobile[0], height: SOURCES[forme].mobile[1], unoptimized: !imageOptimisable(pub.imageMobileUrl) }).props
+      : null;
 
-  const [mlo, mha] = SOURCES[forme].mobile;
-  const { props: mobile } = getImageProps({ ...commun, src: pub.imageMobileUrl, width: mlo, height: mha, unoptimized: !imageOptimisable(pub.imageMobileUrl) });
+  const rendu = (className: string, fond = false) => {
+    const img = (
+      // getImageProps : balise <img> volontaire, pour servir une création distincte sur mobile (direction artistique).
+      // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+      <img {...principale} {...(fond ? { alt: "", "aria-hidden": true, fetchPriority: "low" as const } : { onError: onErreur })} className={className} />
+    );
+    if (!mobile) return img;
+    return (
+      <picture>
+        <source media="(max-width: 767px)" srcSet={mobile.srcSet ?? mobile.src} sizes={commun.sizes} />
+        {img}
+      </picture>
+    );
+  };
+
+  if (forme !== "billboard") return rendu("size-full object-cover");
+  // Billboard : cadre moins haut que les visuels 970 × 250. La création est affichée en entier (object-contain)
+  // et les côtés sont comblés par la même image floutée (même fichier, aucun téléchargement en plus).
   return (
-    <picture>
-      <source media="(max-width: 767px)" srcSet={mobile.srcSet ?? mobile.src} sizes={commun.sizes} />
-      {img}
-    </picture>
+    <div className="relative size-full overflow-hidden">
+      {rendu("absolute inset-0 size-full scale-110 object-cover opacity-70 blur-2xl", true)}
+      {rendu("relative size-full object-contain")}
+    </div>
   );
 }

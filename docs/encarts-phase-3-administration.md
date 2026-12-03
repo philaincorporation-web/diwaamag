@@ -1,12 +1,14 @@
 # Encarts publicitaires — suite du déploiement et administration des campagnes
 
-Proposition séparée demandée par le cahier des charges (§12, livrable 6). Rien de ce qui suit n'est encore codé.
+Proposition séparée demandée par le cahier des charges (§12, livrable 6). La phase 2 est codée ; la phase 3 ne l'est pas encore.
 
 ## Point de départ (phase 1, livrée)
 
 La gestion des campagnes existe déjà en base et dans le back-office : table `Publicite` (annonceur, emplacement, image ordinateur et mobile, textes alternatifs FR / EN, langue de diffusion, lien, dates, poids, activation, compteurs d'affichages et de clics), écran **Publicités**, bilan CSV, demandes reçues depuis la page Annonceurs. La phase 3 enrichit cet existant plutôt que de le remplacer.
 
-## Phase 2 — Enrichissement
+## Phase 2 — Enrichissement (livrée le 20/11/2026)
+
+Livrée comme prévu ci-dessous, avec un écart : RUB-02 a son propre emplacement `RUBRIQUE_LISTE` (et non le seul champ `cible`), pour que ses bannières ne se mélangent pas à celles de l'accueil. HP-08 (espace vidéo), prévu en phase 3 dans la configuration, a été livré avec les autres parrainages. Migration `20261120113413_encarts_phase_2` (additive).
 
 | Emplacement | Travail | Base de données |
 |---|---|---|

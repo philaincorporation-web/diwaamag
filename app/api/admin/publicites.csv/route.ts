@@ -1,7 +1,7 @@
 // Bilan des campagnes publicitaires au format CSV (tableur), à transmettre aux annonceurs.
 import { prisma } from "@/lib/db";
 import { getAdmin, journaliser } from "@/lib/admin";
-import { EMPLACEMENTS_PUB } from "@/lib/publicite-emplacements";
+import { EMPLACEMENTS_PUB, libelleCible } from "@/lib/publicite-emplacements";
 
 const cellule = (v: string | number) => {
   const s = String(v);
@@ -12,14 +12,18 @@ const jour = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { timeZon
 export async function GET() {
   const admin = await getAdmin();
   if (!admin) return new Response("Non autorisé", { status: 401 });
-  const pubs = await prisma.publicite.findMany({ orderBy: [{ annonceur: "asc" }, { creeLe: "asc" }] });
+  const [pubs, rubriques] = await Promise.all([
+    prisma.publicite.findMany({ orderBy: [{ annonceur: "asc" }, { creeLe: "asc" }] }),
+    prisma.rubrique.findMany({ select: { slug: true, nom: true } }),
+  ]);
   const lignes = [
-    ["annonceur", "campagne", "emplacement", "debut", "fin", "active", "affichages", "clics", "taux_de_clic_%"].join(";"),
+    ["annonceur", "campagne", "emplacement", "bloc_cible", "debut", "fin", "active", "affichages", "clics", "taux_de_clic_%"].join(";"),
     ...pubs.map((p) =>
       [
         p.annonceur,
         p.nom,
         EMPLACEMENTS_PUB[p.emplacement].libelle,
+        libelleCible(p.cible, rubriques),
         jour(p.debut),
         jour(p.fin),
         p.actif ? "oui" : "non",

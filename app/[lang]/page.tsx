@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
 import { ArrowRight } from "lucide-react";
-import { getArticlesRubrique, getDernieres, getNumeros, getRubriques, getUne, getVideos, type CarteArticle } from "@/lib/data";
+import { getArticlesRubrique, getDernieres, getNumeros, getRubrique, getRubriques, getUne, getVideos, type CarteArticle } from "@/lib/data";
 import { dico, formatDate, lien, type Langue } from "@/lib/i18n";
 import { alternates, langueParams } from "@/lib/seo";
 import { CarteHorizontale, CarteMini, CarteSuperposee, CarteVerticale, TitreBloc } from "@/components/site/cartes";
@@ -11,7 +11,8 @@ import { Apparition, BandeauDefilant, CarrouselUne, OngletsRubriques } from "@/c
 import { BarreLaterale } from "@/components/site/barre-laterale";
 import { FormulaireNewsletter } from "@/components/site/interactifs";
 import { imageOptimisable } from "@/lib/images";
-import { AdSlot } from "@/components/ads/ad-slot";
+import { AdSlot, SponsorSlot } from "@/components/ads/ad-slot";
+import { cibleRubrique } from "@/lib/publicite-emplacements";
 import { EspaceVideoAfdy } from "@/components/site/espace-video-afdy";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
@@ -23,7 +24,7 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
   const lang = langueParams((await params).lang);
   const t = dico(lang);
   const une = await getUne(lang, 5);
-  const [dernieres, gabon, afrique, monde, femmes, laureates, startups, cyber, evenements, videos, numeros, rubriques] = await Promise.all([
+  const [dernieres, gabon, afrique, monde, femmes, laureates, startups, cyber, evenements, videos, numeros, rubriques, rubFemmes, rubInnovation] = await Promise.all([
     getDernieres(lang, 9, une.map((a) => a.id)),
     getArticlesRubrique("gabon", lang, 1, 4),
     getArticlesRubrique("afrique", lang, 1, 4),
@@ -36,6 +37,9 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
     getVideos(lang, 4),
     getNumeros(lang),
     getRubriques(lang),
+    // Sponsors fixes des rubriques (repli de HP-06)
+    getRubrique("femmes-du-numerique", lang),
+    getRubrique("startups-et-innovation", lang),
   ]);
   const nomRubrique = (slug: string) => rubriques.find((r) => r.slug === slug)?.nom ?? slug;
   const aCote = dernieres.slice(0, 2);
@@ -96,7 +100,7 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
             ))}
           </ul>
         </section>
-        <BarreLaterale lang={lang} meteo pubMobile={false} />
+        <BarreLaterale lang={lang} meteo pubMobile={false} demiPage />
       </div>
 
       {/* HP-05 — bannière inter-sections 1 : entre « Dernières actualités » et Gabon / Afrique / Monde */}
@@ -119,6 +123,8 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
             <div>
               <p className="font-titre text-sm uppercase tracking-[0.3em] text-or">{t.portraitsLaureates}</p>
               <h2 id="femmes" className="mt-2 font-titre text-3xl font-bold uppercase sm:text-5xl">{t.femmesDuNumerique}</h2>
+              {/* HP-06 — rubrique présentée par */}
+              <SponsorSlot code="HP-06" cible={cibleRubrique("femmes-du-numerique")} fixe={rubFemmes?.sponsor} ton="sombre" lang={lang} className="mt-3" />
             </div>
             <Link href={lien(lang, "/rubrique/femmes-du-numerique")} className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.12em] text-white/70 hover:text-or">
               {t.tousLesPortraits} <ArrowRight className="size-4" aria-hidden />
@@ -141,11 +147,16 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
         </div>
       </section>
 
+      {/* HP-07 — bannière inter-sections 2 : entre « Femmes du numérique » et « Innovation » (ordinateur et tablette) */}
+      <AdSlot code="HP-07" lang={lang} decalage={1} className="mx-auto mt-12 max-w-7xl px-4 sm:mt-16" />
+
       {/* 5. Dossiers à onglets */}
       <section className="mx-auto max-w-7xl px-4 py-10 sm:py-16" aria-labelledby="dossiers">
         <TitreBloc lang={lang}>
           <span id="dossiers">{t.innovationAgenda}</span>
         </TitreBloc>
+        {/* HP-06 — rubrique Startups et innovation présentée par */}
+        <SponsorSlot code="HP-06" cible={cibleRubrique("startups-et-innovation")} fixe={rubInnovation?.sponsor} lang={lang} className="-mt-3 mb-6" />
         <OngletsRubriques
           onglets={[
             { cle: "startups", libelle: nomRubrique("startups-et-innovation"), contenu: <GrilleTrois articles={startups.articles} lang={lang} /> },
@@ -155,9 +166,6 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
         />
       </section>
 
-      {/* Bannière d'accueil existante (future HP-07) : ordinateur et tablette uniquement */}
-      <AdSlot code="HP-07" lang={lang} decalage={1} className="mx-auto mb-16 max-w-7xl px-4" />
-
       {/* 6. Espace vidéo */}
       <section className="relative overflow-hidden bg-fond-sombre py-10 text-white sm:py-16" aria-labelledby="videos">
         <div className="absolute -left-40 top-0 size-[480px] rounded-full bg-or/10 blur-3xl" aria-hidden />
@@ -165,6 +173,8 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
           <TitreBloc sombre href="/videos" lang={lang}>
             <span id="videos">{t.espaceVideo}</span>
           </TitreBloc>
+          {/* HP-08 — espace vidéo présenté par */}
+          <SponsorSlot code="HP-08" cible="videos" wording="presente" ton="sombre" lang={lang} className="-mt-2 mb-6" />
           {/* AFDY invite à regarder sa vidéo « Comment voter », puis la présentation de l'événement */}
           <EspaceVideoAfdy />
           {videos.length > 0 && (
@@ -185,6 +195,8 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
           <div>
             <p className="font-titre text-sm uppercase tracking-[0.3em] text-noir/70">{t.newsletterMensuelle}</p>
             <h2 id="titre-newsletter" className="mt-2 font-titre text-3xl font-bold uppercase leading-none sm:text-5xl">{t.neManquezAucun}</h2>
+            {/* HP-09 — newsletter offerte par */}
+            <SponsorSlot code="HP-09" cible="newsletter" wording="offerte" ton="or" lang={lang} className="mt-3" />
             <p className="mt-4 max-w-lg text-noir/80">{t.texteNewsletterBandeau}</p>
             <div className="mt-6 max-w-lg">
               <FormulaireNewsletter />

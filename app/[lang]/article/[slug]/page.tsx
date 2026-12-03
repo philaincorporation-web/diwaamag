@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CalendarClock, ChevronRight, Clock, Languages, MessageSquare, RefreshCw } from "lucide-react";
-import { getArticle, getArticlesLies, getCommentaires, getIndexPublic } from "@/lib/data";
+import { getArticle, getArticlesLies, getCommentaires, getIndexPublic, getPublicites } from "@/lib/data";
 import { siteUrl } from "@/lib/format";
 import { dico, formatDate, lien, type Langue } from "@/lib/i18n";
 import { alternates, langueParams, auMoinsUn } from "@/lib/seo";
@@ -66,6 +66,7 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
   const a = await getArticle(p.slug, lang);
   if (!a) notFound();
 
+  const demiPage = (await getPublicites()).DEMI_PAGE.length > 0;
   const url = siteUrl(lien(lang, `/article/${a.slug}`));
   const urlFrancaise = siteUrl(lien("fr", `/article/${a.slug}`));
   const misAJour = a.dateMiseAJour && a.datePublication && a.dateMiseAJour.getTime() - a.datePublication.getTime() > 60_000;
@@ -207,10 +208,22 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
 
             <Commentaires articleId={a.id} lang={lang} />
           </div>
-          <div className="space-y-12 lg:sticky lg:top-24 lg:self-start">
-            <BlocPlusLus lang={lang} />
-            <BlocNewsletter lang={lang} />
-          </div>
+          {/* Colonne : sans annonceur, elle reste collée en haut de l'écran ; avec ART-03, c'est le half-page
+              300 × 600 qui suit la lecture (contenu partenaire : aucun autre annonceur). */}
+          {a.partenaire || !demiPage ? (
+            <div className="space-y-12 lg:sticky lg:top-24 lg:self-start">
+              <BlocPlusLus lang={lang} />
+              <BlocNewsletter lang={lang} />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-12">
+              <BlocPlusLus lang={lang} />
+              <BlocNewsletter lang={lang} />
+              <div className="flex-1">
+                <AdSlot code="ART-03" lang={lang} className="lg:sticky lg:top-24" />
+              </div>
+            </div>
+          )}
         </div>
       </article>
 

@@ -32,7 +32,7 @@ export function SlideAwards({ lang }: { lang: Langue }) {
       rel="noopener"
       className="banniere group relative grid size-full place-items-center overflow-hidden bg-[#06302f] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-or"
     >
-      <Image src={banniere} alt={t.alt} sizes="(min-width: 1024px) 970px, calc(100vw - 32px)" placeholder="blur" preload className="h-auto w-full" />
+      <Image src={banniere} alt={t.alt} sizes="(min-width: 1280px) 1248px, calc(100vw - 32px)" placeholder="blur" preload className="h-auto w-full" />
       <span className="pointer-events-none absolute bottom-3 right-3 hidden items-center gap-1 rounded-full bg-or px-3 py-1 text-xs font-bold uppercase tracking-wide text-noir shadow-md md:inline-flex">
         {t.action}
         <ArrowUpRight className="size-3.5" aria-hidden />

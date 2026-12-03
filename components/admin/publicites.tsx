@@ -11,7 +11,9 @@ import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque"
 import { classesBouton, classesChamp, Message } from "@/components/admin/ui";
 import { imageOptimisable } from "@/lib/images";
 import { cn } from "@/lib/cn";
-import { EMPLACEMENTS_PUB, LANGUES_PUB, type CleEmplacement, type CleLanguePub } from "@/lib/publicite-emplacements";
+import { CIBLES_BLOCS, EMPLACEMENTS_PUB, LANGUES_PUB, cibleRubrique, type CleEmplacement, type CleLanguePub } from "@/lib/publicite-emplacements";
+
+export type RubriqueOption = { slug: string; nom: string };
 
 export type PubliciteFormulaire = {
   id: string;
@@ -23,6 +25,7 @@ export type PubliciteFormulaire = {
   imageMobileUrl: string;
   imageAltEn: string;
   langue: CleLanguePub;
+  cible: string;
   lien: string;
   debut: string; // AAAA-MM-JJ
   fin: string;
@@ -42,7 +45,7 @@ function Champ({ label, aide, children, requis }: { label: string; aide?: string
   );
 }
 
-export function FormulairePublicite({ pub, medias, onFini }: { pub?: PubliciteFormulaire; medias: MediaLeger[]; onFini?: () => void }) {
+export function FormulairePublicite({ pub, medias, rubriques, onFini }: { pub?: PubliciteFormulaire; medias: MediaLeger[]; rubriques: RubriqueOption[]; onFini?: () => void }) {
   const router = useRouter();
   const [emplacement, setEmplacement] = useState<CleEmplacement>(pub?.emplacement ?? "HAUT_PAGE");
   const [imageUrl, setImageUrl] = useState(pub?.imageUrl ?? "");
@@ -84,9 +87,39 @@ export function FormulairePublicite({ pub, medias, onFini }: { pub?: PubliciteFo
         </select>
       </Champ>
 
+      {EMPLACEMENTS_PUB[emplacement].ciblage === "obligatoire" && (
+        <Champ label="Bloc parrainé" requis aide="Le logo s'affiche avec la mention « présenté par » (« offerte par » pour la newsletter). Une rubrique parrainée n'affiche que les bannières de son sponsor (RUB-02).">
+          <select name="cible" required defaultValue={pub?.cible ?? ""} className={classesChamp}>
+            <option value="" disabled>Choisir…</option>
+            {Object.entries(CIBLES_BLOCS).map(([cle, libelle]) => (
+              <option key={cle} value={cle}>{libelle}</option>
+            ))}
+            <optgroup label="HP-06 · RUB-01 · Rubriques (page rubrique ; Femmes du numérique et Startups aussi sur l'accueil)">
+              {rubriques.map((r) => (
+                <option key={r.slug} value={cibleRubrique(r.slug)}>Rubrique {r.nom}</option>
+              ))}
+            </optgroup>
+          </select>
+        </Champ>
+      )}
+      {EMPLACEMENTS_PUB[emplacement].ciblage === "rubrique" && (
+        <Champ label="Rubrique visée" aide="Vide = toutes les rubriques sans sponsor. Une rubrique parrainée n'affiche que les bannières qui la ciblent.">
+          <select name="cible" defaultValue={pub?.cible ?? ""} className={classesChamp}>
+            <option value="">Toutes les rubriques non parrainées</option>
+            {rubriques.map((r) => (
+              <option key={r.slug} value={cibleRubrique(r.slug)}>{r.nom}</option>
+            ))}
+          </select>
+        </Champ>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
         <div className="space-y-3">
-          <Champ label="Image" requis aide="Choisissez ou envoyez l'image dans la médiathèque, ou collez son adresse.">
+          <Champ
+            label={emplacement === "PARRAINAGE" || emplacement === "SPONSORS" ? "Logo" : "Image"}
+            requis
+            aide="Choisissez ou envoyez l'image dans la médiathèque, ou collez son adresse."
+          >
             <div className="flex gap-2">
               <input name="imageUrl" required value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className={classesChamp} placeholder="https://res.cloudinary.com/…" />
               <SelecteurMedia
@@ -177,7 +210,7 @@ export function FormulairePublicite({ pub, medias, onFini }: { pub?: PubliciteFo
 }
 
 /** Bouton « Modifier » qui déplie le formulaire d'une campagne existante. */
-export function EditionPublicite({ pub, medias }: { pub: PubliciteFormulaire; medias: MediaLeger[] }) {
+export function EditionPublicite({ pub, medias, rubriques }: { pub: PubliciteFormulaire; medias: MediaLeger[]; rubriques: RubriqueOption[] }) {
   const [ouvert, setOuvert] = useState(false);
   if (!ouvert) {
     return (
@@ -190,7 +223,7 @@ export function EditionPublicite({ pub, medias }: { pub: PubliciteFormulaire; me
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal aria-label={`Modifier ${pub.nom}`}>
       <div className="w-full max-w-3xl bg-fond p-6 shadow-2xl">
         <h2 className="mb-4 font-titre text-xl uppercase">Modifier la campagne</h2>
-        <FormulairePublicite pub={pub} medias={medias} onFini={() => setOuvert(false)} />
+        <FormulairePublicite pub={pub} medias={medias} rubriques={rubriques} onFini={() => setOuvert(false)} />
       </div>
     </div>
   );
