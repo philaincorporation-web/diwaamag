@@ -1,9 +1,11 @@
-// Bannière promotionnelle DigieWomen Awards Africa, affichée sous la navigation sur tout le site public.
+// Bannière promotionnelle DigieWomen Awards Africa, affichée sous la navigation sur tout le site public :
+// vidéo (version ordinateur ou téléphone), avec l'affiche fixe comme image d'attente.
 // Effets au survol (CSS pur, désactivés si l'utilisateur préfère réduire les animations) :
-// léger zoom de l'image, reflet doré qui balaie la bannière, ombre portée et bouton « S'inscrire ».
-import Image from "next/image";
+// léger zoom, reflet doré qui balaie la bannière, ombre portée et bouton « Voter maintenant ».
 import { ArrowUpRight } from "lucide-react";
 import type { Langue } from "@/lib/i18n";
+import { CADRES } from "@/components/ads/cadres";
+import { VideoBanniere } from "@/components/site/video-banniere";
 import banniere from "@/public/banniere/digiewomen-awards-2026.png";
 
 const TEXTES = {
@@ -19,10 +21,7 @@ const TEXTES = {
   },
 } as const;
 
-/**
- * Le même visuel en diapositive du billboard HP-01 (carrousel avec des annonceurs) : centré sur un fond
- * assorti, sans recadrage, puisque son format (2100 × 267) est plus allongé que le billboard (970 × 250).
- */
+/** La même vidéo en diapositive du billboard HP-01 (carrousel avec des annonceurs), aux proportions du cadre. */
 export function SlideAwards({ lang }: { lang: Langue }) {
   const t = TEXTES[lang];
   return (
@@ -32,7 +31,7 @@ export function SlideAwards({ lang }: { lang: Langue }) {
       rel="noopener"
       className="banniere group relative grid size-full place-items-center overflow-hidden bg-[#06302f] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-or"
     >
-      <Image src={banniere} alt={t.alt} sizes="(min-width: 1280px) 1248px, calc(100vw - 32px)" placeholder="blur" preload className="h-auto w-full" />
+      <VideoBanniere affiche={banniere.src} titre={t.alt} className="size-full object-contain" />
       <span className="pointer-events-none absolute bottom-3 right-3 hidden items-center gap-1 rounded-full bg-or px-3 py-1 text-xs font-bold uppercase tracking-wide text-noir shadow-md md:inline-flex">
         {t.action}
         <ArrowUpRight className="size-3.5" aria-hidden />
@@ -49,14 +48,12 @@ export function Banniere({ lang }: { lang: Langue }) {
         href="https://www.digiewomenawards.com"
         target="_blank"
         rel="noopener"
-        className="banniere group relative block overflow-hidden rounded-md shadow-sm ring-1 ring-black/5 transition duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-or motion-safe:hover:-translate-y-0.5 hover:shadow-xl hover:shadow-or/20 hover:ring-or/60"
+        className={`banniere group relative block overflow-hidden rounded-md bg-[#06302f] shadow-sm ring-1 ring-black/5 transition duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-or motion-safe:hover:-translate-y-0.5 hover:shadow-xl hover:shadow-or/20 hover:ring-or/60 ${CADRES.billboard}`}
       >
-        <Image
-          src={banniere}
-          alt={t.alt}
-          sizes="(min-width: 1280px) 1248px, calc(100vw - 32px)"
-          placeholder="blur"
-          className="h-auto w-full transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.03]"
+        <VideoBanniere
+          affiche={banniere.src}
+          titre={t.alt}
+          className="size-full object-contain transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.03]"
         />
         {/* Reflet doré qui traverse la bannière au survol */}
         <span
