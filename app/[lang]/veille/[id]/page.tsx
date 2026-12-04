@@ -50,7 +50,7 @@ export default async function PageActualiteVeille({ params }: PageProps<"/[lang]
         )}
         {a.langue === "en" && lang === "fr" && <span className="text-xs font-semibold uppercase text-texte-doux">{t.enAnglais}</span>}
       </div>
-      <h1 className="mt-4 font-titre text-[1.75rem] font-bold uppercase leading-[1.08] text-encre sm:text-4xl">{a.titre}</h1>
+      <h1 className="mt-4 font-titre text-[1.75rem] font-bold leading-[1.08] text-encre sm:text-4xl tracking-tight">{a.titre}</h1>
       <p className="mt-3 text-sm text-texte-doux">
         {t.source} : <span className="font-semibold text-texte">{a.source.nom}</span> · {t.publieLe}{" "}
         <time dateTime={a.datePublication.toISOString()}>{formatDate(lang, a.datePublication, "heure")}</time>
@@ -68,7 +68,7 @@ export default async function PageActualiteVeille({ params }: PageProps<"/[lang]
 
       {a.proches.length > 0 && (
         <section className="mt-12 border-t border-ligne pt-6">
-          <h2 className="font-titre text-lg uppercase tracking-wide">{t.proches}</h2>
+          <h2 className="font-titre text-lg tracking-tight font-semibold">{t.proches}</h2>
           <ul className="mt-3 divide-y divide-ligne">
             {a.proches.map((p) => (
               <li key={p.id} className="py-3">

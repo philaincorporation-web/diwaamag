@@ -8,7 +8,8 @@ import { dico, formatDate, lien, type Langue } from "@/lib/i18n";
 import { alternates, langueParams } from "@/lib/seo";
 import { CarteHorizontale, CarteMini, CarteSuperposee, CarteVerticale, TitreBloc } from "@/components/site/cartes";
 import { Apparition, BandeauDefilant, CarrouselUne, OngletsRubriques } from "@/components/site/animations";
-import { BarreLaterale } from "@/components/site/barre-laterale";
+import { BandeauBlocs } from "@/components/site/barre-laterale";
+import { ColonnePub } from "@/components/ads/colonne-pub";
 import { FormulaireNewsletter } from "@/components/site/interactifs";
 import { imageOptimisable } from "@/lib/images";
 import { AdSlot, SponsorSlot } from "@/components/ads/ad-slot";
@@ -78,8 +79,8 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
         </div>
       </section>
 
-      {/* 2. Dernières actualités + barre latérale (dont la météo) */}
-      <div className="mx-auto mt-14 grid max-w-7xl gap-12 px-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* 2. Dernières actualités + colonne publicitaire (pavés par priorité, puis half-page HP-04) */}
+      <div className="mx-auto mt-14 grid max-w-7xl gap-12 px-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-labelledby="dernieres">
           <TitreBloc href="/recherche" lang={lang}>
             <span id="dernieres">{t.dernieresActualites}</span>
@@ -90,18 +91,21 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
                 <Apparition as="li" delai={Math.min(i, 4) * 0.05} className="py-6 first:pt-0">
                   <CarteHorizontale article={a} lang={lang} />
                 </Apparition>
-                {/* HP-02 sur mobile et tablette : après le 3e article (sur ordinateur, dans la colonne latérale) */}
-                {i === 2 && (
-                  <li className="py-6 lg:hidden">
-                    <AdSlot code="HP-02" lang={lang} />
+                {/* Sur mobile et tablette, les pavés de la colonne publicitaire : après le 3e et le 7e article */}
+                {(i === 2 || i === 6) && (
+                  <li className="lg:hidden">
+                    <AdSlot code={i === 2 ? "HP-02" : "COL-01"} lang={lang} decalage={i === 2 ? 0 : 1} className="py-6" />
                   </li>
                 )}
               </Fragment>
             ))}
           </ul>
         </section>
-        <BarreLaterale lang={lang} meteo pubMobile={false} demiPage />
+        <ColonnePub lang={lang} />
       </div>
+
+      {/* Blocs éditoriaux (auparavant dans la colonne de droite, désormais réservée aux annonceurs) */}
+      <BandeauBlocs lang={lang} meteo className="mt-14 sm:mt-16" />
 
       {/* HP-05 — bannière inter-sections 1 : entre « Dernières actualités » et Gabon / Afrique / Monde */}
       <AdSlot code="HP-05" lang={lang} className="mx-auto mt-12 max-w-7xl px-4 sm:mt-16" />
@@ -122,7 +126,7 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
           <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="font-titre text-sm uppercase tracking-[0.3em] text-or">{t.portraitsLaureates}</p>
-              <h2 id="femmes" className="mt-2 font-titre text-3xl font-bold uppercase sm:text-5xl">{t.femmesDuNumerique}</h2>
+              <h2 id="femmes" className="mt-2 font-titre text-3xl font-bold sm:text-5xl tracking-tight">{t.femmesDuNumerique}</h2>
               {/* HP-06 — rubrique présentée par */}
               <SponsorSlot code="HP-06" cible={cibleRubrique("femmes-du-numerique")} fixe={rubFemmes?.sponsor} ton="sombre" lang={lang} className="mt-3" />
             </div>
@@ -194,7 +198,7 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 lg:grid-cols-[1fr_1fr]">
           <div>
             <p className="font-titre text-sm uppercase tracking-[0.3em] text-noir/70">{t.newsletterMensuelle}</p>
-            <h2 id="titre-newsletter" className="mt-2 font-titre text-3xl font-bold uppercase leading-none sm:text-5xl">{t.neManquezAucun}</h2>
+            <h2 id="titre-newsletter" className="mt-2 font-titre text-3xl font-bold leading-tight sm:text-5xl tracking-tight">{t.neManquezAucun}</h2>
             {/* HP-09 — newsletter offerte par */}
             <SponsorSlot code="HP-09" cible="newsletter" wording="offerte" ton="or" lang={lang} className="mt-3" />
             <p className="mt-4 max-w-lg text-noir/80">{t.texteNewsletterBandeau}</p>
@@ -207,7 +211,7 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
               <Apparition key={n.id} delai={i * 0.1} className="w-44 shrink-0 sm:w-52">
                 <Link href={lien(lang, `/numeros/${n.slug}`)} className="group block">
                   <div className="relative aspect-[3/4] overflow-hidden shadow-[0_22px_40px_-16px_rgba(0,0,0,0.55)] transition-transform duration-500 group-hover:-translate-y-2 group-hover:rotate-[-1deg]">
-                    <Image src={n.couvertureUrl} unoptimized={!imageOptimisable(n.couvertureUrl)} alt={`${t.couverture} — ${n.titre}`} fill sizes="208px" className="object-cover" />
+                    <Image src={n.couvertureUrl} unoptimized={!imageOptimisable(n.couvertureUrl)} alt={`${t.couverture} : ${n.titre}`} fill sizes="208px" className="object-cover" />
                   </div>
                   <p className="mt-3 font-titre text-sm uppercase tracking-[0.14em]">{formatDate(lang, n.mois, "mois")}</p>
                 </Link>

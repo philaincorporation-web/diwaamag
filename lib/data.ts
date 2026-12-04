@@ -334,7 +334,9 @@ export type PubliciteAffichee = {
   imageAlt: string;
   imageAltEn: string | null;
   langue: "TOUTES" | "FR" | "EN";
-  poids: number;
+  priorite: "PREMIUM" | "STANDARD" | "REMPLISSAGE";
+  /** ART-02 : diffusée dans tous les articles, dans les premières transitions. */
+  obligatoire: boolean;
   debut: number | null;
   fin: number | null;
 };
@@ -374,7 +376,8 @@ export async function getPublicites(): Promise<Record<EmplacementPublicite, Publ
       imageAlt: p.imageAlt,
       imageAltEn: p.imageAltEn,
       langue: p.langue,
-      poids: Math.max(1, p.poids),
+      priorite: p.priorite,
+      obligatoire: p.obligatoire,
       debut: p.debut?.getTime() ?? null,
       fin: p.fin?.getTime() ?? null,
     });

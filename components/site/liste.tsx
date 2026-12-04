@@ -13,7 +13,7 @@ export function EnTetePage({ surtitre, titre, description }: { surtitre?: string
       <div className="absolute -right-24 -top-24 size-72 rounded-full border-[40px] border-or/15" aria-hidden />
       <div className="relative mx-auto max-w-7xl px-4 py-8 sm:py-16">
         {surtitre && <p className="font-titre text-sm uppercase tracking-[0.3em] text-or">{surtitre}</p>}
-        <h1 className="mt-2 font-titre text-[1.9rem] font-bold uppercase leading-none sm:text-6xl">{titre}</h1>
+        <h1 className="mt-2 font-titre text-[1.9rem] font-bold leading-tight sm:text-6xl tracking-tight">{titre}</h1>
         {description && <p className="mt-3 max-w-2xl text-sm text-white/75 sm:mt-4 sm:text-base">{description}</p>}
       </div>
       <div className="h-1 bg-or" />
@@ -21,17 +21,22 @@ export function EnTetePage({ surtitre, titre, description }: { surtitre?: string
   );
 }
 
-/** Liste d'articles : le premier en grand, les suivants en cartes horizontales. `encart` : après le 6e article (RUB-02). */
+/**
+ * Liste d'articles : le premier en grand, les suivants en cartes horizontales. `encart` : après le 6e article (RUB-02).
+ * `encartsMobiles` : encarts affichés seulement sur mobile et tablette, après l'article de rang donné (COL-01).
+ */
 export function ListeArticles({
   articles,
   lang,
   miseEnAvant = true,
   encart,
+  encartsMobiles,
 }: {
   articles: CarteArticle[];
   lang: Langue;
   miseEnAvant?: boolean;
   encart?: React.ReactNode;
+  encartsMobiles?: Record<number, React.ReactNode>;
 }) {
   if (articles.length === 0) return <p className="py-10 text-center text-texte-doux">{dico(lang).aucunArticle}</p>;
   const [premier, ...autres] = miseEnAvant ? articles : [null, ...articles];
@@ -51,6 +56,7 @@ export function ListeArticles({
               </Apparition>
               {/* Rang de l'article dans la page : la carte mise en avant compte comme le 1er. */}
               {encart && i + (miseEnAvant ? 2 : 1) === 6 && <li className="py-6">{encart}</li>}
+              {encartsMobiles?.[i + (miseEnAvant ? 2 : 1)] && <li className="py-6 empty:hidden lg:hidden">{encartsMobiles[i + (miseEnAvant ? 2 : 1)]}</li>}
             </Fragment>
           ) : null,
         )}

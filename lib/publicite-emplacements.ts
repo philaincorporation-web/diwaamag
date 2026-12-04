@@ -8,19 +8,24 @@ export type CiblagePub = "aucun" | "obligatoire" | "rubrique";
 export const EMPLACEMENTS_PUB = {
   HAUT_PAGE: {
     libelle: "HP-01 · Billboard haut de page (toutes les pages)",
-    format: "ordinateur 1940 × 500 px (affiché 970 × 250) + mobile 640 × 200 px (affiché 320 × 100)",
+    format: "ordinateur et tablette 2500 × 515 px (affiché jusqu'à 1248 × 257) + téléphone 1200 × 300 px (affiché ≈ 330 × 82 à 400 × 100)",
     mobile: true,
     ciblage: "aucun",
   },
   ACCUEIL: {
     libelle: "HP-05 / HP-07 · Bannières de l'accueil, entre les sections",
-    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + mobile 640 × 200 px (affiché 320 × 100)",
+    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + téléphone 960 × 300 px (640 × 200 accepté)",
     mobile: true,
     ciblage: "aucun",
   },
-  BARRE_LATERALE: { libelle: "HP-02 · Rectangle de la barre latérale", format: "600 × 500 px (affiché 300 × 250)", mobile: false, ciblage: "aucun" },
+  BARRE_LATERALE: {
+    libelle: "Colonne publicitaire · pavé (accueil, rubriques, articles ; dans le contenu sur téléphone)",
+    format: "600 × 500 px (affiché 300 × 250)",
+    mobile: false,
+    ciblage: "aucun",
+  },
   DEMI_PAGE: {
-    libelle: "HP-04 / ART-03 · Half-page de la colonne (accueil et articles, ordinateur)",
+    libelle: "HP-04 / ART-03 · Half-page en bas de la colonne publicitaire (ordinateur)",
     format: "600 × 1200 px (affiché 300 × 600)",
     mobile: false,
     ciblage: "aucun",
@@ -33,20 +38,25 @@ export const EMPLACEMENTS_PUB = {
   },
   ARTICLE_HAUT: {
     libelle: "ART-01 · Article, avant le texte",
-    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + mobile 640 × 200 px (affiché 320 × 100)",
+    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + téléphone 960 × 300 px (640 × 200 accepté)",
     mobile: true,
     ciblage: "aucun",
   },
-  ARTICLE_MILIEU: { libelle: "ART-02 · Article, rectangle dans le texte", format: "600 × 500 px (affiché 300 × 250)", mobile: false, ciblage: "aucun" },
+  ARTICLE_MILIEU: {
+    libelle: "ART-02 · Article, bannières de transition dans le texte (au moins 3 par article)",
+    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + téléphone 960 × 300 px (640 × 200 accepté)",
+    mobile: true,
+    ciblage: "aucun",
+  },
   ARTICLE_BAS: {
     libelle: "ART-04 · Article, bandeau de fin",
-    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + mobile 640 × 200 px (affiché 320 × 100)",
+    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + téléphone 960 × 300 px (640 × 200 accepté)",
     mobile: true,
     ciblage: "aucun",
   },
   RUBRIQUE_LISTE: {
     libelle: "RUB-02 · Rubriques, bannière après le 6e article",
-    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + mobile 640 × 200 px (affiché 320 × 100)",
+    format: "ordinateur 1456 × 180 px (affiché 728 × 90) + téléphone 960 × 300 px (640 × 200 accepté)",
     mobile: true,
     ciblage: "rubrique",
   },
@@ -73,6 +83,14 @@ export function libelleCible(cible: string | null, rubriques: { slug: string; no
   const slug = cible.replace(/^rubrique:/, "");
   return `Rubrique ${rubriques.find((r) => r.slug === slug)?.nom ?? slug}`;
 }
+
+/** Priorités de diffusion, de la plus forte à la plus faible. */
+export const PRIORITES_PUB = {
+  PREMIUM: { libelle: "Premium", aide: "passe avant toutes les autres : premières places de chaque emplacement" },
+  STANDARD: { libelle: "Standard", aide: "après les campagnes Premium" },
+  REMPLISSAGE: { libelle: "Remplissage", aide: "seulement s'il reste de la place" },
+} as const;
+export type ClePrioritePub = keyof typeof PRIORITES_PUB;
 
 export const LANGUES_PUB = {
   TOUTES: "Français et anglais",

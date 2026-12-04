@@ -7,9 +7,10 @@ import { prisma } from "@/lib/db";
 import { TAGS } from "@/lib/data";
 import { exigerAdmin, journaliser } from "@/lib/admin";
 import type { Etat } from "@/lib/actions/gestion";
-import { EMPLACEMENTS_PUB, MOTIF_CIBLE, type CleEmplacement } from "@/lib/publicite-emplacements";
+import { EMPLACEMENTS_PUB, MOTIF_CIBLE, PRIORITES_PUB, type CleEmplacement, type ClePrioritePub } from "@/lib/publicite-emplacements";
 
 const EMPLACEMENTS = Object.keys(EMPLACEMENTS_PUB) as [CleEmplacement, ...CleEmplacement[]];
+const PRIORITES = Object.keys(PRIORITES_PUB) as [ClePrioritePub, ...ClePrioritePub[]];
 const LANGUES = ["TOUTES", "FR", "EN"] as const;
 const adresseImage = (v: string) => /^(https:\/\/|\/)/.test(v);
 
@@ -49,10 +50,13 @@ const schema = z
     lien: z.string().trim().max(1000).refine((v) => /^https?:\/\//i.test(v), "Le lien doit commencer par https://"),
     debut: date(false),
     fin: date(true),
-    poids: z.coerce.number().int().min(1).max(10).default(1),
+    priorite: z.enum(PRIORITES, { message: "Choisissez une priorité." }).default("STANDARD"),
+    obligatoire: z.string().optional().transform((v) => v === "on"),
     actif: z.string().optional().transform((v) => v === "on"),
   })
   .refine((d) => !d.debut || !d.fin || d.fin > d.debut, { message: "La date de fin doit suivre la date de début.", path: ["fin"] })
+  // « Obligatoire dans les articles » n'a de sens que pour les bannières de transition (ART-02).
+  .transform((d) => (d.emplacement === "ARTICLE_MILIEU" ? d : { ...d, obligatoire: false }))
   // Ciblage : obligatoire pour un parrainage, une rubrique (ou rien) pour la bannière des rubriques, ignoré ailleurs.
   .transform((d) => (EMPLACEMENTS_PUB[d.emplacement].ciblage === "aucun" ? { ...d, cible: null } : d))
   .refine((d) => EMPLACEMENTS_PUB[d.emplacement].ciblage !== "obligatoire" || d.cible, { message: "Choisissez le bloc parrainé.", path: ["cible"] })
@@ -68,7 +72,14 @@ export async function enregistrerPublicite(_: Etat, formData: FormData): Promise
   if (!p.success) return { ok: false, message: p.error.issues[0]?.message ?? "Formulaire invalide." };
   const { id, ...data } = p.data;
   const pub = id ? await prisma.publicite.update({ where: { id }, data }) : await prisma.publicite.create({ data });
-  await journaliser(admin.id, id ? "MODIFICATION" : "CREATION", "Publicite", pub.id, { nom: pub.nom, annonceur: pub.annonceur, emplacement: pub.emplacement, cible: pub.cible });
+  await journaliser(admin.id, id ? "MODIFICATION" : "CREATION", "Publicite", pub.id, {
+    nom: pub.nom,
+    annonceur: pub.annonceur,
+    emplacement: pub.emplacement,
+    cible: pub.cible,
+    priorite: pub.priorite,
+    obligatoire: pub.obligatoire,
+  });
   updateTag(TAGS.publicites);
   return { ok: true, message: id ? "Campagne mise à jour." : "Campagne créée." };
 }

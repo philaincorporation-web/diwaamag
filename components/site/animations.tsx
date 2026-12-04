@@ -176,7 +176,7 @@ export function CarrouselUne({ diapos }: { diapos: Diapo[] }) {
             >
               {d.rubrique.nom}
             </Link>
-            <h2 className="mt-3 max-w-3xl font-titre text-[1.55rem] font-bold uppercase leading-[1.08] text-white sm:mt-4 sm:text-5xl">
+            <h2 className="mt-3 max-w-3xl font-titre text-[1.55rem] font-bold leading-[1.08] text-white sm:mt-4 sm:text-5xl tracking-tight">
               <Link href={lien(lang, `/article/${d.slug}`)} className="hover:text-or">{d.titre}</Link>
             </h2>
             <p className="mt-4 hidden max-w-2xl text-base text-white/85 sm:line-clamp-2">{d.chapeau}</p>

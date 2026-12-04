@@ -95,7 +95,7 @@ export function ClientPwa() {
           <button type="button" onClick={fermer} aria-label={t.fermer} className="absolute right-2 top-2 grid size-8 place-items-center text-white/60 hover:text-white">
             <X className="size-4" />
           </button>
-          <p className="pr-8 font-titre text-lg uppercase">{t.installer}</p>
+          <p className="pr-8 font-titre text-lg tracking-tight font-semibold">{t.installer}</p>
           {invite ? (
             <>
               <p className="mt-1 text-sm text-white/75">{t.installerTexte}</p>

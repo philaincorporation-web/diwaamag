@@ -123,7 +123,7 @@ export function EditionSource(props: { source: SourceFormulaire; zones: { cle: s
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal aria-label={`Modifier ${props.source.nom}`}>
       <div className="w-full max-w-3xl bg-fond p-6 shadow-2xl">
-        <h2 className="mb-4 font-titre text-xl uppercase">Modifier la source</h2>
+        <h2 className="mb-4 font-titre text-xl tracking-tight font-semibold">Modifier la source</h2>
         <FormulaireSource {...props} onFini={() => setOuvert(false)} />
       </div>
     </div>

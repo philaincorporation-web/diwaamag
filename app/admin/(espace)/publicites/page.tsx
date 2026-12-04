@@ -6,7 +6,7 @@ import { exigerAdmin } from "@/lib/admin";
 import { dateHeure } from "@/lib/format";
 import { imageOptimisable } from "@/lib/images";
 import { cn } from "@/lib/cn";
-import { EMPLACEMENTS_PUB, libelleCible } from "@/lib/publicite-emplacements";
+import { EMPLACEMENTS_PUB, PRIORITES_PUB, libelleCible } from "@/lib/publicite-emplacements";
 import { basculerPublicite, marquerDemandeAnnonceur, reinitialiserStatsPublicite, supprimerDemandeAnnonceur, supprimerPublicite } from "@/lib/actions/publicites";
 import { Carte, EnTeteAdmin, Vide } from "@/components/admin/presentation";
 import { BoutonAction } from "@/components/admin/ui";
@@ -48,7 +48,7 @@ const OFFRES: Record<string, string> = {
 export default async function PagePublicites() {
   await exigerAdmin();
   const [pubs, demandes, medias, rubriques] = await Promise.all([
-    prisma.publicite.findMany({ orderBy: [{ actif: "desc" }, { creeLe: "desc" }] }),
+    prisma.publicite.findMany({ orderBy: [{ actif: "desc" }, { emplacement: "asc" }, { obligatoire: "desc" }, { priorite: "asc" }, { creeLe: "desc" }] }),
     prisma.demandeAnnonceur.findMany({ orderBy: [{ traitee: "asc" }, { creeLe: "desc" }], take: 100 }),
     prisma.media.findMany({ orderBy: { creeLe: "desc" }, take: 120, select: { id: true, url: true, type: true, texteAlternatif: true, legende: true } }),
     prisma.rubrique.findMany({ orderBy: [{ famille: "asc" }, { ordre: "asc" }], select: { slug: true, nom: true } }),
@@ -63,7 +63,7 @@ export default async function PagePublicites() {
     <>
       <EnTeteAdmin
         titre="Publicités"
-        description="Campagnes des annonceurs : bannières, half-pages, parrainages de blocs (« présenté par »), mur des partenaires et newsletter. Chaque bannière est signalée « Publicité » ; affichages et clics sont comptés pour les bilans."
+        description="Campagnes des annonceurs : billboard, colonne publicitaire (pavés et half-page), transitions dans les articles, bannières, parrainages de blocs (« présenté par »), mur des partenaires et newsletter. Dans chaque emplacement, les campagnes passent par ordre de priorité (Premium, Standard, Remplissage). Chaque bannière est signalée « Publicité » ; affichages et clics sont comptés pour les bilans."
         actions={
           <>
             <a href="/api/admin/publicites.csv" className={classesBouton.secondaire}>
@@ -129,7 +129,8 @@ export default async function PagePublicites() {
                     lien: p.lien,
                     debut: jour(p.debut),
                     fin: jour(p.fin),
-                    poids: p.poids,
+                    priorite: p.priorite,
+                    obligatoire: p.obligatoire,
                     actif: p.actif,
                   };
                   return (
@@ -141,10 +142,18 @@ export default async function PagePublicites() {
                       </td>
                       <td className="py-3 pr-3">
                         <p className="font-semibold">{p.nom}</p>
-                        <p className="text-xs text-texte-doux">
-                          {p.annonceur} · poids {p.poids}
-                        </p>
-                        <span className={cn("mt-1 inline-block px-2 py-0.5 text-xs font-semibold", s.classe)}>{s.libelle}</span>
+                        <p className="text-xs text-texte-doux">{p.annonceur}</p>
+                        <span className={cn("mt-1 inline-block px-2 py-0.5 text-xs font-semibold", s.classe)}>{s.libelle}</span>{" "}
+                        <span
+                          className={cn(
+                            "mt-1 inline-block px-2 py-0.5 text-xs font-semibold",
+                            p.priorite === "PREMIUM" ? "bg-or text-noir" : p.priorite === "STANDARD" ? "bg-fond-2" : "bg-fond-2 text-texte-doux",
+                          )}
+                          title={PRIORITES_PUB[p.priorite].aide}
+                        >
+                          {PRIORITES_PUB[p.priorite].libelle}
+                        </span>
+                        {p.obligatoire && <span className="ml-1 mt-1 inline-block bg-noir px-2 py-0.5 text-xs font-semibold text-or">Obligatoire</span>}
                       </td>
                       <td className="py-3 pr-3">
                         {EMPLACEMENTS_PUB[p.emplacement].libelle}
@@ -190,7 +199,7 @@ export default async function PagePublicites() {
               <li key={d.id} className={cn("grid gap-3 py-4 md:grid-cols-[1fr_auto]", d.traitee && "opacity-60")}>
                 <div className="min-w-0">
                   <p className="font-semibold">
-                    {d.organisation} <span className="font-normal text-texte-doux">— {d.nom}</span>
+                    {d.organisation} <span className="font-normal text-texte-doux">({d.nom})</span>
                     {!d.traitee && <span className="ml-2 bg-or px-1.5 text-[11px] font-bold text-noir">NOUVELLE</span>}
                   </p>
                   <p className="text-xs text-texte-doux">
@@ -200,7 +209,7 @@ export default async function PagePublicites() {
                   <p className="mt-2 whitespace-pre-line text-sm">{d.message}</p>
                 </div>
                 <div className="flex flex-wrap items-start gap-1">
-                  <a href={`mailto:${d.email}?subject=${encodeURIComponent("Diwaa Mag — votre projet publicitaire")}`} className={cn(classesBouton.secondaire, "h-8 px-2")} title={`Répondre à ${d.email}`}>
+                  <a href={`mailto:${d.email}?subject=${encodeURIComponent("Diwaa Mag : votre projet publicitaire")}`} className={cn(classesBouton.secondaire, "h-8 px-2")} title={`Répondre à ${d.email}`}>
                     <Mail className="size-4" aria-hidden /> Répondre
                   </a>
                   <BoutonAction action={marquerDemandeAnnonceur.bind(null, d.id, !d.traitee)} className="h-8 px-2">

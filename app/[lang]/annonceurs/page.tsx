@@ -85,18 +85,20 @@ const OFFRES: Record<Langue, { valeur: string; titre: string; texte: string }[]>
 // Grille standard (formats IAB) : [emplacement, où, format affiché, fichier à fournir].
 const EMPLACEMENTS: Record<Langue, [string, string, string, string][]> = {
   fr: [
-    ["Billboard haut de page", "Sous le menu, sur toutes les pages, en rotation avec 1 à 2 annonceurs", "970 × 250 (mobile 320 × 100)", "1940 × 500 + 640 × 200"],
-    ["Bannière accueil et articles", "Entre les sections de l'accueil, en tête et en fin d'article", "728 × 90 ou 970 × 90 (mobile 320 × 100)", "1456 × 180 + 640 × 200"],
-    ["Rectangle", "Barre latérale de l'accueil et dans le texte des articles", "300 × 250", "600 × 500"],
-    ["Half-page barre latérale", "Colonne de droite (ordinateur)", "300 × 600 (ordinateur)", "600 × 1200"],
+    ["Billboard haut de page", "Sous le menu, sur toutes les pages, en rotation avec 1 à 2 annonceurs", "jusqu'à 1248 × 257 (mobile ≈ 400 × 100)", "2500 × 515 + 1200 × 300"],
+    ["Bannière accueil et articles", "Entre les sections de l'accueil, en tête et en fin d'article", "728 × 90 ou 970 × 90 (mobile 320 × 100)", "1456 × 180 + 960 × 300"],
+    ["Transition dans les articles", "Dans le texte de chaque article, entre les paragraphes (au moins 3 par article)", "728 × 90 (mobile 320 × 100)", "1456 × 180 + 960 × 300"],
+    ["Pavé colonne publicitaire", "Colonne réservée aux annonceurs (accueil, rubriques, articles), par ordre de priorité ; dans le contenu sur téléphone", "300 × 250", "600 × 500"],
+    ["Half-page colonne publicitaire", "En bas de la colonne, reste visible pendant la lecture (ordinateur)", "300 × 600 (ordinateur)", "600 × 1200"],
     ["Mur des partenaires", "Logos au-dessus du pied de page, sur toutes les pages", "Logo", "PNG transparent 400 × 160"],
     ["Newsletter", "En tête de chaque lettre d'information", "600 × 150", "1200 × 300"],
   ],
   en: [
-    ["Top billboard", "Below the menu, on every page, rotating with 1 to 2 advertisers", "970 × 250 (mobile 320 × 100)", "1940 × 500 + 640 × 200"],
-    ["Home page and article banner", "Between home page sections, at the top and end of articles", "728 × 90 or 970 × 90 (mobile 320 × 100)", "1456 × 180 + 640 × 200"],
-    ["Rectangle", "Home page sidebar and within article text", "300 × 250", "600 × 500"],
-    ["Sidebar half-page", "Right-hand column (desktop)", "300 × 600 (desktop)", "600 × 1200"],
+    ["Top billboard", "Below the menu, on every page, rotating with 1 to 2 advertisers", "up to 1248 × 257 (mobile ≈ 400 × 100)", "2500 × 515 + 1200 × 300"],
+    ["Home page and article banner", "Between home page sections, at the top and end of articles", "728 × 90 or 970 × 90 (mobile 320 × 100)", "1456 × 180 + 960 × 300"],
+    ["In-article transition", "Within every article's text, between paragraphs (at least 3 per article)", "728 × 90 (mobile 320 × 100)", "1456 × 180 + 960 × 300"],
+    ["Ad column rectangle", "Column reserved for advertisers (home page, sections, articles), by priority; within the content on mobile", "300 × 250", "600 × 500"],
+    ["Ad column half-page", "At the bottom of the column, stays in view while reading (desktop)", "300 × 600 (desktop)", "600 × 1200"],
     ["Partner wall", "Logos above the footer, on every page", "Logo", "Transparent PNG 400 × 160"],
     ["Newsletter", "At the top of every newsletter", "600 × 150", "1200 × 300"],
   ],
@@ -126,7 +128,7 @@ export default async function Annonceurs({ params }: PageProps<"/[lang]/annonceu
         {/* Audience */}
         <section className="grid gap-8 md:grid-cols-[1.3fr_1fr]" aria-labelledby="audience">
           <div>
-            <h2 id="audience" className="flex items-center gap-2 font-titre text-2xl uppercase tracking-wide">
+            <h2 id="audience" className="flex items-center gap-2 font-titre text-2xl tracking-tight font-semibold">
               <Target className="size-6 text-or-fonce" aria-hidden /> {t.audienceTitre}
             </h2>
             <ul className="mt-5 space-y-3">
@@ -155,13 +157,13 @@ export default async function Annonceurs({ params }: PageProps<"/[lang]/annonceu
 
         {/* Offres */}
         <section aria-labelledby="offres">
-          <h2 id="offres" className="flex items-center gap-2 font-titre text-2xl uppercase tracking-wide">
+          <h2 id="offres" className="flex items-center gap-2 font-titre text-2xl tracking-tight font-semibold">
             <Megaphone className="size-6 text-or-fonce" aria-hidden /> {t.offresTitre}
           </h2>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {OFFRES[lang].map((o, i) => (
               <li key={o.valeur} className={i === 0 ? "border-2 border-or bg-or-clair/40 p-5 sm:col-span-2 lg:col-span-1" : "border border-ligne p-5"}>
-                <h3 className="font-titre text-lg uppercase tracking-wide">{o.titre}</h3>
+                <h3 className="font-titre text-lg tracking-tight font-semibold">{o.titre}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-texte-doux">{o.texte}</p>
               </li>
             ))}
@@ -170,7 +172,7 @@ export default async function Annonceurs({ params }: PageProps<"/[lang]/annonceu
 
         {/* Emplacements */}
         <section aria-labelledby="emplacements">
-          <h2 id="emplacements" className="font-titre text-2xl uppercase tracking-wide">{t.emplacementsTitre}</h2>
+          <h2 id="emplacements" className="font-titre text-2xl tracking-tight font-semibold">{t.emplacementsTitre}</h2>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
@@ -196,7 +198,7 @@ export default async function Annonceurs({ params }: PageProps<"/[lang]/annonceu
 
         {/* Engagements */}
         <section aria-labelledby="engagements">
-          <h2 id="engagements" className="font-titre text-2xl uppercase tracking-wide">{t.engagementsTitre}</h2>
+          <h2 id="engagements" className="font-titre text-2xl tracking-tight font-semibold">{t.engagementsTitre}</h2>
           <ul className="mt-5 grid gap-4 md:grid-cols-3">
             {t.engagements.map(([titre, texte]) => (
               <li key={titre} className="border-t-4 border-or bg-fond-2 p-5">
@@ -210,7 +212,7 @@ export default async function Annonceurs({ params }: PageProps<"/[lang]/annonceu
         {/* Formulaire */}
         <section id="demande" className="grid scroll-mt-24 gap-10 md:grid-cols-[1fr_300px]" aria-labelledby="formulaire">
           <div>
-            <h2 id="formulaire" className="font-titre text-2xl uppercase tracking-wide">{t.formulaireTitre}</h2>
+            <h2 id="formulaire" className="font-titre text-2xl tracking-tight font-semibold">{t.formulaireTitre}</h2>
             <p className="mb-6 mt-2 text-sm text-texte-doux">{t.formulaireTexte}</p>
             <FormulaireAnnonceur offres={OFFRES[lang].map((o) => ({ valeur: o.valeur, libelle: o.titre }))} />
           </div>

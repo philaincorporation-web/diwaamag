@@ -5,8 +5,9 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, ArrowDown, ArrowUp, Eye, FileUp, ImagePlus, Loader2, Pencil, Plus, RotateCcw, Star, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Eye, FileUp, ImagePlus, Loader2, Merge, Pencil, Plus, RotateCcw, Scissors, Star, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { slugify as slugifier } from "@/lib/content";
 import { classesBouton, classesChamp } from "@/components/admin/styles";
 import { TexteRiche } from "@/components/site/texte-riche";
 import { blocsVersTiptap, type ImageResolue } from "@/lib/import-pdf/conversion";
@@ -306,7 +307,9 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
   const [chapeau, setChapeau] = useState(a.chapeau ?? "");
   const [rubriqueId, setRubriqueId] = useState(rubriques.find((r) => r.slug === a.rubrique)?.id ?? "");
   const [type, setType] = useState(a.type);
-  const [slug, setSlug] = useState(a.seo.slug);
+  // L'adresse suit le titre (corrigé ou non) tant qu'elle n'a pas été saisie à la main.
+  const [slugManuel, setSlug] = useState<string | null>(null);
+  const slug = slugManuel ?? slugifier(titre);
   const [metaTitre, setMetaTitre] = useState(a.seo.metaTitre.slice(0, 70));
   const [metaDescription, setMetaDescription] = useState(a.seo.metaDescription.slice(0, 160));
   const [motsCles, setMotsCles] = useState(a.seo.motsCles.join(", "));
@@ -359,6 +362,47 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
   });
   const majImage = (id: string, maj: Partial<ChoixImage>) => setChoix((c) => ({ ...c, [id]: { ...c[id], ...maj } }));
 
+  /** Texte d'un bloc, quel que soit son type (une liste : un élément par ligne). */
+  const texteDe = (b: Bloc) => (b.type === "liste" ? (b.elements ?? []).join("\n") : b.texte);
+  /** Change le type d'un bloc en conservant son texte. */
+  const changerType = (i: number, type: Bloc["type"]) =>
+    setBlocs((bs) =>
+      bs.map((b, j) => {
+        if (j !== i || b.type === type) return b;
+        // Une liste devient un paragraphe par élément (lignes vides : paragraphes distincts à la conversion).
+        const texte = b.type === "liste" ? (b.elements ?? []).join("\n\n") : b.texte;
+        return {
+          ...b,
+          type,
+          texte: type === "liste" ? "" : type === "intertitre" ? texte.replace(/\s*\n+\s*/g, " ") : texte,
+          elements: type === "liste" ? texte.split(/\n+/).map((e) => e.trim()).filter(Boolean) : null,
+          ordonnee: type === "liste" ? false : null,
+          niveau: type === "intertitre" ? 2 : null,
+          attribution: type === "citation" ? b.attribution : null,
+          titre: type === "encadre" ? b.titre : null,
+        };
+      }),
+    );
+  /** Fusionne un bloc de texte avec le suivant (paragraphe coupé à tort). */
+  const fusionner = (i: number) =>
+    setBlocs((bs) => {
+      const [b, s] = [bs[i], bs[i + 1]];
+      if (!b || !s || b.type === "image" || s.type === "image") return bs;
+      const fusion = b.type === "liste" ? { ...b, elements: [...(b.elements ?? []), ...(s.type === "liste" ? (s.elements ?? []) : [texteDe(s)])] } : { ...b, texte: `${texteDe(b).trimEnd()} ${texteDe(s).trimStart()}`.trim() };
+      return [...bs.slice(0, i), fusion, ...bs.slice(i + 2)];
+    });
+  /** Coupe un paragraphe en deux à la position du curseur dans sa zone de texte. */
+  const scinder = (i: number) => {
+    const zone = document.getElementById(`bloc-${i}`) as HTMLTextAreaElement | null;
+    const pos = zone?.selectionStart ?? 0;
+    const texte = blocs[i]?.texte ?? "";
+    if (!zone || pos <= 0 || pos >= texte.length) {
+      alert("Cliquez dans le texte à l'endroit où couper le paragraphe, puis sur « Couper ».");
+      return;
+    }
+    setBlocs((bs) => [...bs.slice(0, i), { ...bs[i], texte: texte.slice(0, pos).trim() }, { ...bs[i], texte: texte.slice(pos).trim(), aVerifier: false }, ...bs.slice(i + 1)]);
+  };
+
   function valider() {
     setEtat(null);
     const donnees: Revue = {
@@ -398,7 +442,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
 
   const avertissements = [
     ...(a.surtitre ? [`Surtitre détecté : « ${a.surtitre} ».`] : []),
-    ...(a.sousTitre ? [`Sous-titre détecté : « ${a.sousTitre} » — le site n'a pas de champ dédié : intégrez-le au chapeau si besoin.`] : []),
+    ...(a.sousTitre ? [`Sous-titre détecté : « ${a.sousTitre} ». Le site n'a pas de champ dédié : intégrez-le au chapeau si besoin.`] : []),
     ...(!rubriqueId ? ["Aucune rubrique n'a pu être déterminée : choisissez-en une."] : []),
     ...resultat.avertissements,
   ];
@@ -447,7 +491,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
             <div className="grid gap-4 sm:grid-cols-2">
               <Champ label="Rubrique" erreur={etat?.erreurs?.rubriqueId}>
                 <select className={classesChamp} value={rubriqueId} onChange={(e) => setRubriqueId(e.target.value)}>
-                  <option value="">— Choisir —</option>
+                  <option value="">Choisir…</option>
                   {rubriques.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.nom}
@@ -481,7 +525,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
 
             {vue === "apercu" ? (
               <article className="mx-auto max-w-3xl px-4 py-8">
-                <h1 className="text-center font-titre text-3xl font-bold uppercase leading-tight sm:text-4xl">{titre}</h1>
+                <h1 className="text-center font-titre text-3xl font-bold leading-tight sm:text-4xl tracking-tight">{titre}</h1>
                 {chapeau && <p className="mt-5 text-center font-serif text-lg text-texte-doux">{chapeau}</p>}
                 {imageUne && imagesResolues.get(imageUne) && (
                   <div className="relative mt-8 aspect-[16/9] overflow-hidden bg-fond-2">
@@ -497,14 +541,39 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
                 {blocs.map((b, i) => (
                   <li key={i} className={cn("space-y-2 px-5 py-4", b.aVerifier && "bg-or-clair/50")}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-titre text-xs uppercase tracking-[0.14em] text-or-fonce">{LIBELLES_BLOC[b.type]}</span>
+                      {b.type === "image" ? (
+                        <span className="font-titre text-xs uppercase tracking-[0.14em] text-or-fonce">{LIBELLES_BLOC[b.type]}</span>
+                      ) : (
+                        <select
+                          aria-label="Type du bloc"
+                          value={b.type}
+                          onChange={(e) => changerType(i, e.target.value as Bloc["type"])}
+                          className="h-8 border border-ligne bg-fond px-1.5 font-titre text-xs uppercase tracking-[0.1em] text-or-fonce outline-none focus:border-or"
+                        >
+                          {(["paragraphe", "intertitre", "citation", "liste", "encadre"] as const).map((t) => (
+                            <option key={t} value={t}>
+                              {LIBELLES_BLOC[t]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       {b.page && (
                         <button type="button" className="text-xs text-texte-doux underline" onClick={() => setPage(b.page!)}>
                           page {b.page}
                         </button>
                       )}
                       {b.aVerifier && <span className="bg-or px-1.5 text-[11px] font-bold text-noir">À VÉRIFIER</span>}
-                      <span className="ml-auto flex gap-1">
+                      <span className="ml-auto flex flex-wrap items-center gap-1">
+                        {(b.type === "paragraphe" || b.type === "citation" || b.type === "encadre") && (
+                          <button type="button" title="Couper le paragraphe à l'endroit du curseur" className="inline-flex h-8 items-center gap-1 px-2 text-xs font-semibold hover:text-or-fonce" onClick={() => scinder(i)}>
+                            <Scissors className="size-3.5" aria-hidden /> Couper
+                          </button>
+                        )}
+                        {b.type !== "image" && blocs[i + 1] && blocs[i + 1].type !== "image" && (
+                          <button type="button" title="Fusionner avec le bloc suivant" className="inline-flex h-8 items-center gap-1 px-2 text-xs font-semibold hover:text-or-fonce" onClick={() => fusionner(i)}>
+                            <Merge className="size-3.5" aria-hidden /> Fusionner
+                          </button>
+                        )}
                         <button type="button" aria-label="Monter" className="p-1 hover:text-or-fonce disabled:opacity-30" disabled={i === 0} onClick={() => deplacer(i, -1)}>
                           <ArrowUp className="size-4" />
                         </button>
@@ -544,6 +613,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
                           <input aria-label="Titre de l'encadré" placeholder="Titre de l'encadré (facultatif)" className={classesChamp} value={b.titre ?? ""} onChange={(e) => modifierBloc(i, { titre: e.target.value || null })} />
                         )}
                         <textarea
+                          id={`bloc-${i}`}
                           aria-label={LIBELLES_BLOC[b.type]}
                           className={cn(classesChamp, "h-auto py-2", b.type === "intertitre" ? "min-h-10 font-semibold" : "min-h-24", b.type === "citation" && "italic")}
                           value={b.texte}
@@ -572,7 +642,10 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
                 <button type="button" className={classesBouton.secondaire} onClick={() => setBlocs((bs) => [...bs, nouveauBloc("intertitre")])}>
                   <Plus className="size-4" aria-hidden /> Intertitre
                 </button>
-                <p className="w-full text-xs text-texte-doux">Mise en forme : **gras** et *italique*. Les réglages fins (liens, vidéos) se font ensuite dans l&apos;éditeur d&apos;article.</p>
+                <p className="w-full text-xs text-texte-doux">
+                  Changez le type d&apos;un bloc avec la liste en tête du bloc ; « Couper » sépare un paragraphe à l&apos;endroit du curseur, « Fusionner » le
+                  recolle au suivant. Mise en forme : **gras** et *italique*. Les réglages fins (liens, vidéos) se font ensuite dans l&apos;éditeur d&apos;article.
+                </p>
               </div>
             )}
           </section>

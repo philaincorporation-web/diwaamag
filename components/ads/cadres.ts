@@ -36,8 +36,8 @@ export const TAILLES: Record<FormeEncart, string> = {
 
 /** Dimensions source (@2x) demandées aux annonceurs : [ordinateur, mobile]. */
 export const SOURCES: Record<FormeEncart, { desktop: [number, number]; mobile: [number, number] }> = {
-  billboard: { desktop: [1940, 500], mobile: [640, 200] },
-  banner: { desktop: [1456, 180], mobile: [640, 200] },
+  billboard: { desktop: [2500, 515], mobile: [1200, 300] },
+  banner: { desktop: [1456, 180], mobile: [960, 300] },
   rectangle: { desktop: [600, 500], mobile: [600, 500] },
   halfpage: { desktop: [600, 1200], mobile: [600, 1200] },
 };
@@ -45,8 +45,9 @@ export const SOURCES: Record<FormeEncart, { desktop: [number, number]; mobile: [
 /** Masque l'encart sur les appareils pour lesquels la configuration ne prévoit aucun format. */
 export function classesVisibilite(formats: ConfigEmplacement["formats"]) {
   const a = (x: Appareil) => Boolean(formats[x]);
-  if (a("mobile")) return "";
-  if (a("tablet")) return "hidden md:block";
+  const sansOrdinateur = a("desktop") ? "" : " lg:hidden";
+  if (a("mobile")) return sansOrdinateur.trim();
+  if (a("tablet")) return `hidden md:block${sansOrdinateur}`;
   if (a("desktop")) return "hidden lg:block";
   return "hidden";
 }

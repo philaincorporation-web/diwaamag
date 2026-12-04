@@ -104,11 +104,13 @@ export const adSlots = {
   // ART-01 : emplacement « avant le texte » déjà en service, conservé (format bannière standard).
   "ART-01": { libelle: "Bannière d'ouverture", page: "article", type: "banner", emplacement: "ARTICLE_HAUT", formats: BANNIERE, phase: 2 },
   "ART-02": {
-    libelle: "Rectangle in-article (après le 3e paragraphe ; second au-delà de 1 200 mots)",
+    libelle: "Bannières de transition dans le texte (au moins 3 ; placées par la rédaction, sinon réparties automatiquement)",
     page: "article",
-    type: "rectangle",
+    type: "banner",
     emplacement: "ARTICLE_MILIEU",
-    formats: RECTANGLE,
+    formats: BANNIERE,
+    // Une campagne interne par transition non vendue (1re, 2e), puis rien. « Devenir partenaire » est
+    // déjà le repli du bandeau de fin d'article (ART-04).
     maisons: ["newsletter", "whatsapp"],
     phase: 1,
   },
@@ -120,6 +122,18 @@ export const adSlots = {
     emplacement: "ARTICLE_BAS",
     formats: BANNIERE,
     maisons: ["devenir-partenaire"],
+    phase: 1,
+  },
+
+  // ── Colonne publicitaire (accueil, rubriques, articles) ───────────────────────────────────
+  // Sur ordinateur, pavés 300 × 250 empilés par ordre de priorité, puis le half-page qui suit la lecture
+  // (<ColonnePub>). Sur téléphone et tablette, les mêmes pavés sont répartis dans le contenu (COL-01).
+  "COL-01": {
+    libelle: "Pavé de la colonne publicitaire, dans le contenu sur téléphone et tablette",
+    page: "toutes",
+    type: "rectangle",
+    emplacement: "BARRE_LATERALE",
+    formats: { tablet: RECTANGLE.tablet, mobile: RECTANGLE.mobile },
     phase: 1,
   },
 
@@ -137,6 +151,9 @@ export const adSlots = {
 } satisfies Record<string, ConfigEmplacement>;
 
 export type CodeEmplacement = keyof typeof adSlots;
+
+/** Colonne publicitaire : nombre maximal de pavés 300 × 250 empilés (ordinateur). */
+export const colonnePub = { pavesMax: 8 } as const;
 
 /** Densité maximale d'encarts display visibles sur la page d'accueil. */
 export const densite = { desktop: 4, mobile: 3 } as const;

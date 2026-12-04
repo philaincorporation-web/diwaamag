@@ -33,7 +33,7 @@ export function Logo({
   );
   const sizes =
     taille === "sm" ? "140px" : taille === "md" ? "(min-width: 1024px) 384px, (min-width: 640px) 320px, 80vw" : "(min-width: 1024px) 512px, (min-width: 640px) 448px, 88vw";
-  const alt = `DIWA MAG — ${slogan}`;
+  const alt = `DIWA MAG, ${slogan}`;
   return (
     <Link href={href} aria-label={alt} className={cn("inline-flex shrink-0 items-center leading-none", className)}>
       {clair ? (

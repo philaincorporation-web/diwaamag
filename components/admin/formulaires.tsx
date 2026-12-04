@@ -97,7 +97,7 @@ export function FormulaireRubrique({
         <Champ label="Description en anglais"><input name="descriptionEn" lang="en" defaultValue={rubrique?.descriptionEn ?? ""} className={classesChamp} /></Champ>
       </div>
       <fieldset className="border border-dashed border-ligne p-3">
-        <legend className="px-1 text-sm font-semibold">Sponsor de la rubrique (facultatif) — affiché « Rubrique présentée par … »</legend>
+        <legend className="px-1 text-sm font-semibold">Sponsor de la rubrique (facultatif), affiché « Rubrique présentée par … »</legend>
         <div className="grid gap-3 sm:grid-cols-3">
           <Champ label="Nom du sponsor"><input name="sponsorNom" defaultValue={rubrique?.sponsorNom ?? ""} className={classesChamp} placeholder="ex. Moov Africa" /></Champ>
           <Champ label="Lien (https://…)"><input name="sponsorLien" type="url" defaultValue={rubrique?.sponsorLien ?? ""} className={classesChamp} /></Champ>
@@ -332,11 +332,11 @@ export function FormulaireNumero({
       <input type="hidden" name="articles" value={choisis.join(",")} />
       <input type="hidden" name="couvertureUrl" value={couverture} />
       <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
-        <Champ label="Titre" requis><input name="titre" defaultValue={numero?.titre} required className={classesChamp} placeholder="DIWA MAG — Janvier 2027" /></Champ>
+        <Champ label="Titre" requis><input name="titre" defaultValue={numero?.titre} required className={classesChamp} placeholder="DIWA MAG, janvier 2027" /></Champ>
         <Champ label="Mois" requis><input name="mois" type="month" defaultValue={numero?.mois} required className={classesChamp} /></Champ>
       </div>
       <Champ label="Édito / présentation"><textarea name="edito" rows={3} defaultValue={numero?.edito ?? ""} className={cn(classesChamp, "h-auto py-2")} /></Champ>
-      <Champ label="Titre en anglais"><input name="titreEn" lang="en" defaultValue={numero?.titreEn ?? ""} className={classesChamp} placeholder="DIWA MAG — January 2027" /></Champ>
+      <Champ label="Titre en anglais"><input name="titreEn" lang="en" defaultValue={numero?.titreEn ?? ""} className={classesChamp} placeholder="DIWA MAG, January 2027" /></Champ>
       <Champ label="Édito en anglais"><textarea name="editoEn" lang="en" rows={3} defaultValue={numero?.editoEn ?? ""} className={cn(classesChamp, "h-auto py-2")} /></Champ>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -355,7 +355,7 @@ export function FormulaireNumero({
         </div>
       </div>
       <div>
-        <p className="mb-2 text-sm font-semibold">Articles du numéro ({choisis.length}) — l&apos;ordre de sélection fait le sommaire</p>
+        <p className="mb-2 text-sm font-semibold">Articles du numéro ({choisis.length}) : l&apos;ordre de sélection fait le sommaire</p>
         <ul className="max-h-72 space-y-1 overflow-y-auto border border-ligne p-2">
           {articles.map((a) => {
             const rang = choisis.indexOf(a.id);
@@ -412,7 +412,7 @@ export function FormulaireEnvoiNewsletter({ numeros, abonnes }: { numeros: { id:
       }}
       className="space-y-3"
     >
-      <Champ label="Objet" requis><input name="sujet" required className={classesChamp} placeholder="DIWA MAG — le numéro de décembre est en ligne" /></Champ>
+      <Champ label="Objet" requis><input name="sujet" required className={classesChamp} placeholder="DIWA MAG : le numéro de décembre est en ligne" /></Champ>
       <Champ label="Contenu">
         <select name="numeroId" className={classesChamp} defaultValue="">
           <option value="">Les 6 derniers articles publiés</option>

@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   const t = dico(l);
   return {
     metadataBase: new URL(siteUrl()),
-    title: { default: `DIWA MAG — ${t.slogan}`, template: "%s | DIWA MAG" },
+    title: { default: `DIWA MAG | ${t.slogan}`, template: "%s | DIWA MAG" },
     description: t.descriptionSite,
     applicationName: "DIWAA Magazine",
     appleWebApp: { capable: true, title: "DIWA Mag", statusBarStyle: "black-translucent" },

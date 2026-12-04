@@ -1,7 +1,7 @@
 "use client";
-// Un encart affichant une campagne tirée selon son poids parmi celles de l'emplacement.
-// Sans campagne en cours (ou si l'image ne se charge pas), la campagne interne `repli` prend la place :
-// le cadre réservé n'est jamais laissé vide.
+// Un encart affichant la `decalage`-ième campagne de l'emplacement dans l'ordre de diffusion (priorité),
+// ou la campagne `epinglee` choisie par la rédaction (ART-02), si elle est en cours.
+// Sans campagne (ou si l'image ne se charge pas), la campagne interne `repli` prend la place.
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
@@ -10,25 +10,32 @@ import type { PubliciteAffichee } from "@/lib/data";
 import { CADRES, LARGEURS, type FormeEncart } from "@/components/ads/cadres";
 import { Creation } from "@/components/ads/creation";
 import { SponsoredLabel } from "@/components/ads/sponsored-label";
-import { choisir, texteAlt, useImpression, useTirage } from "@/components/ads/use-pub";
+import { choisir, enCours, texteAlt, useImpression, useTirage } from "@/components/ads/use-pub";
 
 export function AdBanner({
   pubs,
   forme,
   decalage = 0,
+  epinglee = null,
+  exclure,
   repli = null,
   className,
 }: {
   pubs: PubliciteAffichee[];
   forme: FormeEncart;
   decalage?: number;
+  /** Campagne imposée pour cet encart (choix de la rédaction dans l'article). */
+  epinglee?: string | null;
+  /** Campagnes déjà imposées ailleurs sur la page : écartées du choix automatique. */
+  exclure?: string[];
   repli?: React.ReactNode;
   className?: string;
 }) {
   const { lang } = useLangue();
   const t = useTirage();
   const [erreur, setErreur] = useState<string | null>(null);
-  const tiree = t ? choisir(pubs, t.hasard, t.maintenant, decalage) : null;
+  const imposee = t && epinglee ? (pubs.find((p) => p.id === epinglee && enCours(p, t.maintenant)) ?? null) : null;
+  const tiree = t ? (imposee ?? choisir(exclure?.length ? pubs.filter((p) => !exclure.includes(p.id)) : pubs, t.hasard, t.maintenant, decalage)) : null;
   const pub = tiree && tiree.id !== erreur ? tiree : null;
   const ref = useImpression(pub ? [pub.id] : []);
 

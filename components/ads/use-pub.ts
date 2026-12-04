@@ -1,5 +1,5 @@
 "use client";
-// Outils partagés des encarts (navigateur) : tirage fixé pour la page, choix pondéré des campagnes,
+// Outils partagés des encarts (navigateur) : tirage fixé pour la page, ordre de diffusion par priorité,
 // mesure des affichages (50 % visibles pendant au moins 1 s), préférence « réduire les animations ».
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
@@ -17,26 +17,38 @@ export function useTirage() {
 
 export const enCours = (p: PubliciteAffichee, maintenant: number) => (!p.debut || p.debut <= maintenant) && (!p.fin || p.fin > maintenant);
 
-/** Une campagne tirée selon son poids. `decalage` différencie plusieurs encarts du même emplacement. */
-export function choisir(pubs: PubliciteAffichee[], hasard: number, maintenant: number, decalage = 0) {
-  const valides = pubs.filter((p) => enCours(p, maintenant));
-  if (!valides.length) return null;
-  const total = valides.reduce((s, p) => s + p.poids, 0);
-  let cible = ((hasard + decalage * 0.618) % 1) * total;
-  for (const p of valides) {
-    cible -= p.poids;
-    if (cible < 0) return p;
-  }
-  return valides[0];
+const RANG = { PREMIUM: 0, STANDARD: 1, REMPLISSAGE: 2 } as const;
+
+/** Clé de mélange d'une campagne pour la page (même tirage → même ordre, d'un encart à l'autre). */
+function cleMelange(id: string, hasard: number) {
+  let h = (Math.floor(hasard * 0x7fffffff) ^ 0x811c9dc5) >>> 0;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  return h;
 }
 
-/** Jusqu'à `n` campagnes distinctes, la première tirée selon son poids, les suivantes dans l'ordre. */
+/**
+ * Campagnes en cours dans leur ordre de diffusion pour la page : d'abord les campagnes obligatoires (ART-02),
+ * puis par priorité (Premium, Standard, Remplissage) ; à priorité égale, l'ordre tourne d'une page à l'autre.
+ */
+export function ordonner(pubs: PubliciteAffichee[], hasard: number, maintenant: number) {
+  return pubs
+    .filter((p) => enCours(p, maintenant))
+    .map((p) => ({ p, cle: cleMelange(p.id, hasard) }))
+    .sort((a, b) => Number(b.p.obligatoire) - Number(a.p.obligatoire) || RANG[a.p.priorite] - RANG[b.p.priorite] || a.cle - b.cle)
+    .map((x) => x.p);
+}
+
+/**
+ * La campagne du `decalage`-ième encart de l'emplacement sur la page (0 = la plus prioritaire).
+ * null s'il y a moins de campagnes que d'encarts : une même campagne n'est jamais répétée sur la page.
+ */
+export function choisir(pubs: PubliciteAffichee[], hasard: number, maintenant: number, decalage = 0) {
+  return ordonner(pubs, hasard, maintenant)[decalage] ?? null;
+}
+
+/** Les `n` premières campagnes dans l'ordre de diffusion. */
 export function choisirPlusieurs(pubs: PubliciteAffichee[], hasard: number, maintenant: number, n: number) {
-  const valides = pubs.filter((p) => enCours(p, maintenant));
-  const premiere = choisir(valides, hasard, maintenant);
-  if (!premiere) return [];
-  const i = valides.indexOf(premiere);
-  return [...valides.slice(i), ...valides.slice(0, i)].slice(0, n);
+  return ordonner(pubs, hasard, maintenant).slice(0, n);
 }
 
 /**

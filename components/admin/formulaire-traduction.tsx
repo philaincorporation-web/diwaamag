@@ -7,6 +7,7 @@ import { useFormulaire } from "@/lib/hooks";
 import type { TiptapDoc } from "@/lib/content";
 import { EditeurRiche } from "@/components/admin/editeur-riche";
 import type { MediaLeger } from "@/components/admin/mediatheque";
+import type { CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { classesBouton, classesChamp } from "@/components/admin/styles";
 import { Message } from "@/components/admin/ui";
 import { cn } from "@/lib/cn";
@@ -15,11 +16,14 @@ export function FormulaireTraduction({
   articleId,
   initial,
   medias,
+  campagnes,
   autoDisponible,
 }: {
   articleId: string;
   initial: { titre: string; chapeau: string; contenu: TiptapDoc; relue: boolean };
   medias: MediaLeger[];
+  /** Campagnes de transition (ART-02) proposées dans les blocs « Publicité ». */
+  campagnes: CampagneTransition[];
   autoDisponible: boolean;
 }) {
   const [titre, setTitre] = useState(initial.titre);
@@ -67,7 +71,7 @@ export function FormulaireTraduction({
 
       <div>
         <label htmlFor="titre-en" className="mb-1 block text-sm font-semibold">Title (English) <span className="text-danger" aria-hidden>*</span></label>
-        <input id="titre-en" name="titre" lang="en" value={titre} onChange={(ev) => setTitre(ev.target.value)} className={cn(classesChamp, "h-auto py-3 font-titre text-2xl uppercase")} />
+        <input id="titre-en" name="titre" lang="en" value={titre} onChange={(ev) => setTitre(ev.target.value)} className={cn(classesChamp, "h-auto py-3 font-titre text-2xl tracking-tight font-semibold")} />
         {e.titre && <p className="mt-1 text-xs font-medium text-danger">{e.titre}</p>}
       </div>
       <div>
@@ -77,7 +81,7 @@ export function FormulaireTraduction({
       </div>
       <div lang="en">
         <p className="mb-1 text-sm font-semibold">Body (English)</p>
-        <EditeurRiche key={versionEditeur} initial={contenu} medias={medias} onChange={setContenu} />
+        <EditeurRiche key={versionEditeur} initial={contenu} medias={medias} campagnes={campagnes} onChange={setContenu} />
       </div>
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" name="relue" checked={relue} onChange={(ev) => setRelue(ev.target.checked)} className="size-4 accent-[var(--or)]" />

@@ -150,7 +150,7 @@ export function CarteVerticale({
         <Visuel article={article} sizes={sizes} lang={lang} className="aspect-[16/10]" />
         <EtiquetteRubrique rubrique={article.rubrique} lang={lang} className="absolute bottom-0 left-0 z-10" />
       </div>
-      <h3 className={cn("mt-3 font-titre text-lg font-semibold uppercase leading-[1.15] sm:mt-4 sm:text-[1.375rem]", sombre ? "text-white" : "text-encre")}>
+      <h3 className={cn("mt-3 font-titre text-lg font-semibold leading-[1.15] sm:mt-4 sm:text-[1.375rem] tracking-tight", sombre ? "text-white" : "text-encre")}>
         <Link
           href={lien(lang, `/article/${article.slug}`)}
           className="bg-[linear-gradient(var(--or),var(--or))] bg-[length:0%_2px] bg-left-bottom bg-no-repeat transition-[background-size] duration-500 hover:bg-[length:100%_2px]"
@@ -177,7 +177,7 @@ export function CarteHorizontale({ article, lang, sizes = "(min-width: 640px) 28
           <EtiquetteRubrique rubrique={article.rubrique} lang={lang} />
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-texte-doux">{dico(lang).types[article.type]}</span>
         </div>
-        <h3 className="mt-2 font-titre text-[1.0625rem] font-semibold uppercase leading-[1.15] text-encre sm:text-2xl">
+        <h3 className="mt-2 font-titre text-[1.0625rem] font-semibold leading-[1.15] text-encre sm:text-2xl tracking-tight">
           <Link href={href} className="hover:text-or-fonce">{article.titre}</Link>
         </h3>
         <p className="mt-2 hidden line-clamp-2 text-sm leading-relaxed text-texte-doux sm:block">{article.chapeau}</p>

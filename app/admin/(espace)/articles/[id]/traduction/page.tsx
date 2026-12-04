@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Version anglaise" };
 export default async function PageTraduction({ params }: PageProps<"/admin/articles/[id]/traduction">) {
   await exigerAdmin();
   const { id } = await params;
-  const [article, { medias }] = await Promise.all([
+  const [article, { medias, campagnes }] = await Promise.all([
     prisma.article.findUnique({ where: { id }, include: { traductions: { where: { langue: "en" } } } }),
     donneesEditeur(),
   ]);
@@ -33,7 +33,7 @@ export default async function PageTraduction({ params }: PageProps<"/admin/artic
     <>
       <EnTeteAdmin
         titre="Version anglaise"
-        description={`« ${article.titre} » — ${t ? `traduction ${t.automatique ? "automatique, non relue" : "relue"}, modifiée le ${dateHeure(t.modifieLe)}` : "aucune traduction : les lecteurs anglophones voient la version française avec un lien de traduction"}`}
+        description={`« ${article.titre} » : ${t ? `traduction ${t.automatique ? "automatique, non relue" : "relue"}, modifiée le ${dateHeure(t.modifieLe)}` : "aucune traduction : les lecteurs anglophones voient la version française avec un lien de traduction"}`}
         actions={
           <>
             <Link href={`/admin/articles/${article.id}`} className={classesBouton.secondaire}>
@@ -55,6 +55,7 @@ export default async function PageTraduction({ params }: PageProps<"/admin/artic
       <FormulaireTraduction
         articleId={article.id}
         medias={medias}
+        campagnes={campagnes}
         autoDisponible={traductionAutoDisponible()}
         initial={{
           titre: t?.titre ?? "",

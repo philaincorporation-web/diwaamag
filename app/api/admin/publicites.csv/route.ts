@@ -1,7 +1,7 @@
 // Bilan des campagnes publicitaires au format CSV (tableur), à transmettre aux annonceurs.
 import { prisma } from "@/lib/db";
 import { getAdmin, journaliser } from "@/lib/admin";
-import { EMPLACEMENTS_PUB, libelleCible } from "@/lib/publicite-emplacements";
+import { EMPLACEMENTS_PUB, PRIORITES_PUB, libelleCible } from "@/lib/publicite-emplacements";
 
 const cellule = (v: string | number) => {
   const s = String(v);
@@ -17,13 +17,15 @@ export async function GET() {
     prisma.rubrique.findMany({ select: { slug: true, nom: true } }),
   ]);
   const lignes = [
-    ["annonceur", "campagne", "emplacement", "bloc_cible", "debut", "fin", "active", "affichages", "clics", "taux_de_clic_%"].join(";"),
+    ["annonceur", "campagne", "emplacement", "bloc_cible", "priorite", "obligatoire_articles", "debut", "fin", "active", "affichages", "clics", "taux_de_clic_%"].join(";"),
     ...pubs.map((p) =>
       [
         p.annonceur,
         p.nom,
         EMPLACEMENTS_PUB[p.emplacement].libelle,
         libelleCible(p.cible, rubriques),
+        PRIORITES_PUB[p.priorite].libelle,
+        p.obligatoire ? "oui" : "non",
         jour(p.debut),
         jour(p.fin),
         p.actif ? "oui" : "non",

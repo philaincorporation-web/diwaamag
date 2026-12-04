@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Racine } from "@/components/racine";
 
 export const metadata: Metadata = {
-  title: { default: "Back-office", template: "%s — Back-office DIWA MAG" },
+  title: { default: "Back-office", template: "%s | Back-office DIWA MAG" },
   robots: { index: false, follow: false },
 };
 

@@ -32,7 +32,7 @@ export default async function PageVideos({ params }: PageProps<"/[lang]/videos">
         ) : (
           <div className="mx-auto max-w-xl py-16 text-center">
             <Bot className="mx-auto size-16 text-or" aria-hidden />
-            <h2 className="mt-4 font-titre text-3xl uppercase">{t.videosVides}</h2>
+            <h2 className="mt-4 font-titre text-3xl tracking-tight font-semibold">{t.videosVides}</h2>
             <p className="mt-3 text-texte-doux">{t.videosVidesTexte}</p>
           </div>
         )}

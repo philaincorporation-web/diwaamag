@@ -9,6 +9,7 @@ import { DetailMeteo } from "@/components/site/meteo";
 import { AdSlot, SponsorSlot } from "@/components/ads/ad-slot";
 import { IconeMarque } from "@/components/site/reseaux";
 import { imageOptimisable } from "@/lib/images";
+import { cn } from "@/lib/cn";
 
 export async function BlocPlusLus({ lang }: { lang: Langue }) {
   const articles = await getPlusLus(lang, 5);
@@ -35,7 +36,7 @@ export function BlocWhatsApp({ lang }: { lang: Langue }) {
   const t = dico(lang);
   return (
     <section className="bg-[#0b3d2e] p-6 text-white" aria-labelledby="whatsapp-titre">
-      <p id="whatsapp-titre" className="flex items-center gap-2 font-titre text-lg uppercase tracking-wide">
+      <p id="whatsapp-titre" className="flex items-center gap-2 font-titre text-lg tracking-tight font-semibold">
         <IconeMarque nom="whatsapp" className="size-5 text-[#25D366]" /> {t.whatsappTitre}
       </p>
       <p className="mt-2 text-sm text-white/80">{t.whatsappTexte}</p>
@@ -52,7 +53,7 @@ export function BlocNewsletter({ lang }: { lang: Langue }) {
     <section className="relative overflow-hidden bg-noir p-6 text-white">
       <div className="absolute -right-8 -top-8 size-32 rounded-full bg-or/20" aria-hidden />
       <Mail className="relative size-8 text-or" aria-hidden />
-      <h2 className="relative mt-3 font-titre text-2xl uppercase">{t.laNewsletter}</h2>
+      <h2 className="relative mt-3 font-titre text-2xl tracking-tight font-semibold">{t.laNewsletter}</h2>
       <p className="relative mt-2 text-sm text-white/75">{t.texteNewsletter}</p>
       <div className="relative mt-4">
         <FormulaireNewsletter sombre compact />
@@ -64,7 +65,7 @@ export function BlocNewsletter({ lang }: { lang: Langue }) {
 export function BlocMeteo({ lang }: { lang: Langue }) {
   return (
     <section aria-labelledby="bloc-meteo" className="border border-ligne bg-fond p-5">
-      <h2 id="bloc-meteo" className="mb-4 flex items-center gap-2 font-titre text-xl uppercase text-encre">
+      <h2 id="bloc-meteo" className="mb-4 flex items-center gap-2 font-titre text-xl text-encre tracking-tight font-semibold">
         <CloudSun className="size-5 text-or" aria-hidden /> {dico(lang).meteo}
       </h2>
       {/* HP-03 — météo présentée par */}
@@ -85,7 +86,7 @@ export async function BlocNumero({ lang }: { lang: Langue }) {
       </TitreBloc>
       <Link href={lien(lang, `/numeros/${n.slug}`)} className="group block">
         <div className="relative aspect-[3/4] overflow-hidden shadow-[0_18px_40px_-18px_rgba(0,0,0,0.5)]">
-          <Image src={n.couvertureUrl} unoptimized={!imageOptimisable(n.couvertureUrl)} alt={`${dico(lang).couverture} — ${n.titre}`} fill sizes="320px" className="object-cover transition-transform duration-700 group-hover:scale-105" />
+          <Image src={n.couvertureUrl} unoptimized={!imageOptimisable(n.couvertureUrl)} alt={`${dico(lang).couverture} : ${n.titre}`} fill sizes="320px" className="object-cover transition-transform duration-700 group-hover:scale-105" />
         </div>
         <p className="mt-3 font-titre text-xs uppercase tracking-[0.18em] text-or-fonce">{formatDate(lang, n.mois, "mois")}</p>
         <p className="mt-1 font-semibold leading-snug group-hover:text-or-fonce">{n.titre}</p>
@@ -119,6 +120,28 @@ export async function BlocMotsCles({ lang }: { lang: Langue }) {
 }
 
 /**
+ * Blocs éditoriaux en bandeau horizontal, sous le contenu, pour les pages dont la colonne de droite est
+ * réservée aux annonceurs (accueil, rubriques) : « Les plus lus » | météo, newsletter, WhatsApp | numéro, mots-clés.
+ */
+export function BandeauBlocs({ lang, meteo = false, numero = true, className }: { lang: Langue; meteo?: boolean; numero?: boolean; className?: string }) {
+  return (
+    <div className={cn("mx-auto grid max-w-7xl gap-12 px-4 md:grid-cols-2 lg:grid-cols-3", className)}>
+      <BlocPlusLus lang={lang} />
+      <div className="space-y-8">
+        {meteo && <BlocMeteo lang={lang} />}
+        <BlocNewsletter lang={lang} />
+        <BlocWhatsApp lang={lang} />
+      </div>
+      <div className="space-y-12 md:col-span-2 lg:col-span-1">
+        {numero && <BlocNumero lang={lang} />}
+        <BlocMotsCles lang={lang} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Barre latérale des pages sans colonne publicitaire (auteur, mot-clé, recherche).
  * `pubMobile` : false quand la page affiche déjà HP-02 dans son flux sur mobile et tablette
  * (accueil : après le 3e article) ; l'encart de la colonne n'est alors rendu que sur ordinateur.
  * `demiPage` : half-page HP-04 (accueil), ordinateur uniquement.

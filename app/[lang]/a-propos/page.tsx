@@ -32,7 +32,7 @@ export default async function APropos({ params }: PageProps<"/[lang]/a-propos">)
         </ul>
         <h2>The team</h2>
         <p>
-          The magazine is published by <strong>Digiewomen School</strong> — Angondjé Sherko, Akanda (Gabon). Co-founder and publisher: Ms Christine
+          The magazine is published by <strong>Digiewomen School</strong> (Angondjé Sherko, Akanda, Gabon). Co-founder and publisher: Ms Christine
           Baguéla Soro. Co-founder and patron: Ms Annie Chrystel Limbourg Iwenga.
         </p>
         <p>
@@ -61,7 +61,7 @@ export default async function APropos({ params }: PageProps<"/[lang]/a-propos">)
       </ul>
       <h2>L&apos;équipe</h2>
       <p>
-        Le magazine est porté par <strong>Digiewomen School</strong> — Angondjé Sherko, Akanda (Gabon). Co-initiatrice et éditrice :
+        Le magazine est porté par <strong>Digiewomen School</strong> (Angondjé Sherko, Akanda, Gabon). Co-initiatrice et éditrice :
         Mme Christine Baguéla épse Soro. Co-initiatrice et marraine : Mme Annie Chrystel Limbourg Iwenga.
       </p>
       <p>

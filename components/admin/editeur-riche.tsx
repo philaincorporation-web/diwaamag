@@ -22,10 +22,15 @@ import {
   Clapperboard as IconeVideo,
   Captions,
   Trash2,
+  Megaphone,
 } from "lucide-react";
 import type { TiptapDoc } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
+import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { cn } from "@/lib/cn";
+
+/** Même minimum que le site (components/site/texte-riche.tsx) : module client, valeur recopiée. */
+const TRANSITIONS_MINIMUM = 3;
 
 function Outil({ actif, onClick, label, children, desactive }: { actif?: boolean; onClick: () => void; label: string; children: React.ReactNode; desactive?: boolean }) {
   return (
@@ -44,7 +49,7 @@ function Outil({ actif, onClick, label, children, desactive }: { actif?: boolean
   );
 }
 
-function BarreOutils({ editor, medias }: { editor: Editor; medias: MediaLeger[] }) {
+function BarreOutils({ editor, medias, pubs }: { editor: Editor; medias: MediaLeger[]; pubs: boolean }) {
   const e = useEditorState({
     editor,
     selector: ({ editor: ed }) => ({
@@ -90,6 +95,11 @@ function BarreOutils({ editor, medias }: { editor: Editor; medias: MediaLeger[] 
       <Outil label="Lien" actif={e.lien} onClick={lien}><Link2 className="size-4" /></Outil>
       {e.lien && <Outil label="Retirer le lien" onClick={() => c().unsetLink().run()}><Unlink className="size-4" /></Outil>}
       <Outil label="Vidéo YouTube" onClick={video}><IconeVideo className="size-4" /></Outil>
+      {pubs && (
+        <Outil label="Insérer une publicité (transition)" onClick={() => c().insertContent({ type: "encartPub", attrs: { publicite: null } }).run()}>
+          <Megaphone className="size-4" />
+        </Outil>
+      )}
       <span className="ml-1">
         <SelecteurMedia
           medias={medias}
@@ -163,7 +173,46 @@ function PanneauImage({ editor }: { editor: Editor }) {
   );
 }
 
-export function EditeurRiche({ initial, onChange, medias }: { initial: TiptapDoc; onChange: (doc: TiptapDoc) => void; medias: MediaLeger[] }) {
+/** Nombre de blocs « Publicité » placés et rappel de la règle des transitions. */
+function BilanPubs({ editor }: { editor: Editor }) {
+  const places = useEditorState({
+    editor,
+    selector: ({ editor: ed }) => {
+      let n = 0;
+      ed.state.doc.forEach((b) => {
+        if (b.type.name === "encartPub") n += 1;
+      });
+      return n;
+    },
+  });
+  const auto = Math.max(0, TRANSITIONS_MINIMUM - places);
+  return (
+    <p className="flex items-center gap-2 border-t border-ligne bg-fond-2/60 px-3 py-1.5 text-xs text-texte-doux">
+      <Megaphone className="size-3.5 shrink-0 text-or-fonce" aria-hidden />
+      <span>
+        <strong className="text-encre">{places}</strong> publicité{places > 1 ? "s" : ""} placée{places > 1 ? "s" : ""} dans le texte
+        {auto > 0
+          ? ` · ${auto} autre${auto > 1 ? "s" : ""} ajoutée${auto > 1 ? "s" : ""} automatiquement (minimum ${TRANSITIONS_MINIMUM} par article).`
+          : " · aucune ajoutée automatiquement."}{" "}
+        Bouton <Megaphone className="inline size-3" aria-label="Publicité" /> de la barre d&apos;outils pour en insérer une à l&apos;endroit du curseur.
+      </span>
+    </p>
+  );
+}
+
+export function EditeurRiche({
+  initial,
+  onChange,
+  medias,
+  campagnes,
+}: {
+  initial: TiptapDoc;
+  onChange: (doc: TiptapDoc) => void;
+  medias: MediaLeger[];
+  /** Campagnes de transition (ART-02) proposées dans les blocs « Publicité ». Sans elles, pas d'insertion de pub. */
+  campagnes?: CampagneTransition[];
+}) {
+  const pubs = campagnes !== undefined;
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -173,6 +222,8 @@ export function EditeurRiche({ initial, onChange, medias }: { initial: TiptapDoc
       }),
       ImageExt.configure({ HTMLAttributes: { class: "max-w-full" } }),
       Youtube.configure({ nocookie: true, width: 640, height: 360 }),
+      // Toujours chargé : un bloc « Publicité » déjà présent n'est jamais perdu (traductions comprises).
+      EncartPub.configure({ campagnes: campagnes ?? [] }),
       Placeholder.configure({ placeholder: "Rédigez votre article… Utilisez les intertitres pour structurer la lecture." }),
     ],
     content: initial,
@@ -183,13 +234,14 @@ export function EditeurRiche({ initial, onChange, medias }: { initial: TiptapDoc
     <div className="editeur border border-ligne bg-fond focus-within:border-or">
       {editor ? (
         <>
-          <BarreOutils editor={editor} medias={medias} />
+          <BarreOutils editor={editor} medias={medias} pubs={pubs} />
           <PanneauImage editor={editor} />
         </>
       ) : (
         <div className="h-11 border-b border-ligne" />
       )}
       <EditorContent editor={editor} />
+      {editor && pubs && <BilanPubs editor={editor} />}
     </div>
   );
 }

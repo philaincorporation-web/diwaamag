@@ -7,6 +7,7 @@ import { CalendarClock, Eye, Loader2, Save, Send, Star } from "lucide-react";
 import { enregistrerArticle } from "@/lib/actions/articles";
 import { slugify, type TiptapDoc } from "@/lib/content";
 import { EditeurRiche } from "@/components/admin/editeur-riche";
+import type { CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { classesBouton, classesChamp, Message } from "@/components/admin/ui";
 import { cn } from "@/lib/cn";
@@ -75,11 +76,14 @@ export function FormulaireArticle({
   rubriques,
   medias,
   motsClesExistants,
+  campagnes,
 }: {
   article: ArticleFormulaire;
   rubriques: { id: string; nom: string; famille: string }[];
   medias: MediaLeger[];
   motsClesExistants: string[];
+  /** Campagnes de transition (ART-02) proposées dans les blocs « Publicité ». */
+  campagnes: CampagneTransition[];
 }) {
   const [modifie, setModifie] = useState(false);
   const { etat, onSubmit, enCours } = useFormulaire(enregistrerArticle, { apresSucces: () => setModifie(false) });
@@ -119,7 +123,7 @@ export function FormulaireArticle({
             value={titre}
             onChange={(ev) => setTitre(ev.target.value)}
             required
-            className={cn(classesChamp, "h-auto py-3 font-titre text-2xl uppercase")}
+            className={cn(classesChamp, "h-auto py-3 font-titre text-2xl tracking-tight font-semibold")}
             placeholder="Titre de l'article"
           />
           <Erreur texte={e.titre} />
@@ -153,6 +157,7 @@ export function FormulaireArticle({
           <EditeurRiche
             initial={article.contenu}
             medias={medias}
+            campagnes={campagnes}
             onChange={(doc) => {
               setContenu(doc);
               setModifie(true);
@@ -216,7 +221,7 @@ export function FormulaireArticle({
           <div>
             <Libelle htmlFor="rubriqueId" requis>Rubrique principale</Libelle>
             <select id="rubriqueId" name="rubriqueId" defaultValue={article.rubriqueId} required className={classesChamp}>
-              <option value="">— Choisir —</option>
+              <option value="">Choisir…</option>
               <optgroup label="Géographiques">
                 {rubriques.filter((r) => r.famille === "GEOGRAPHIQUE").map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}
               </optgroup>

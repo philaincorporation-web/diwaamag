@@ -29,7 +29,7 @@ export default async function Apercu({ params }: PageProps<"/admin/articles/[id]
       </div>
       <article className="mx-auto max-w-3xl px-4 py-10">
         <p className="text-center font-titre text-xs uppercase tracking-[0.2em] text-or-fonce">{a.rubrique.nom} · {LIBELLES_TYPE[a.type]}</p>
-        <h1 className="mt-4 text-center font-titre text-4xl font-bold uppercase leading-tight sm:text-5xl">{a.titre}</h1>
+        <h1 className="mt-4 text-center font-titre text-4xl font-bold leading-tight sm:text-5xl tracking-tight">{a.titre}</h1>
         <p className="mt-5 text-center font-serif text-xl text-texte-doux">{a.chapeau}</p>
         <p className="mt-4 text-center text-sm text-texte-doux">Par {a.auteur.nom} · {a.datePublication ? dateHeure(a.datePublication) : "non publié"}</p>
         {a.imageUneUrl && (

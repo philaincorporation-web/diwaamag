@@ -44,7 +44,7 @@ export function Televersement({ onTermine, accept = "image/*,video/mp4,video/web
     <div className="space-y-3 border border-dashed border-ligne bg-fond-2 p-4">
       <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
         <Upload className="size-4 text-or-fonce" aria-hidden />
-        <span>{fichier ? fichier.name : "Choisir un fichier (image, vidéo MP4, PDF — 25 Mo max.)"}</span>
+        <span>{fichier ? fichier.name : "Choisir un fichier (image, vidéo MP4 ou PDF, 25 Mo max.)"}</span>
         <input ref={input} type="file" accept={accept} className="sr-only" onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
       </label>
       {fichier && (
@@ -95,7 +95,7 @@ export function SelecteurMedia({
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-modal aria-label="Bibliothèque de médias">
           <div className="flex max-h-[90dvh] w-full max-w-4xl flex-col bg-fond">
             <div className="flex items-center justify-between border-b border-ligne px-5 py-3">
-              <h2 className="font-titre text-lg uppercase">Bibliothèque de médias</h2>
+              <h2 className="font-titre text-lg tracking-tight font-semibold">Bibliothèque de médias</h2>
               <button type="button" onClick={() => setOuvert(false)} aria-label="Fermer">
                 <X className="size-5" />
               </button>

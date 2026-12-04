@@ -194,7 +194,7 @@ function CourbeTemperature({ heures, lang }: { heures: Donnees["heures"]; lang: 
   return (
     <figure className="relative" aria-labelledby={titreId}>
       <figcaption id={titreId} className="mb-1 text-xs font-semibold text-texte-doux">
-        {t.temperature} — {t.prochaines24h}
+        {t.temperature} · {t.prochaines24h}
       </figcaption>
       <svg
         viewBox={`0 0 ${L} ${H}`}
@@ -485,7 +485,7 @@ export function MeteoCompacte() {
             className="absolute left-0 top-full z-50 mt-2 w-[min(92vw,360px)] border-t-4 border-or bg-fond p-4 text-left shadow-2xl"
           >
             <div className="mb-3 flex items-center justify-between">
-              <p className="font-titre text-lg uppercase text-encre">{t.meteo}</p>
+              <p className="font-titre text-lg text-encre tracking-tight font-semibold">{t.meteo}</p>
               <button type="button" onClick={() => setOuvert(false)} aria-label={t.fermer} className="text-texte-doux hover:text-encre">
                 <X className="size-4" />
               </button>

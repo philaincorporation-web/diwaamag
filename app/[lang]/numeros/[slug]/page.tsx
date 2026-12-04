@@ -43,11 +43,11 @@ async function Contenu({ params }: { params: PageProps<"/[lang]/numeros/[slug]">
       <header className="bg-noir text-white">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 md:grid-cols-[300px_1fr]">
           <div className="relative mx-auto aspect-[3/4] w-56 shadow-[0_30px_60px_-20px_rgba(205,164,14,0.45)] md:w-full">
-            <Image src={n.couvertureUrl} unoptimized={!imageOptimisable(n.couvertureUrl)} alt={`${t.couverture} — ${n.titre}`} fill preload sizes="300px" className="object-cover" />
+            <Image src={n.couvertureUrl} unoptimized={!imageOptimisable(n.couvertureUrl)} alt={`${t.couverture} : ${n.titre}`} fill preload sizes="300px" className="object-cover" />
           </div>
           <div>
             <p className="font-titre text-sm uppercase tracking-[0.3em] text-or">{formatDate(lang, n.mois, "mois")}</p>
-            <h1 className="mt-2 font-titre text-4xl font-bold uppercase leading-tight sm:text-5xl">{n.titre}</h1>
+            <h1 className="mt-2 font-titre text-4xl font-bold leading-tight sm:text-5xl tracking-tight">{n.titre}</h1>
             {n.edito && <p className="mt-5 max-w-2xl font-serif text-lg leading-relaxed text-white/80">{n.edito}</p>}
             <div className="mt-7 flex flex-wrap gap-3">
               {n.pdfUrl ? (

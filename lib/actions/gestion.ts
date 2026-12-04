@@ -239,16 +239,15 @@ export async function envoyerNewsletter(_: Etat, formData: FormData): Promise<Et
         `<tr><td style="padding:14px 0;border-bottom:1px solid #eee"><a href="${siteUrl(`/fr/article/${a.slug}`)}" style="color:#111;font-size:18px;font-weight:bold;text-decoration:none">${echapper(a.titre)}</a><p style="margin:6px 0 0;color:#555;font-size:14px;line-height:1.5">${echapper(a.chapeau)}</p></td></tr>`,
     )
     .join("");
-  // Bannière sponsor (emplacement NEWSLETTER) : une campagne en cours, tirée selon son poids.
+  // Bannière sponsor (emplacement NEWSLETTER) : une campagne en cours de la meilleure priorité,
+  // tirée au hasard parmi celles de même priorité.
   const maintenant = new Date();
   const sponsors = await prisma.publicite.findMany({
     where: { emplacement: "NEWSLETTER", actif: true, AND: [{ OR: [{ debut: null }, { debut: { lte: maintenant } }] }, { OR: [{ fin: null }, { fin: { gt: maintenant } }] }] },
+    orderBy: { priorite: "asc" },
   });
-  let sponsor = sponsors[0] ?? null;
-  if (sponsors.length > 1) {
-    let tirage = Math.random() * sponsors.reduce((t, p) => t + Math.max(1, p.poids), 0);
-    sponsor = sponsors.find((p) => (tirage -= Math.max(1, p.poids)) < 0) ?? sponsors[0];
-  }
+  const premiers = sponsors.filter((p) => p.priorite === sponsors[0]?.priorite);
+  const sponsor = premiers.length ? premiers[Math.floor(Math.random() * premiers.length)] : null;
   const blocSponsor = sponsor
     ? `<div style="padding:14px 20px 0"><p style="margin:0 0 6px;font-size:11px;color:#888;text-transform:uppercase;letter-spacing:2px">Publicité · Cette édition vous est offerte par ${echapper(sponsor.annonceur)}</p><a href="${siteUrl(`/api/pub/${sponsor.id}/clic`)}"><img src="${sponsor.imageUrl.startsWith("/") ? siteUrl(sponsor.imageUrl) : sponsor.imageUrl}" alt="${echapper(sponsor.imageAlt)}" style="width:100%;max-width:560px;display:block;border:0"></a></div>`
     : "";

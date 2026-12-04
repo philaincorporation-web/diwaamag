@@ -11,7 +11,16 @@ import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque"
 import { classesBouton, classesChamp, Message } from "@/components/admin/ui";
 import { imageOptimisable } from "@/lib/images";
 import { cn } from "@/lib/cn";
-import { CIBLES_BLOCS, EMPLACEMENTS_PUB, LANGUES_PUB, cibleRubrique, type CleEmplacement, type CleLanguePub } from "@/lib/publicite-emplacements";
+import {
+  CIBLES_BLOCS,
+  EMPLACEMENTS_PUB,
+  LANGUES_PUB,
+  PRIORITES_PUB,
+  cibleRubrique,
+  type CleEmplacement,
+  type CleLanguePub,
+  type ClePrioritePub,
+} from "@/lib/publicite-emplacements";
 
 export type RubriqueOption = { slug: string; nom: string };
 
@@ -29,7 +38,8 @@ export type PubliciteFormulaire = {
   lien: string;
   debut: string; // AAAA-MM-JJ
   fin: string;
-  poids: number;
+  priorite: ClePrioritePub;
+  obligatoire: boolean;
   actif: boolean;
 };
 
@@ -72,7 +82,7 @@ export function FormulairePublicite({ pub, medias, rubriques, onFini }: { pub?: 
     >
       {pub && <input type="hidden" name="id" value={pub.id} />}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Champ label="Nom de la campagne" requis aide="Usage interne, ex. « BGFIBank — rentrée 2026 ».">
+        <Champ label="Nom de la campagne" requis aide="Usage interne, ex. « BGFIBank, rentrée 2026 ».">
           <input name="nom" required defaultValue={pub?.nom} maxLength={120} className={classesChamp} />
         </Champ>
         <Champ label="Annonceur" requis>
@@ -150,7 +160,8 @@ export function FormulairePublicite({ pub, medias, rubriques, onFini }: { pub?: 
 
       {EMPLACEMENTS_PUB[emplacement].mobile ? (
         <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
-          <Champ label="Image mobile (recommandée)" aide="640 × 200 px, affichée sur téléphone (320 × 100). Vide = image principale recadrée.">
+          <Champ label="Image téléphone (recommandée)" aide="Affichée sur téléphone ; dimensions dans le format conseillé ci-dessus. Vide = image principale réduite.">
+
             <div className="flex gap-2">
               <input name="imageMobileUrl" value={imageMobileUrl} onChange={(e) => setImageMobileUrl(e.target.value)} className={classesChamp} placeholder="https://res.cloudinary.com/…" />
               <SelecteurMedia medias={medias} libelle="Médiathèque" onChoisir={(m) => setImageMobileUrl(m.url)} />
@@ -186,13 +197,28 @@ export function FormulairePublicite({ pub, medias, rubriques, onFini }: { pub?: 
         <Champ label="Fin" aide="Vide = sans fin.">
           <input name="fin" type="date" defaultValue={pub?.fin} className={classesChamp} />
         </Champ>
-        <Champ label="Poids de rotation" aide="2 = affichée deux fois plus souvent.">
-          <input name="poids" type="number" min={1} max={10} defaultValue={pub?.poids ?? 1} className={classesChamp} />
+        <Champ label="Priorité" aide="Ordre de passage ; à priorité égale, les campagnes tournent d'une page à l'autre.">
+          <select name="priorite" defaultValue={pub?.priorite ?? "STANDARD"} className={classesChamp}>
+            {Object.entries(PRIORITES_PUB).map(([cle, p]) => (
+              <option key={cle} value={cle}>
+                {p.libelle} : {p.aide}
+              </option>
+            ))}
+          </select>
         </Champ>
         <label className="flex items-center gap-2 self-center pt-5 text-sm font-semibold">
           <input name="actif" type="checkbox" defaultChecked={pub?.actif ?? true} /> Active
         </label>
       </div>
+      {emplacement === "ARTICLE_MILIEU" && (
+        <label className="flex items-start gap-2 border-l-4 border-or bg-or-clair/40 px-3 py-2 text-sm">
+          <input name="obligatoire" type="checkbox" defaultChecked={pub?.obligatoire ?? false} className="mt-1" />
+          <span>
+            <strong>Obligatoire dans les articles</strong> : diffusée dans tous les articles, dans les premières transitions du texte, avant
+            même les campagnes Premium (sauf contenu partenaire). La rédaction peut aussi imposer une campagne à un endroit précis depuis l&apos;éditeur.
+          </span>
+        </label>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <button disabled={enCours} className={classesBouton.principal}>
           {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : pub ? null : <Plus className="size-4" aria-hidden />}
@@ -222,7 +248,7 @@ export function EditionPublicite({ pub, medias, rubriques }: { pub: PubliciteFor
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal aria-label={`Modifier ${pub.nom}`}>
       <div className="w-full max-w-3xl bg-fond p-6 shadow-2xl">
-        <h2 className="mb-4 font-titre text-xl uppercase">Modifier la campagne</h2>
+        <h2 className="mb-4 font-titre text-xl tracking-tight font-semibold">Modifier la campagne</h2>
         <FormulairePublicite pub={pub} medias={medias} rubriques={rubriques} onFini={() => setOuvert(false)} />
       </div>
     </div>

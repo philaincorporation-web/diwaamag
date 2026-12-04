@@ -24,13 +24,19 @@ export async function AdSlot({
   code,
   lang,
   decalage = 0,
+  epinglee,
+  exclure,
   cible,
   className,
 }: {
   code: CodeEmplacement;
   lang: Langue;
-  /** Différencie plusieurs encarts du même emplacement sur une page (campagne et repli différents). */
+  /** Rang de l'encart parmi ceux du même emplacement sur la page : 0 = campagne la plus prioritaire. */
   decalage?: number;
+  /** ART-02 : campagne choisie par la rédaction pour cet encart. */
+  epinglee?: string | null;
+  /** ART-02 : campagnes choisies par la rédaction ailleurs dans l'article (écartées du choix automatique). */
+  exclure?: string[];
   /** RUB-02 : rubrique de la page (« rubrique:<slug> »). */
   cible?: string;
   className?: string;
@@ -70,10 +76,11 @@ export async function AdSlot({
 
   const forme = FORMES[conf.type] ?? "banner";
   const maisons = maisonsDisponibles(conf.maisons);
-  const maison = maisons.length ? maisons[decalage % maisons.length] : null;
+  // Une campagne interne différente par encart non vendu (1er, 2e…), puis rien : pas de répétition.
+  const maison = maisons[decalage] ?? null;
   const repli = maison ? <HouseAd maison={maison} forme={forme} lang={lang} className={cn(visibilite, className)} /> : null;
   if (!pubs.length) return repli;
-  return <AdBanner pubs={pubs} forme={forme} decalage={decalage} repli={repli} className={cn(visibilite, className)} />;
+  return <AdBanner pubs={pubs} forme={forme} decalage={decalage} epinglee={epinglee} exclure={exclure} repli={repli} className={cn(visibilite, className)} />;
 }
 
 /**

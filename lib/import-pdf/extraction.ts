@@ -5,13 +5,17 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { extractImages, extractTextItems, getDocumentProxy, inspectPages } from "unpdf";
+import { extractImages, getDocumentProxy, inspectPages } from "unpdf";
 import { IMPORT_PDF } from "./config";
 
 /** Boîte en fraction de la page (0 à 1), origine en haut à gauche. */
 export type Boite = { x: number; y: number; l: number; h: number };
 
-export type LigneTexte = { page: number; texte: string; boite: Boite; taille: number };
+/**
+ * Morceau de texte positionné, tel que le PDF le dessine (souvent une partie de ligne).
+ * `police` : nom réel de la police sans préfixe de sous-ensemble (« Garamond-Bold »), vide si inconnu.
+ */
+export type LigneTexte = { page: number; texte: string; boite: Boite; taille: number; police: string; gras: boolean; italique: boolean };
 
 export type PageExtraite = {
   numero: number;
@@ -64,6 +68,8 @@ export async function extrairePdf(octets: Uint8Array): Promise<Extraction> {
       isOffscreenCanvasSupported: false,
       isImageDecoderSupported: false,
       enableXfa: false,
+      // Conserve le nom réel des polices (« Garamond-Bold ») : indice de gras pour les intertitres.
+      fontExtraProperties: true,
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : "";
@@ -76,7 +82,7 @@ export async function extrairePdf(octets: Uint8Array): Promise<Extraction> {
   }
 
   const avertissements: string[] = [];
-  const [inspection, texte] = await Promise.all([inspectPages(pdf), extractTextItems(pdf)]);
+  const inspection = await inspectPages(pdf);
 
   const pages: PageExtraite[] = [];
   const lignes: LigneTexte[] = [];
@@ -94,18 +100,33 @@ export async function extrairePdf(octets: Uint8Array): Promise<Extraction> {
     const scannee = visibles < 40 && insp.imageCoverage > 0.5;
     pages.push({ numero: n, largeur: Math.round(vue.width), hauteur: Math.round(vue.height), caracteres: visibles, scannee });
 
-    for (const item of texte.items[n - 1] ?? []) {
+    // Texte de la page dans l'ordre du flux du PDF, avec la police de chaque morceau. La liste des
+    // opérations est calculée d'abord : elle charge les polices, dont on lit alors le nom réel.
+    const contenu = await page.getTextContent();
+    await page.getOperatorList();
+    const polices = new Map<string, { police: string; gras: boolean; italique: boolean }>();
+    for (const item of contenu.items) {
+      if (!("str" in item)) continue;
       const t = item.str.replace(/\s+/g, " ");
       if (!t.trim()) continue;
+      const [, , c, d, e, f] = item.transform as number[];
+      const taille = Math.hypot(c, d);
+      if (!taille) continue;
+      let p = polices.get(item.fontName);
+      if (!p) {
+        p = lirePolice(page, item.fontName);
+        polices.set(item.fontName, p);
+      }
       lignes.push({
         page: n,
         texte: t,
-        taille: arrondi(item.fontSize),
+        taille: arrondi(taille),
+        ...p,
         boite: {
-          x: arrondi((item.x - page.view[0]) / largeur),
-          y: arrondi(1 - (item.y - page.view[1] + item.fontSize) / hauteur),
+          x: arrondi((e - page.view[0]) / largeur),
+          y: arrondi(1 - (f - page.view[1] + taille) / hauteur),
           l: arrondi(item.width / largeur),
-          h: arrondi(item.fontSize / hauteur),
+          h: arrondi(taille / hauteur),
         },
       });
     }
@@ -214,6 +235,24 @@ export async function recadrerZone(raster: RasterPage, boite: Boite) {
   if (l < 40 || h < 40) return null;
   const fichier = await sharp(raster.fichier).extract({ left: x, top: y, width: l, height: h }).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
   return { fichier, largeurPx: l, hauteurPx: h };
+}
+
+/** Nom réel d'une police chargée (« ABCDEF+Garamond-Bold » → « Garamond-Bold ») et son style. */
+function lirePolice(page: { commonObjs: { has(id: string): boolean; get(id: string): unknown } }, id: string) {
+  let nom = "";
+  let gras = false;
+  let italique = false;
+  try {
+    if (page.commonObjs.has(id)) {
+      const f = page.commonObjs.get(id) as { name?: string; bold?: boolean; italic?: boolean } | null;
+      nom = (f?.name ?? "").replace(/^[A-Z]{6}\+/, "");
+      gras = Boolean(f?.bold) || /bold|black|heavy|semibold|demibold|extrabold|ultra/i.test(nom);
+      italique = Boolean(f?.italic) || /italic|oblique/i.test(nom);
+    }
+  } catch {
+    // Police non chargée : style inconnu, traité comme du texte courant.
+  }
+  return { police: nom, gras, italique };
 }
 
 function aDeLaTransparence(rgba: Buffer) {

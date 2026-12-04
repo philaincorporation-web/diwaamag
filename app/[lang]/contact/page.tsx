@@ -41,7 +41,7 @@ export default async function Contact({ params }: PageProps<"/[lang]/contact">) 
             <MapPin className="mt-0.5 size-5 shrink-0 text-or-fonce" aria-hidden />
             <div>
               <p className="font-bold">Digiewomen School</p>
-              <p>Angondjé Sherko, Akanda — Gabon</p>
+              <p>Angondjé Sherko, Akanda, Gabon</p>
             </div>
           </div>
         </aside>

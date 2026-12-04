@@ -1,11 +1,42 @@
-// Analyse de secours, sans IA (clé ANTHROPIC_API_KEY absente) : structure approximative déduite
-// des tailles de police et des positions. Toujours signalée comme telle au rédacteur.
+// Analyse de secours, sans IA (clé ANTHROPIC_API_KEY absente) : structure déduite des positions, des
+// tailles et des polices du texte. Toujours signalée comme telle au rédacteur.
+//
+// Étapes :
+// 1. lignes : les morceaux de texte d'une même ligne sont assemblés ; une espace n'est ajoutée que si
+//    l'écart dépasse une fraction de la taille de police (les PDF découpent souvent un mot en plusieurs
+//    morceaux : « Com » « m » « erce ») ; les titres espacés lettre par lettre sont recollés ;
+// 2. paragraphes : lignes successives de même style, séparées par un interligne normal, sauf alinéa
+//    (retrait de première ligne) ou ligne courte terminée par une ponctuation finale ;
+// 3. raccords : un paragraphe coupé par un changement de colonne ou de page est recollé ;
+// 4. rôles : titre (sans la lettrine), surtitre, chapeau, intertitres (plus grands, ou en gras ou en
+//    capitales et courts), citations en exergue avec leur attribution, paragraphes, images et légendes.
 import "server-only";
 import { slugify } from "@/lib/content";
 import type { Extraction, LigneTexte } from "./extraction";
 import type { Analyse, Bloc, ImageAnalyse } from "./schema";
 
-type Groupe = { page: number; taille: number; texte: string; y: number; yFin: number; yDerniere: number; x: number; xFin: number };
+/** Style d'un texte : taille de police, gras, italique. */
+type Style = { taille: number; gras: boolean; italique: boolean };
+
+/** Ligne reconstituée. Positions en fraction de page ; `em` : taille de police en fraction de la largeur. */
+type Ligne = Style & { page: number; texte: string; x: number; xFin: number; y: number; h: number; em: number };
+
+/** Paragraphe (ou titre, citation…) avant attribution de son rôle. */
+type Groupe = Style & {
+  page: number;
+  texte: string;
+  /** Haut du bloc, bord gauche de sa première ligne. */
+  y: number;
+  x: number;
+  /** Bord gauche de la colonne, bord droit le plus éloigné atteint par ses lignes. */
+  xGauche: number;
+  xDroit: number;
+  /** Dernière ligne : bas, haut, bord droit. */
+  yFin: number;
+  yDerniere: number;
+  xFinDerniere: number;
+  em: number;
+};
 
 const bloc = (type: Bloc["type"], texte: string, page: number, extra: Partial<Bloc> = {}): Bloc => ({
   type,
@@ -21,15 +52,108 @@ const bloc = (type: Bloc["type"], texte: string, page: number, extra: Partial<Bl
   ...extra,
 });
 
-function grouper(lignes: LigneTexte[]): Groupe[] {
-  // Interligne habituel (médiane des écarts positifs entre lignes de même style) : un écart
-  // nettement supérieur marque un nouveau paragraphe.
+const memeTaille = (a: Style, b: Style) => Math.abs(a.taille - b.taille) < Math.max(0.6, a.taille * 0.06);
+const memeStyle = (a: Style, b: Style) => memeTaille(a, b) && a.gras === b.gras && a.italique === b.italique;
+/** Fin de phrase : ponctuation finale, éventuellement suivie d'un guillemet ou d'une parenthèse. */
+const FIN_PHRASE = /[.!?…]["»”’)\]]?\s*$|[»”]\s*$/;
+const TRAIT_UNION = /[-‐­]$/;
+/** Début de texte qui prolonge forcément une phrase : minuscule ou ponctuation. */
+const SUITE = /^[a-zà-ÿœæ,;:)\]]/;
+/** Élément de liste : puce ou tiret suivi d'une espace, ou numéro « 1. » / « 1) ». */
+const PUCE = /^(?:[•▪◦●■□➢►✓–—−-]\s+|\d{1,2}[.)]\s+)/;
+const NUMERO = /^\d{1,2}[.)]\s+/;
+
+/** « C Y B E R » → « CYBER » : capitales espacées lettre par lettre (titres, surtitres). */
+const resserrer = (t: string) => t.replace(/(?<!\p{L})\p{Lu}(?: \p{Lu}){2,}(?!\p{L})/gu, (m) => m.replace(/ /g, ""));
+
+/** Texte composé en capitales (au moins `minimum` lettres, pour ne pas confondre avec un sigle). */
+function enCapitales(t: string, minimum = 8) {
+  const lettres = t.replace(/[^\p{L}]/gu, "");
+  if (lettres.length < minimum) return false;
+  const capitales = lettres.replace(/[^\p{Lu}]/gu, "").length;
+  return capitales / lettres.length >= 0.9;
+}
+
+/** Recolle deux morceaux de texte d'un même paragraphe (fin de ligne, de colonne ou de page). */
+function recoller(avant: string, apres: string) {
+  const a = avant.trimEnd();
+  const b = apres.trimStart();
+  if (a.endsWith("­")) return a.slice(0, -1) + b; // césure invisible
+  if (TRAIT_UNION.test(a)) {
+    // Mot coupé en fin de ligne (« dévelop- / pement ») ; un nom composé garde son trait d'union.
+    return /^[a-zà-ÿœæ]/.test(b) ? a.slice(0, -1) + b : a + b;
+  }
+  // Pas d'espace avant une virgule, un point, des points de suspension ou une parenthèse fermante.
+  return /^[,.…)\]]/.test(b) ? a + b : `${a} ${b}`;
+}
+
+/** Valeur majoritaire, pondérée par le nombre de caractères. */
+function majoritaire<M extends { texte: string }, T>(morceaux: M[], cle: (m: M) => T): T {
+  const poids = new Map<T, number>();
+  for (const m of morceaux) poids.set(cle(m), (poids.get(cle(m)) ?? 0) + m.texte.length);
+  return [...poids.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/** Étape 1 : assemble les morceaux d'une même ligne. */
+function assemblerLignes(morceaux: LigneTexte[], ratios: Map<number, number>): Ligne[] {
+  type Morceau = LigneTexte & { xFin: number };
+  const paquets: Morceau[][] = [];
+  for (const m of morceaux) {
+    const em = m.boite.h * (ratios.get(m.page) ?? 1.41);
+    const courant = paquets.at(-1);
+    const dernier = courant?.at(-1);
+    const memeLigne =
+      dernier &&
+      dernier.page === m.page &&
+      Math.abs(m.boite.y - dernier.boite.y) < Math.max(m.boite.h, dernier.boite.h) * 0.35 &&
+      m.boite.x >= dernier.xFin - em * 0.5 &&
+      m.boite.x - dernier.xFin < em * 4;
+    const avecFin = { ...m, xFin: m.boite.x + m.boite.l };
+    if (memeLigne && courant) courant.push(avecFin);
+    else paquets.push([avecFin]);
+  }
+
+  return paquets.map((p) => {
+    const premier = p[0];
+    const em = premier.boite.h * (ratios.get(premier.page) ?? 1.41);
+    const ecarts = p.slice(1).map((m, i) => m.boite.x - p[i].xFin);
+    // Ligne espacée lettre par lettre (capitales « tracées ») : chaque lettre est un morceau, les mots
+    // se reconnaissent à un écart nettement supérieur à l'écart habituel entre lettres.
+    const lettresSeules = p.filter((m) => m.texte.trim().length === 1).length;
+    const espacee = p.length >= 4 && lettresSeules / p.length >= 0.6;
+    const positifs = ecarts.filter((e) => e > 0).sort((a, b) => a - b);
+    const mediane = positifs[Math.floor(positifs.length / 2)] ?? 0;
+    const seuil = espacee ? Math.max(em * 0.25, mediane * 1.6) : em * 0.15;
+    let texte = premier.texte;
+    p.slice(1).forEach((m, i) => {
+      const espace = ecarts[i] > seuil && !/\s$/.test(texte) && !/^\s/.test(m.texte);
+      texte += (espace ? " " : "") + m.texte;
+    });
+    return {
+      page: premier.page,
+      texte: resserrer(texte.replace(/\s+/g, " ").trim()),
+      taille: majoritaire(p, (m) => m.taille),
+      gras: majoritaire(p, (m) => m.gras),
+      italique: majoritaire(p, (m) => m.italique),
+      x: premier.boite.x,
+      xFin: p.at(-1)!.xFin,
+      y: Math.min(...p.map((m) => m.boite.y)),
+      h: Math.max(...p.map((m) => m.boite.h)),
+      em,
+    };
+  }).filter((l) => l.texte);
+}
+
+/** Étapes 2 et 3 : regroupe les lignes en paragraphes, puis recolle les paragraphes coupés. */
+function grouper(lignes: Ligne[]): Groupe[] {
+  // Interligne habituel (médiane des écarts entre lignes de même style) : un écart nettement supérieur
+  // marque un nouveau paragraphe.
   const ecarts: number[] = [];
   for (let i = 1; i < lignes.length; i++) {
     const a = lignes[i - 1];
     const b = lignes[i];
-    if (a.page === b.page && Math.abs(a.taille - b.taille) < 0.6) {
-      const e = (b.boite.y - (a.boite.y + a.boite.h)) / b.boite.h;
+    if (a.page === b.page && memeTaille(a, b)) {
+      const e = (b.y - (a.y + a.h)) / b.h;
       if (e > -0.5 && e < 3) ecarts.push(e);
     }
   }
@@ -40,45 +164,85 @@ function grouper(lignes: LigneTexte[]): Groupe[] {
   const groupes: Groupe[] = [];
   for (const l of lignes) {
     const g = groupes.at(-1);
-    const memeStyle = g && g.page === l.page && Math.abs(g.taille - l.taille) < 0.6;
-    const ecart = g ? (l.boite.y - g.yFin) / l.boite.h : 0;
-    // Même ligne (morceaux successifs) ou ligne suivante du même paragraphe.
-    const memeLigne = g && memeStyle && Math.abs(l.boite.y - g.yDerniere) < l.boite.h * 0.3;
-    if (g && memeStyle && (memeLigne || (ecart > -0.5 && ecart <= seuil))) {
-      // Sur une même ligne, un espace sépare deux morceaux distants (texte justifié découpé mot à mot).
-      const espace = l.boite.x - g.xFin > 0.002 && !/\s$/.test(g.texte) && !/^\s/.test(l.texte) ? " " : "";
-      g.texte = memeLigne ? `${g.texte}${espace}${l.texte}` : /[-‐]$/.test(g.texte) ? g.texte.slice(0, -1) + l.texte.trimStart() : `${g.texte} ${l.texte.trim()}`;
-      g.yFin = Math.max(g.yFin, l.boite.y + l.boite.h);
-      g.yDerniere = l.boite.y;
-      g.xFin = l.boite.x + l.boite.l;
+    let suite = false;
+    if (g && g.page === l.page && memeStyle(g, l)) {
+      const ecart = (l.y - g.yFin) / l.h;
+      const proche = ecart > -0.5 && ecart <= seuil;
+      // Alinéa : la nouvelle ligne commence nettement à droite du bord de la colonne. Dans un élément de
+      // liste, ce décalage est l'alignement des lignes suivantes sous le texte de la puce.
+      const alinea = !PUCE.test(g.texte) && l.x - g.xGauche > l.em * 1.2 && Math.abs(l.x - g.xGauche) < 0.3;
+      // Ligne précédente nettement plus courte que la colonne et terminée par une ponctuation finale :
+      // fin de paragraphe (seuil large pour ne pas couper un texte aligné à gauche, aux lignes inégales).
+      const bordDroit = Math.max(g.xDroit, l.xFin);
+      const finCourte = FIN_PHRASE.test(g.texte) && bordDroit - g.xFinDerniere > Math.max(l.em * 3, (bordDroit - g.xGauche) * 0.15);
+      // Nouvelle colonne sur la même page (la ligne remonte) : même paragraphe seulement si la phrase continue.
+      const nouvelleColonne = l.y < g.yDerniere - l.h && Math.abs(l.x - g.xGauche) > 0.2;
+      // Une puce ou un numéro ouvre un nouvel élément de liste.
+      suite = proche && !alinea && !finCourte && !nouvelleColonne && !PUCE.test(l.texte);
+    }
+    if (g && suite) {
+      g.texte = recoller(g.texte, l.texte);
+      g.xGauche = Math.min(g.xGauche, l.x);
+      g.xDroit = Math.max(g.xDroit, l.xFin);
+      g.yFin = Math.max(g.yFin, l.y + l.h);
+      g.yDerniere = l.y;
+      g.xFinDerniere = l.xFin;
     } else {
-      groupes.push({ page: l.page, taille: l.taille, texte: l.texte, y: l.boite.y, yFin: l.boite.y + l.boite.h, yDerniere: l.boite.y, x: l.boite.x, xFin: l.boite.x + l.boite.l });
+      groupes.push({
+        page: l.page,
+        taille: l.taille,
+        gras: l.gras,
+        italique: l.italique,
+        texte: l.texte,
+        y: l.y,
+        x: l.x,
+        xGauche: l.x,
+        xDroit: l.xFin,
+        yFin: l.y + l.h,
+        yDerniere: l.y,
+        xFinDerniere: l.xFin,
+        em: l.em,
+      });
     }
   }
-  // Un bloc qui commence par une minuscule prolonge le précédent de même style
-  // (changement de colonne ou de page au milieu d'une phrase).
-  const fusionnes: Groupe[] = [];
-  for (const g of groupes.map((x) => ({ ...x, texte: x.texte.replace(/\s+/g, " ").trim() })).filter((x) => x.texte)) {
-    const prec = fusionnes.at(-1);
-    if (prec && /^[a-zà-ÿ]/.test(g.texte) && Math.abs(prec.taille - g.taille) < 0.6 && g.page - prec.page <= 1) {
-      prec.texte = /[-‐]$/.test(prec.texte) ? prec.texte.slice(0, -1) + g.texte : `${prec.texte} ${g.texte}`;
-      continue;
+
+  // Paragraphe coupé par un changement de colonne ou de page : la suite reprend par une minuscule ou une
+  // ponctuation, ou la phrase précédente n'est pas terminée (texte courant de même style).
+  const recolles: Groupe[] = [];
+  for (const g of groupes) {
+    const prec = recolles.at(-1);
+    // Titre ou intertitre sur plusieurs lignes, séparées par un interligne plus grand que celui du texte.
+    if (prec && prec.gras && memeStyle(prec, g) && g.page === prec.page && !FIN_PHRASE.test(prec.texte) && !PUCE.test(g.texte)) {
+      const hauteurLigne = prec.yFin - prec.yDerniere;
+      if (g.y >= prec.yDerniere && g.y - prec.yFin < hauteurLigne * 1.2 && Math.abs(g.x - prec.xGauche) < 0.2) {
+        prec.texte = recoller(prec.texte, g.texte);
+        prec.yFin = Math.max(prec.yFin, g.yFin);
+        prec.yDerniere = g.yDerniere;
+        prec.xFinDerniere = g.xFinDerniere;
+        continue;
+      }
     }
-    fusionnes.push(g);
+    if (prec && memeStyle(prec, g) && !prec.gras && g.page - prec.page <= 1 && !FIN_PHRASE.test(prec.texte) && !PUCE.test(g.texte)) {
+      const continue_ = SUITE.test(g.texte) || TRAIT_UNION.test(prec.texte) || (prec.texte.length > 80 && !enCapitales(prec.texte));
+      if (continue_) {
+        prec.texte = recoller(prec.texte, g.texte);
+        continue;
+      }
+    }
+    recolles.push(g);
   }
-  return fusionnes;
+  return recolles;
 }
 
 /** Colonne approximative (gauche / droite) pour l'ordre de lecture. */
 const colonne = (x: number) => (x < 0.48 ? 0 : 1);
-/** « C Y B E R » → « CYBER » (texte espacé lettre par lettre). */
-const resserrer = (t: string) => (/^(\S ){3,}\S$/.test(t) ? t.replace(/ (?=\S)/g, "") : t);
 
 export function analyserSansIa(extraction: Extraction, titreParDefaut: string): Analyse {
   const avertissements = ["Analyse automatique sans IA (clé ANTHROPIC_API_KEY non configurée) : la structure est approximative, relisez tout l'article."];
-  let groupes = grouper(extraction.lignes);
+  const ratios = new Map(extraction.pages.map((p) => [p.numero, p.hauteur / p.largeur]));
+  let groupes = grouper(assemblerLignes(extraction.lignes, ratios));
 
-  // En-têtes et pieds de page : textes identiques répétés sur plusieurs pages.
+  // En-têtes et pieds de page : textes identiques répétés sur plusieurs pages, numéros de page.
   const occurrences = new Map<string, Set<number>>();
   for (const g of groupes) occurrences.set(g.texte, (occurrences.get(g.texte) ?? new Set()).add(g.page));
   groupes = groupes.filter((g) => (occurrences.get(g.texte)?.size ?? 0) < 2 && !/^\d{1,3}$/.test(g.texte));
@@ -88,14 +252,25 @@ export function analyserSansIa(extraction: Extraction, titreParDefaut: string): 
   for (const g of groupes) poids.set(Math.round(g.taille), (poids.get(Math.round(g.taille)) ?? 0) + g.texte.length);
   const corps = [...poids.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 10;
 
+  // Lettrines : une ou deux lettres en très gros caractères au début d'un paragraphe. Elles ne sont ni le
+  // titre ni un bloc : la lettre est rendue au paragraphe qui suit si elle lui manque.
+  const lettrines = groupes.filter((g) => g.texte.replace(/[^\p{L}]/gu, "").length >= 1 && g.texte.trim().length <= 2 && g.taille >= corps * 1.8);
+  for (const l of lettrines) {
+    const suivant = groupes.find((g) => g.page === l.page && !lettrines.includes(g) && g.y >= l.y - l.em && memeTaille(g, { taille: corps, gras: false, italique: false }));
+    if (suivant && /^[a-zà-ÿœæ]/.test(suivant.texte)) suivant.texte = l.texte.trim() + suivant.texte;
+  }
+  groupes = groupes.filter((g) => !lettrines.includes(g));
+
   const premierePage = groupes[0]?.page ?? 1;
-  const titreG = groupes.filter((g) => g.page === premierePage).sort((a, b) => b.taille - a.taille)[0];
+  const titreG = groupes
+    .filter((g) => g.page === premierePage && g.texte.replace(/[^\p{L}]/gu, "").length >= 3)
+    .sort((a, b) => b.taille - a.taille || a.y - b.y)[0];
   const titre = titreG?.texte ?? titreParDefaut;
   groupes = groupes.filter((g) => g !== titreG);
 
   // Surtitre : texte situé au-dessus du titre sur la première page.
   const avantTitre = titreG ? groupes.filter((g) => g.page === premierePage && g.y < titreG.y && g.taille >= corps * 0.8) : [];
-  const surtitre = avantTitre.length ? avantTitre.map((g) => resserrer(g.texte)).join(" · ") : null;
+  const surtitre = avantTitre.length ? avantTitre.map((g) => g.texte).join(" · ") : null;
   groupes = groupes.filter((g) => !avantTitre.includes(g));
 
   // Signature « Par … » : reprise comme auteur mentionné, retirée du texte.
@@ -103,9 +278,10 @@ export function analyserSansIa(extraction: Extraction, titreParDefaut: string): 
   const auteurMentionne = signature ? signature.texte.replace(/^(par|by)\s+/i, "") : null;
   groupes = groupes.filter((g) => g !== signature);
 
+  // Chapeau : premier texte sous le titre, plus grand que le corps, ou en gras ou en italique.
   let chapeau: string | null = null;
   const apresTitre = groupes.find((g) => g.page === premierePage && (!titreG || g.y >= titreG.y));
-  if (apresTitre && apresTitre.taille > corps * 1.05 && apresTitre.texte.length > 60) {
+  if (apresTitre && apresTitre.texte.length > 60 && (apresTitre.taille > corps * 1.05 || apresTitre.gras || apresTitre.italique) && !enCapitales(apresTitre.texte)) {
     chapeau = apresTitre.texte;
     groupes = groupes.filter((g) => g !== apresTitre);
   }
@@ -132,26 +308,61 @@ export function analyserSansIa(extraction: Extraction, titreParDefaut: string): 
   const textesLegendes = new Set(legendes.values());
   groupes = groupes.filter((g) => !textesLegendes.has(g.texte));
 
+  // Étape 4 : rôle de chaque bloc.
   const blocs: Bloc[] = [];
   const positions: { page: number; col: number; y: number }[] = [];
   let ignores = 0;
-  for (const g of groupes) {
+  let citations = 0;
+  for (let k = 0; k < groupes.length; k++) {
+    const g = groupes[k];
     if (g.taille < corps * 0.8) {
       ignores++;
       continue;
     }
-    const precedent = blocs.at(-1);
-    // Paragraphe coupé par un changement de colonne ou de page : il reprend par une minuscule.
-    if (precedent?.type === "paragraphe" && /^[a-zà-ÿ]/.test(g.texte) && Math.abs(g.taille - corps) < 1) {
-      precedent.texte = /[-‐]$/.test(precedent.texte) ? precedent.texte.slice(0, -1) + g.texte : `${precedent.texte} ${g.texte}`;
+    const t = g.texte;
+    const capitales = enCapitales(t);
+    const phrase = FIN_PHRASE.test(t);
+    const guillemets = /^[«“"]/.test(t);
+    const exergue =
+      (guillemets && (g.taille >= corps * 1.1 || g.italique)) ||
+      (capitales && phrase && t.length >= 40 && t.length <= 400) ||
+      (g.taille >= corps * 1.25 && phrase && t.length >= 60 && t.length <= 400);
+
+    if (exergue) {
+      // Attribution : texte court juste après la citation (« — Nom », italique, ou « Nom, fonction »).
+      const s = groupes[k + 1];
+      const attribution =
+        s && s.page === g.page && s.texte.length <= 90 && !FIN_PHRASE.test(s.texte) && !enCapitales(s.texte) && !s.gras && s.taille <= g.taille && s.taille >= corps * 0.8 && (/^[—–-]/.test(s.texte) || s.italique || s.texte.includes(","))
+          ? s.texte.replace(/^[—–-]\s*/, "")
+          : null;
+      blocs.push(bloc("citation", t.replace(/^[«“"]\s*/, "").replace(/\s*[»”"]$/, ""), g.page, { attribution }));
+      positions.push({ page: g.page, col: colonne(g.x), y: g.y });
+      citations++;
+      if (attribution) k++;
       continue;
     }
-    if (/^[«“"]/.test(g.texte) && g.taille >= corps * 1.1) blocs.push(bloc("citation", g.texte.replace(/^[«“"]\s*/, "").replace(/\s*[»”"]$/, ""), g.page));
-    else if (g.taille >= corps * 1.25 && g.texte.length < 140) blocs.push(bloc("intertitre", g.texte, g.page, { niveau: 2 }));
-    else blocs.push(bloc("paragraphe", g.texte, g.page));
+    // Liste : éléments à puce ou numérotés consécutifs (un numéro court en gras reste un intertitre).
+    if (PUCE.test(t) && !(g.gras && t.length <= 90)) {
+      const elements = [t];
+      while (groupes[k + 1] && PUCE.test(groupes[k + 1].texte) && !groupes[k + 1].gras && groupes[k + 1].page - g.page <= 1) elements.push(groupes[++k].texte);
+      // Plusieurs puces sur une même ligne (« • A • B ») : un élément chacune.
+      const propres = elements.flatMap((e) => e.split(/\s+[•▪◦●■]\s+/)).map((e) => e.replace(PUCE, "").trim()).filter(Boolean);
+      blocs.push(bloc("liste", "", g.page, { elements: propres, ordonnee: NUMERO.test(t) }));
+      positions.push({ page: g.page, col: colonne(g.x), y: g.y });
+      continue;
+    }
+    if ((g.taille >= corps * 1.25 && t.length < 140) || ((g.gras || enCapitales(t, 4)) && t.length <= 90 && !/[.;,]$/.test(t))) {
+      blocs.push(bloc("intertitre", t, g.page, { niveau: 2 }));
+    } else if (g.gras && t.endsWith("?")) {
+      // Question d'entretien, entièrement en gras.
+      blocs.push(bloc("paragraphe", `**${t}**`, g.page));
+    } else {
+      blocs.push(bloc("paragraphe", t, g.page));
+    }
     positions.push({ page: g.page, col: colonne(g.x), y: g.y });
   }
   if (ignores) avertissements.push(`${ignores} petit(s) texte(s) (notes, folios, mentions) écarté(s) : vérifiez qu'il ne manque rien.`);
+  if (citations) avertissements.push(`${citations} citation(s) en exergue détectée(s) : vérifiez qu'elles ne répètent pas un passage du texte.`);
 
   // Place chaque image éditoriale après le dernier bloc qui la précède dans l'ordre de lecture
   // (même page, colonne précédente ou plus haut dans la même colonne).
@@ -173,7 +384,7 @@ export function analyserSansIa(extraction: Extraction, titreParDefaut: string): 
   if (scannees.length) avertissements.push(`Page(s) ${scannees.join(", ")} sans texte sélectionnable : impossible à lire sans l'analyse par IA.`);
   avertissements.push("Les textes alternatifs des images sont à rédiger.");
 
-  const resume = (chapeau ?? blocs.find((b) => b.type === "paragraphe")?.texte ?? "").slice(0, 155);
+  const resume = (chapeau ?? blocs.find((b) => b.type === "paragraphe")?.texte ?? "").replace(/\*\*/g, "").slice(0, 155);
   return {
     titre,
     surtitre,
@@ -195,3 +406,6 @@ export function analyserSansIa(extraction: Extraction, titreParDefaut: string): 
     avertissements,
   };
 }
+
+/** Exposé pour les tests de reconstruction (scripts/tester-import-pdf.mts). */
+export const _test = { assemblerLignes, grouper, resserrer, recoller };

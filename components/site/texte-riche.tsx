@@ -123,25 +123,80 @@ function Noeud({ n }: { n: TiptapNode }): React.ReactNode {
   }
 }
 
+/** Une transition publicitaire (ART-02) du corps de l'article. */
+export type EncartTexte = {
+  /** Rang de la transition dans l'article (0 = la première). */
+  rang: number;
+  /** Rang parmi les transitions automatiques : 0 = campagne la plus prioritaire non imposée. */
+  decalage: number;
+  /** Campagne imposée par la rédaction pour cette transition, sinon null (choix automatique). */
+  publicite: string | null;
+  /** Campagnes imposées dans l'article, écartées du choix automatique. */
+  epinglees: string[];
+};
+
+/** Nombre minimal de transitions publicitaires dans un article (complétées automatiquement). */
+export const TRANSITIONS_MINIMUM = 3;
+
 /**
- * Positions d'insertion des encarts dans le corps (ART-02) : après le 3e paragraphe, puis un second
- * une fois 1 200 mots dépassés. Jamais en toute fin de texte, jamais deux encarts rapprochés.
+ * Plan des encarts du corps :
+ * - transitions (ART-02) : les blocs « Publicité » placés par la rédaction, complétés jusqu'au minimum par
+ *   des transitions automatiques réparties régulièrement après des paragraphes (jamais en toute fin de texte,
+ *   jamais collées à une autre) ;
+ * - pavés mobiles (COL-01) : un pavé entre deux transitions éloignées, et un après la dernière.
  */
-function positionsEncarts(blocs: TiptapNode[]) {
-  const positions: number[] = [];
-  let paragraphes = 0;
-  let mots = 0;
-  blocs.forEach((b, i) => {
-    if (i >= blocs.length - 1) return;
-    mots += texteBrut(b).split(/\s+/).filter(Boolean).length;
-    if (b.type === "paragraph") paragraphes += 1;
-    if (!positions.length && paragraphes === 3 && b.type === "paragraph") positions.push(i);
-    else if (positions.length === 1 && mots >= 1200 && i >= positions[0] + 4 && b.type === "paragraph") positions.push(i);
-  });
-  return positions;
+export function planEncarts(blocs: TiptapNode[], minimum: number) {
+  const marqueurs = blocs.flatMap((b, i) => (b.type === "encartPub" ? [i] : []));
+  const occupes = [...marqueurs];
+  const libre = (i: number) => occupes.every((j) => Math.abs(j - i) >= 2);
+  // Insertion après un paragraphe, à partir du 2e bloc, jamais après le dernier.
+  const candidats = blocs.flatMap((b, i) => (b.type === "paragraph" && i >= 1 && i < blocs.length - 1 ? [i] : []));
+
+  const automatiques: number[] = [];
+  const manque = Math.max(0, minimum - marqueurs.length);
+  for (let k = 1; k <= manque; k++) {
+    const vise = Math.round((k * candidats.length) / (manque + 1)) - 1;
+    for (const d of [0, 1, -1, 2, -2, 3, -3]) {
+      const c = candidats[vise + d];
+      if (c !== undefined && libre(c)) {
+        automatiques.push(c);
+        occupes.push(c);
+        break;
+      }
+    }
+  }
+
+  // Transitions dans l'ordre du texte (un marqueur occupe son bloc, une automatique suit le sien).
+  const transitions = [...marqueurs.map((i) => ({ i, marqueur: true })), ...automatiques.map((i) => ({ i, marqueur: false }))].sort((a, b) => a.i - b.i);
+
+  const mobiles: number[] = [];
+  const bornes = [...transitions.map((t) => t.i), blocs.length - 1];
+  for (let k = 0; k < transitions.length; k++) {
+    const [debut, fin] = [bornes[k], bornes[k + 1]];
+    if (fin - debut < 4) continue;
+    const milieu = Math.round((debut + fin) / 2);
+    const c = candidats.filter((i) => i > debut + 1 && i < fin - 1).sort((a, b) => Math.abs(a - milieu) - Math.abs(b - milieu))[0];
+    if (c !== undefined && libre(c)) {
+      mobiles.push(c);
+      occupes.push(c);
+    }
+  }
+  return { transitions, mobiles };
 }
 
-export function TexteRiche({ doc, encart }: { doc: TiptapDoc; encart?: (rang: number) => React.ReactNode }) {
+export function TexteRiche({
+  doc,
+  encart,
+  encartMobile,
+  minimum = TRANSITIONS_MINIMUM,
+}: {
+  doc: TiptapDoc;
+  /** Transitions publicitaires (sans elle : blocs « Publicité » ignorés, aucune transition ajoutée). */
+  encart?: (e: EncartTexte) => React.ReactNode;
+  /** Pavés de la colonne publicitaire répartis dans le texte, sur téléphone et tablette (rang 0, 1, 2…). */
+  encartMobile?: (rang: number) => React.ReactNode;
+  minimum?: number;
+}) {
   const racine = doc as unknown as TiptapNode;
   const blocs = racine.content ?? [];
   if (!encart || !blocs.length) {
@@ -151,15 +206,35 @@ export function TexteRiche({ doc, encart }: { doc: TiptapDoc; encart?: (rang: nu
       </div>
     );
   }
-  const positions = positionsEncarts(blocs);
+
+  const { transitions, mobiles } = planEncarts(blocs, minimum);
+  const imposee = (i: number) => {
+    const id = blocs[i]?.attrs?.publicite;
+    return typeof id === "string" && id ? id : null;
+  };
+  const epinglees = transitions.flatMap((t) => (t.marqueur && imposee(t.i) ? [imposee(t.i)!] : []));
+  const parBloc = new Map<number, EncartTexte>();
+  const nombreAuto = transitions.length - epinglees.length;
+  let automatiques = 0;
+  transitions.forEach((t, rang) => {
+    const publicite = t.marqueur ? imposee(t.i) : null;
+    // Une campagne imposée qui n'est plus en cours est remplacée par la suivante dans l'ordre de diffusion.
+    const decalage = publicite ? nombreAuto + epinglees.indexOf(publicite) : automatiques++;
+    parBloc.set(t.i, { rang, decalage, publicite, epinglees });
+  });
+
   return (
     <div className="corps-article">
-      {blocs.map((b, i) => (
-        <Fragment key={i}>
-          <Noeud n={b} />
-          {positions.includes(i) && encart(positions.indexOf(i))}
-        </Fragment>
-      ))}
+      {blocs.map((b, i) => {
+        const e = parBloc.get(i);
+        return (
+          <Fragment key={i}>
+            {b.type === "encartPub" ? (e ? encart(e) : null) : <Noeud n={b} />}
+            {e && b.type !== "encartPub" && encart(e)}
+            {encartMobile && mobiles.includes(i) && encartMobile(mobiles.indexOf(i))}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }

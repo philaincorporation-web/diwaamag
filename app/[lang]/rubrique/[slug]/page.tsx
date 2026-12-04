@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { getArticlesRubrique, getRubrique, getRubriques } from "@/lib/data";
 import { dico } from "@/lib/i18n";
 import { alternates, langueParams, auMoinsUn } from "@/lib/seo";
-import { BarreLaterale } from "@/components/site/barre-laterale";
+import { BandeauBlocs } from "@/components/site/barre-laterale";
+import { ColonnePub } from "@/components/ads/colonne-pub";
 import { EnTetePage, ListeArticles, Pagination, SqueletteListe } from "@/components/site/liste";
 import { AdSlot, SponsorSlot } from "@/components/ads/ad-slot";
 import { cibleRubrique } from "@/lib/publicite-emplacements";
@@ -46,7 +47,7 @@ async function Contenu({ params, searchParams }: { params: Params; searchParams:
       <EnTetePage surtitre={r.famille === "GEOGRAPHIQUE" ? t.region : t.thematique} titre={r.nom} description={r.description} />
       {/* RUB-01 — campagne de parrainage du back-office, sinon sponsor saisi sur la fiche de la rubrique */}
       <SponsorSlot code="RUB-01" cible={cible} fixe={r.sponsor} wording="rubrique" bandeau lang={lang} />
-      <div className="mx-auto mt-12 grid max-w-7xl gap-12 px-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mx-auto mt-12 grid max-w-7xl gap-12 px-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section>
           <ListeArticles
             articles={articles}
@@ -54,11 +55,15 @@ async function Contenu({ params, searchParams }: { params: Params; searchParams:
             miseEnAvant={page === 1}
             // RUB-02 — bannière après le 6e article (exclusivité du sponsor de la rubrique)
             encart={<AdSlot code="RUB-02" lang={lang} cible={cible} />}
+            // COL-01 — sur mobile et tablette, les pavés de la colonne publicitaire après le 3e et le 9e article
+            encartsMobiles={{ 3: <AdSlot code="COL-01" lang={lang} decalage={0} />, 9: <AdSlot code="COL-01" lang={lang} decalage={1} /> }}
           />
           <Pagination page={page} pages={pages} base={`/rubrique/${p.slug}`} lang={lang} />
         </section>
-        <BarreLaterale lang={lang} />
+        {/* Colonne publicitaire : pavés par priorité, puis le half-page qui suit la lecture */}
+        <ColonnePub lang={lang} />
       </div>
+      <BandeauBlocs lang={lang} className="mt-16" />
     </>
   );
 }

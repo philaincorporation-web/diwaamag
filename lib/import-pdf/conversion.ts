@@ -12,7 +12,7 @@ const paragraphe = (texte: string): TiptapNode => {
 
 /** Légende affichée sous l'image : « Légende — Crédit ». */
 export function texteLegende(legende: string | null, credit: string | null) {
-  return [legende?.trim(), credit?.trim() ? (credit.trim().startsWith("©") ? credit.trim() : `© ${credit.trim()}`) : ""].filter(Boolean).join(" — ");
+  return [legende?.trim(), credit?.trim() ? (credit.trim().startsWith("©") ? credit.trim() : `© ${credit.trim()}`) : ""].filter(Boolean).join(" · ");
 }
 
 export function blocsVersTiptap(blocs: Bloc[], images: Map<string, ImageResolue>): TiptapDoc {
@@ -28,7 +28,7 @@ export function blocsVersTiptap(blocs: Bloc[], images: Map<string, ImageResolue>
       case "citation": {
         if (!b.texte.trim()) break;
         const enfants = [paragraphe(b.texte)];
-        if (b.attribution?.trim()) enfants.push({ type: "paragraph", content: [{ type: "text", text: `— ${b.attribution.trim()}`, marks: [{ type: "italic" }] }] });
+        if (b.attribution?.trim()) enfants.push({ type: "paragraph", content: [{ type: "text", text: b.attribution.trim(), marks: [{ type: "italic" }] }] });
         contenu.push({ type: "blockquote", content: enfants });
         break;
       }

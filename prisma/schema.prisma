@@ -331,14 +331,20 @@ enum EmplacementPub {
   HAUT_PAGE       // bannière sous la navigation, toutes les pages
   ACCUEIL         // bannières entre les sections de l'accueil
   ARTICLE_HAUT    // ART-01 : dans l'article, après le partage (avant le texte)
-  ARTICLE_MILIEU  // ART-02 : rectangle dans le texte, après le 3e paragraphe
+  ARTICLE_MILIEU  // ART-02 : bannières de transition dans le texte (au moins 3, placées par la rédaction ou automatiquement)
   ARTICLE_BAS     // dans l'article, après le texte
-  BARRE_LATERALE  // pavé dans la barre latérale
+  BARRE_LATERALE  // pavés 300 × 250 de la colonne publicitaire (accueil, rubriques, articles ; dans le contenu sur téléphone)
   SPONSORS        // mur de logos des partenaires, au-dessus du pied de page
   NEWSLETTER      // bannière en tête des lettres d'information
   PARRAINAGE      // HP-03, HP-06, HP-08, HP-09, RUB-01 : logo « présenté par » d'un bloc (voir `cible`)
   DEMI_PAGE       // HP-04 (colonne de l'accueil) et ART-03 (colonne sticky de l'article), 300 × 600, ordinateur
   RUBRIQUE_LISTE  // RUB-02 : bannière après le 6e article des pages rubriques (voir `cible`)
+}
+
+enum PrioritePub {
+  PREMIUM
+  STANDARD
+  REMPLISSAGE
 }
 
 enum LanguePub {
@@ -367,8 +373,11 @@ model Publicite {
   debut       DateTime?
   fin         DateTime?
   actif       Boolean        @default(true)
-  /// Poids de rotation : une campagne de poids 2 s'affiche deux fois plus souvent.
-  poids       Int            @default(1)
+  /// Ordre de diffusion : PREMIUM passe avant STANDARD, qui passe avant REMPLISSAGE ; à niveau égal,
+  /// les campagnes tournent entre elles d'une page à l'autre.
+  priorite    PrioritePub    @default(STANDARD)
+  /// ART-02 : diffusée dans tous les articles, dans les premières transitions du texte.
+  obligatoire Boolean        @default(false)
   affichages  Int            @default(0)
   clics       Int            @default(0)
   creeLe      DateTime       @default(now())

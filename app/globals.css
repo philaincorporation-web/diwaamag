@@ -60,9 +60,11 @@
   --color-serie: var(--serie);
   --color-succes: var(--succes);
   --color-danger: var(--danger);
-  --font-titre: var(--font-antonio), "Arial Narrow", sans-serif;
-  --font-sans: var(--font-montserrat), "Segoe UI", system-ui, sans-serif;
-  --font-serif: var(--font-source-serif), Georgia, serif;
+  /* Police unique, comme digiewomenawards.com : Montserrat pour les titres, le texte et l'interface.
+     Les trois noms restent pour ne pas modifier les composants ; les titres sont en semi-gras resserré. */
+  --font-titre: var(--font-montserrat), Arial, sans-serif;
+  --font-sans: var(--font-montserrat), Arial, sans-serif;
+  --font-serif: var(--font-montserrat), Arial, sans-serif;
 }
 
 html {
@@ -82,6 +84,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Icônes Lucide : trait plus fin que les 2 px par défaut, en accord avec Montserrat. */
+svg.lucide {
+  stroke-width: 1.5;
+}
+
 ::selection {
   background: var(--or);
   color: var(--noir);
@@ -92,14 +99,15 @@ body {
   outline-offset: 2px;
 }
 
-/* Titres de bloc façon magazine : barre or + filet qui court jusqu'au bord. */
+/* Titres de bloc façon magazine : barre or + filet qui court jusqu'au bord. Montserrat semi-gras resserré,
+   comme les titres de section de digiewomenawards.com. */
 .titre-bloc {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   font-family: var(--font-titre);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 .titre-bloc::after {
   content: "";
@@ -109,29 +117,48 @@ body {
   opacity: 0.12;
 }
 
-/* Corps d'article : lecture confortable, typographie serif. */
+/* Corps d'article : Montserrat 17 px, interligne aéré (charte digiewomenawards.com, adaptée à la lecture longue). */
 .corps-article {
-  font-family: var(--font-serif);
-  font-size: 1.1875rem;
-  line-height: 1.75;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.8;
   color: var(--texte);
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .corps-article > * + * {
   margin-top: 1.25em;
 }
+/* Paragraphes justifiés, avec césure française (attribut lang de l'article) : la césure évite les grands
+   blancs entre les mots, surtout sur téléphone. Seuls les paragraphes du texte sont concernés : titres,
+   citations, listes, légendes et encarts gardent leur alignement. Dernière ligne alignée à gauche. */
+.corps-article > p {
+  text-align: justify;
+  text-justify: inter-word;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 7 3 3;
+  text-wrap: pretty;
+}
+.corps-article h2,
+.corps-article h3 {
+  text-wrap: balance;
+}
 .corps-article h2 {
   font-family: var(--font-titre);
-  font-size: 1.75rem;
-  line-height: 1.2;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
+  font-weight: 700;
+  font-size: 1.625rem;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
   margin-top: 2em;
   color: var(--encre);
 }
 .corps-article h3 {
   font-family: var(--font-sans);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
   margin-top: 1.75em;
 }
 .corps-article a {
@@ -146,8 +173,8 @@ body {
   border-left: 4px solid var(--or);
   background: var(--fond-2);
   font-style: italic;
-  font-size: 1.25rem;
-  line-height: 1.6;
+  font-size: 1.1875rem;
+  line-height: 1.65;
 }
 .corps-article ul {
   list-style: disc;
@@ -177,17 +204,18 @@ body {
 .corps-article:not(.sans-lettrine) > p:first-of-type::first-letter {
   float: left;
   font-family: var(--font-titre);
+  font-weight: 700;
   font-size: 4.2em;
   line-height: 0.85;
   padding: 0.05em 0.12em 0 0;
   color: var(--or-fonce);
 }
 
-/* Petits écrans : texte plus compact, qui respire sans occuper tout l'écran. */
+/* Petits écrans : même taille de texte (17 px), interligne un peu plus serré. */
 @media (max-width: 639px) {
   .corps-article {
     font-size: 1.0625rem;
-    line-height: 1.68;
+    line-height: 1.75;
   }
   .corps-article > * + * {
     margin-top: 1.1em;

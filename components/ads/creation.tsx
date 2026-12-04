@@ -72,9 +72,9 @@ export function Creation({
     );
   };
 
-  if (forme !== "billboard") return rendu("size-full object-cover");
-  // Billboard : cadre moins haut que les visuels 970 × 250. La création est affichée en entier (object-contain)
-  // et les côtés sont comblés par la même image floutée (même fichier, aucun téléchargement en plus).
+  if (forme !== "billboard" && forme !== "banner") return rendu("size-full object-cover");
+  // Billboard et bannières : la création est affichée en entier (object-contain), quelles que soient ses
+  // proportions, et les côtés sont comblés par la même image floutée (même fichier, aucun téléchargement en plus).
   return (
     <div className="relative size-full overflow-hidden">
       {rendu("absolute inset-0 size-full scale-110 object-cover opacity-70 blur-2xl", true)}

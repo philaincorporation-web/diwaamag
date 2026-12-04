@@ -115,7 +115,7 @@ export function EspaceVideoAfdy() {
 
         <div>
           <p className="font-titre text-sm uppercase tracking-[0.3em] text-or">{t.afdyGuide}</p>
-          <h3 className="mt-2 font-titre text-3xl uppercase leading-tight">{t.videoVoteTitre}</h3>
+          <h3 className="mt-2 font-titre text-3xl leading-tight tracking-tight font-semibold">{t.videoVoteTitre}</h3>
           <p className="mt-3 max-w-2xl text-lg text-white/80">{t.afdyInvite}</p>
           <p className="mt-3 text-sm font-semibold text-or">{t.afdyVotesOuverts}</p>
           <div className="mt-6 flex flex-wrap gap-3">

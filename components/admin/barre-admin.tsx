@@ -61,7 +61,7 @@ export function BarreAdmin({ admin, enAttente }: { admin: { nom: string; role: s
   const contenu = (
     <>
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
-        <Link href="/admin" className="flex flex-col items-start gap-1.5 leading-none" aria-label="DIWA MAG — Administration">
+        <Link href="/admin" className="flex flex-col items-start gap-1.5 leading-none" aria-label="DIWA MAG, administration">
           <Image src={logoBlanc} alt="" className="h-12 w-auto" />
           <span className="bg-or px-1.5 py-0.5 font-titre text-xs font-bold uppercase tracking-[0.2em] text-noir">Admin</span>
         </Link>

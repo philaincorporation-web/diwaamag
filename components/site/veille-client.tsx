@@ -48,7 +48,7 @@ export function NouveautesVeille({ depuis }: { depuis: string | null }) {
       }}
       className="sticky top-16 z-20 mx-auto mb-6 flex items-center gap-2 bg-or px-4 py-2 text-sm font-bold text-noir shadow-lg"
     >
-      <RefreshCw className="size-4" aria-hidden /> {t.nouvelles(nombre)} — {t.actualiser}
+      <RefreshCw className="size-4" aria-hidden /> {t.nouvelles(nombre)} · {t.actualiser}
     </button>
   );
 }
@@ -331,7 +331,7 @@ export function PreferencesVeille({ categories }: { categories: { slug: string; 
 
       {/* Son dans l'application (Howler.js) */}
       <section className="space-y-4 border-t border-ligne pt-8">
-        <h2 className="flex items-center gap-2 font-titre text-lg uppercase tracking-wide">
+        <h2 className="flex items-center gap-2 font-titre text-lg tracking-tight font-semibold">
           <Volume2 className="size-5 text-or-fonce" aria-hidden /> {t.son}
         </h2>
         <p className="text-sm text-texte-doux">{t.sonAide}</p>
@@ -352,7 +352,7 @@ export function PreferencesVeille({ categories }: { categories: { slug: string; 
       {/* Historique */}
       {etat === "actif" && (
         <section className="space-y-3 border-t border-ligne pt-8">
-          <h2 className="font-titre text-lg uppercase tracking-wide">{t.historique}</h2>
+          <h2 className="font-titre text-lg tracking-tight font-semibold">{t.historique}</h2>
           {historique.length ? (
             <ul className="divide-y divide-ligne">
               {historique.map((h) => (

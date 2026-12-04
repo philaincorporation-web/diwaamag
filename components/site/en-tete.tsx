@@ -109,7 +109,7 @@ export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTe
               className="group hidden items-center gap-3 border border-ligne px-4 py-3 transition-colors hover:border-or md:flex"
             >
               <span className="font-titre text-xs uppercase tracking-[0.18em] text-or-fonce">{t.leNumero}</span>
-              <span className="max-w-48 truncate text-sm font-semibold">{numeroCourant.titre.split("—")[0]}</span>
+              <span className="max-w-48 truncate text-sm font-semibold">{numeroCourant.titre.split(/\s[—–:]\s/)[0]}</span>
               <span className="text-or transition-transform group-hover:translate-x-1">→</span>
             </Link>
           )}
@@ -230,7 +230,7 @@ function LienNav({ href, actif, children }: { href: string; actif: boolean; chil
 
 function LienMobile({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="block border-b border-white/5 py-3 font-titre text-lg uppercase tracking-wide hover:text-or">
+    <Link href={href} className="block border-b border-white/5 py-3 font-titre text-lg hover:text-or tracking-tight font-semibold">
       {children}
     </Link>
   );

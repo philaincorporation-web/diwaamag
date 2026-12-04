@@ -5,12 +5,12 @@
 //   npx tsx scripts/campagnes-initiales.mts                    (base locale, fichier .env)
 //   npx tsx scripts/campagnes-initiales.mts --env .env.neon    (base de production, après déploiement)
 //
-// Formats utilisés : billboard 970 × 250 avec sa version mobile 320 × 100 (HP-01), rectangle 300 × 250
-// (HP-02, ART-02), half-page 300 × 600 (HP-04, ART-03). Une campagne existante sans image mobile reçoit
-// la sienne (seul champ complété). Les visuels newsletter (600 × 150) ne sont pas encore utilisés.
+// Formats utilisés : billboard 970 × 250 avec sa version mobile 320 × 100 (HP-01), pavé 300 × 250 (colonne
+// publicitaire), half-page 300 × 600 (HP-04, ART-03). Une campagne existante sans image mobile reçoit
+// la sienne (seul champ complété). Les transitions ART-02 (728 × 90) attendent leurs visuels.
 import { config } from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient, type EmplacementPub } from "../lib/generated/prisma/client.ts";
+import { PrismaClient, type EmplacementPub, type PrioritePub } from "../lib/generated/prisma/client.ts";
 
 const args = process.argv.slice(2);
 const iEnv = args.indexOf("--env");
@@ -66,24 +66,23 @@ const VISUELS: Record<string, Visuel> = {
   },
 };
 
-/** [visuel, emplacement, format du fichier, poids de rotation] */
-const CAMPAGNES: [string, EmplacementPub, "billboard" | "rectangle" | "half-page", number][] = [
-  // HP-01 — billboard (avec le visuel DigieWomen Awards permanent ; 2 campagnes tirées par page)
-  ["votez-maintenant", "HAUT_PAGE", "billboard", 2],
-  ["moov-5g-rejoignez", "HAUT_PAGE", "billboard", 1],
-  ["moov-mia-333", "HAUT_PAGE", "billboard", 1],
-  ["femme-digitale", "HAUT_PAGE", "billboard", 1],
-  // HP-02 — rectangle de la colonne latérale
-  ["jury", "BARRE_LATERALE", "rectangle", 1],
-  ["dejeuner-prive", "BARRE_LATERALE", "rectangle", 1],
-  // ART-02 — rectangle dans le texte des articles
-  ["moov-mia-333", "ARTICLE_MILIEU", "rectangle", 1],
-  ["votez-maintenant", "ARTICLE_MILIEU", "rectangle", 1],
-  ["femme-digitale", "ARTICLE_MILIEU", "rectangle", 1],
-  // HP-04 / ART-03 — half-page de la colonne (accueil, articles), ordinateur
-  ["votez-maintenant", "DEMI_PAGE", "half-page", 2],
-  ["femme-digitale", "DEMI_PAGE", "half-page", 1],
-  ["moov-mia-333", "DEMI_PAGE", "half-page", 1],
+/** [visuel, emplacement, format du fichier, priorité] */
+const CAMPAGNES: [string, EmplacementPub, "billboard" | "rectangle" | "half-page", PrioritePub][] = [
+  // HP-01 — billboard (avec le visuel DigieWomen Awards permanent ; 2 campagnes par page, par priorité)
+  ["votez-maintenant", "HAUT_PAGE", "billboard", "PREMIUM"],
+  ["moov-5g-rejoignez", "HAUT_PAGE", "billboard", "STANDARD"],
+  ["moov-mia-333", "HAUT_PAGE", "billboard", "STANDARD"],
+  ["femme-digitale", "HAUT_PAGE", "billboard", "STANDARD"],
+  // Colonne publicitaire — pavés 300 × 250 (accueil, rubriques, articles ; dans le contenu sur téléphone)
+  ["jury", "BARRE_LATERALE", "rectangle", "STANDARD"],
+  ["dejeuner-prive", "BARRE_LATERALE", "rectangle", "STANDARD"],
+  ["moov-mia-333", "BARRE_LATERALE", "rectangle", "STANDARD"],
+  ["votez-maintenant", "BARRE_LATERALE", "rectangle", "STANDARD"],
+  ["femme-digitale", "BARRE_LATERALE", "rectangle", "STANDARD"],
+  // HP-04 / ART-03 — half-page en bas de la colonne publicitaire, ordinateur
+  ["votez-maintenant", "DEMI_PAGE", "half-page", "PREMIUM"],
+  ["femme-digitale", "DEMI_PAGE", "half-page", "STANDARD"],
+  ["moov-mia-333", "DEMI_PAGE", "half-page", "STANDARD"],
 ];
 
 /** Visuels animés (public/banniere/) utilisés à la place du .jpg du dossier pubs : `visuel/format` → chemin. */
@@ -91,18 +90,24 @@ const ANIMES: Record<string, string> = {
   "moov-5g-rejoignez/billboard": "/banniere/banniere_moov5g_970x250.gif",
 };
 
-const CODES: Partial<Record<EmplacementPub, string>> = { HAUT_PAGE: "HP-01", BARRE_LATERALE: "HP-02", ARTICLE_MILIEU: "ART-02", DEMI_PAGE: "HP-04/ART-03" };
+const CODES: Partial<Record<EmplacementPub, string>> = { HAUT_PAGE: "HP-01", BARRE_LATERALE: "Colonne", DEMI_PAGE: "HP-04/ART-03" };
 
 try {
   let crees = 0;
-  for (const [visuel, emplacement, format, poids] of CAMPAGNES) {
+  for (const [visuel, emplacement, format, priorite] of CAMPAGNES) {
     const v = VISUELS[visuel];
     const id = `initiale-${visuel}-${emplacement.toLowerCase().replace(/_/g, "-")}`;
+    const imageUrl = ANIMES[`${visuel}/${format}`] ?? `/pubs/${visuel}/${format}.jpg`;
     const mobile = format === "billboard" ? `/pubs/${visuel}/mobile.jpg` : null;
-    const existe = await prisma.publicite.findUnique({ where: { id }, select: { imageMobileUrl: true } });
+    // Même identifiant, ou même visuel déjà dans l'emplacement (pavés ART-02 déplacés dans la colonne
+    // par la migration 20261204120000_priorite_publicites, qui gardent leur ancien identifiant).
+    const existe = await prisma.publicite.findFirst({
+      where: { OR: [{ id }, { emplacement, imageUrl: `/pubs/${visuel}/${format}.jpg` }] },
+      select: { id: true, imageMobileUrl: true },
+    });
     if (existe) {
       if (mobile && !existe.imageMobileUrl) {
-        await prisma.publicite.update({ where: { id }, data: { imageMobileUrl: mobile } });
+        await prisma.publicite.update({ where: { id: existe.id }, data: { imageMobileUrl: mobile } });
         console.log(`image mobile   ${CODES[emplacement]}  ${visuel}`);
       } else console.log(`déjà présente  ${CODES[emplacement]}  ${visuel}`);
       continue;
@@ -113,14 +118,14 @@ try {
         nom: `${visuel} — ${CODES[emplacement]}`,
         annonceur: v.annonceur,
         emplacement,
-        imageUrl: ANIMES[`${visuel}/${format}`] ?? `/pubs/${visuel}/${format}.jpg`,
+        imageUrl,
         imageMobileUrl: mobile,
         imageAlt: v.alt,
         imageAltEn: v.altEn,
         langue: "TOUTES",
         lien: v.lien,
         fin: v.fin ?? null,
-        poids,
+        priorite,
         actif: true,
       },
     });
