@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Youtube from "@tiptap/extension-youtube";
@@ -31,7 +31,11 @@ import {
   Monitor,
   Tablet,
   Smartphone,
+  Maximize2,
+  Minimize2,
+  SlidersHorizontal,
 } from "lucide-react";
+import { InsereurBlocs, PanneauElements, TYPE_GLISSER, positionDepot, useCatalogue, type ElementBloc } from "@/components/admin/panneau-elements";
 import type { TiptapDoc } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
@@ -85,7 +89,7 @@ function Outil({ actif, onClick, label, children, desactive }: { actif?: boolean
   );
 }
 
-function BarreOutils({ editor, medias, pubs }: { editor: Editor; medias: MediaLeger[]; pubs: boolean }) {
+function BarreOutils({ editor, medias, pubs, pleinEcran }: { editor: Editor; medias: MediaLeger[]; pubs: boolean; pleinEcran: boolean }) {
   const e = useEditorState({
     editor,
     selector: ({ editor: ed }) => ({
@@ -118,7 +122,7 @@ function BarreOutils({ editor, medias, pubs }: { editor: Editor; medias: MediaLe
     if (url) c().setYoutubeVideo({ src: url }).run();
   };
   return (
-    <div className="sticky top-14 z-10 flex flex-wrap items-center gap-0.5 border-b border-ligne bg-fond p-1 lg:top-0">
+    <div className={cn("sticky z-10 flex flex-wrap items-center gap-0.5 border-b border-ligne bg-fond p-1", pleinEcran ? "top-0" : "top-14 lg:top-0")}>
       <Outil label="Gras" actif={e.gras} onClick={() => c().toggleBold().run()}><Bold className="size-4" /></Outil>
       <Outil label="Italique" actif={e.italique} onClick={() => c().toggleItalic().run()}><Italic className="size-4" /></Outil>
       <Outil label="Barré" actif={e.barre} onClick={() => c().toggleStrike().run()}><Strikethrough className="size-4" /></Outil>
@@ -235,7 +239,7 @@ const classesBoutonPanneau = "inline-flex h-9 items-center gap-1 border px-3 tex
  * Réglages du bloc sélectionné : image (clic sur l'image), sinon colonnes ou encadré (curseur à l'intérieur).
  * Pas de focus() lors des réglages : la saisie reste dans le champ, le bloc reste sélectionné.
  */
-function PanneauReglages({ editor }: { editor: Editor }) {
+function PanneauReglages({ editor, vertical }: { editor: Editor; vertical?: boolean }) {
   const etat = useEditorState({
     editor,
     selector: ({ editor: ed }) => {
@@ -261,6 +265,14 @@ function PanneauReglages({ editor }: { editor: Editor }) {
   });
 
   if (!etat) {
+    if (vertical) {
+      return (
+        <div className="p-4 text-sm text-texte-doux">
+          <SlidersHorizontal className="mb-2 size-5 text-or-fonce" aria-hidden />
+          Cliquez sur une image, ou placez le curseur dans des colonnes ou un encadré : ses réglages s&apos;affichent ici.
+        </div>
+      );
+    }
     return (
       <p className="border-b border-ligne bg-fond-2/60 px-3 py-1.5 text-xs text-texte-doux">
         Astuce : cliquez sur une image pour régler sa taille, son placement et son cadrage ; placez le curseur dans des colonnes ou un encadré pour les modifier.
@@ -271,7 +283,7 @@ function PanneauReglages({ editor }: { editor: Editor }) {
   if (etat.type === "image") {
     const maj = (attrs: Record<string, string | null>) => editor.chain().updateAttributes("image", attrs).run();
     return (
-      <div className="grid gap-3 border-b border-or/50 bg-or-clair/40 px-3 py-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={cn("grid gap-3", vertical ? "p-4" : "border-b border-or/50 bg-or-clair/40 px-3 py-3 sm:grid-cols-2 lg:grid-cols-4")}>
         <Reglage label="Taille">
           <Choix valeur={etat.taille} options={TAILLES_IMAGE} onChange={(v) => maj({ taille: v })} />
         </Reglage>
@@ -300,7 +312,7 @@ function PanneauReglages({ editor }: { editor: Editor }) {
         <Reglage label="Texte alternatif (lecteurs d'écran)">
           <input className={classesChampPanneau} value={etat.alt} maxLength={300} placeholder="Ce que montre l'image" onChange={(ev) => maj({ alt: ev.target.value })} />
         </Reglage>
-        <div className="flex items-end sm:col-span-2 lg:col-span-4">
+        <div className={cn("flex items-end", !vertical && "sm:col-span-2 lg:col-span-4")}>
           <button type="button" onClick={() => editor.chain().focus().deleteSelection().run()} className={cn(classesBoutonPanneau, "border-danger/30 bg-fond text-danger hover:bg-danger hover:text-white")}>
             <Trash2 className="size-4" aria-hidden /> Retirer l&apos;image
           </button>
@@ -311,7 +323,7 @@ function PanneauReglages({ editor }: { editor: Editor }) {
 
   const nom = etat.type;
   return (
-    <div className="flex flex-wrap items-end gap-3 border-b border-or/50 bg-or-clair/40 px-3 py-3">
+    <div className={cn("flex gap-3", vertical ? "flex-col items-stretch p-4" : "flex-wrap items-end border-b border-or/50 bg-or-clair/40 px-3 py-3")}>
       {etat.type === "colonnes" ? (
         <Reglage label="Colonnes (empilées sur téléphone)">
           <Choix valeur={etat.repartition} options={REPARTITIONS_COLONNES} onChange={(v) => changerRepartition(editor, v as RepartitionColonnes)} />
@@ -366,10 +378,9 @@ const APERCUS = [
 ] as const;
 type Apercu = (typeof APERCUS)[number]["valeur"];
 
-function BarreApercu({ apercu, onChange }: { apercu: Apercu; onChange: (a: Apercu) => void }) {
+function ChoixApercu({ apercu, onChange }: { apercu: Apercu; onChange: (a: Apercu) => void }) {
   return (
-    <div className="flex items-center justify-end gap-1 border-b border-ligne bg-fond-2/60 px-2 py-1 text-xs text-texte-doux">
-      <span className="mr-1">Aperçu de la mise en page :</span>
+    <>
       {APERCUS.map(({ valeur, libelle, Icone }) => (
         <button
           key={valeur}
@@ -384,6 +395,22 @@ function BarreApercu({ apercu, onChange }: { apercu: Apercu; onChange: (a: Aperc
           <span className="hidden sm:inline">{libelle}</span>
         </button>
       ))}
+    </>
+  );
+}
+
+function BarreApercu({ apercu, onChange, onPleinEcran }: { apercu: Apercu; onChange: (a: Apercu) => void; onPleinEcran: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-1 border-b border-ligne bg-fond-2/60 px-2 py-1 text-xs text-texte-doux">
+      <button
+        type="button"
+        onClick={onPleinEcran}
+        className="mr-auto inline-flex h-7 items-center gap-1.5 bg-noir px-2.5 font-semibold text-or hover:bg-noir/85"
+      >
+        <Maximize2 className="size-3.5" aria-hidden /> Mise en page plein écran
+      </button>
+      <span className="mr-1">Aperçu :</span>
+      <ChoixApercu apercu={apercu} onChange={onChange} />
     </div>
   );
 }
@@ -393,16 +420,28 @@ export function EditeurRiche({
   onChange,
   medias,
   campagnes,
+  titre,
+  actions,
 }: {
   initial: TiptapDoc;
   onChange: (doc: TiptapDoc) => void;
   medias: MediaLeger[];
   /** Campagnes de transition (ART-02) proposées dans les blocs « Publicité ». Sans elles, pas d'insertion de pub. */
   campagnes?: CampagneTransition[];
+  /** Titre de l'article, rappelé dans la barre du plein écran. */
+  titre?: string;
+  /** Boutons du formulaire (enregistrer, publier) repris dans la barre du plein écran. */
+  actions?: React.ReactNode;
 }) {
   const pubs = campagnes !== undefined;
   const [apercu, setApercu] = useState<Apercu>("ordinateur");
-  const largeur = APERCUS.find((a) => a.valeur === apercu)?.largeur ?? null;
+  const [pleinEcran, setPleinEcran] = useState(false);
+  // Image à choisir dans la bibliothèque, puis à insérer à cette position (null : au curseur).
+  const [image, setImage] = useState<{ pos: number | null } | null>(null);
+  const elements = useCatalogue(pubs);
+  const zone = useRef<HTMLDivElement>(null);
+  const depot = useRef<((id: string, view: Parameters<typeof positionDepot>[0], pos: number, y: number) => void) | null>(null);
+  const largeur = APERCUS.find((a) => a.valeur === apercu)?.largeur ?? (pleinEcran ? 760 : null);
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -418,28 +457,140 @@ export function EditeurRiche({
       Placeholder.configure({ placeholder: "Rédigez votre article… Utilisez les intertitres pour structurer la lecture." }),
     ],
     content: initial,
-    editorProps: { attributes: { class: "corps-article sans-lettrine px-6 py-5", "aria-label": "Contenu de l'article" } },
+    editorProps: {
+      attributes: { class: "corps-article sans-lettrine px-6 py-5", "aria-label": "Contenu de l'article" },
+      // Élément glissé depuis le panneau « Ajouter un élément ».
+      handleDrop: (view, event) => {
+        const id = event.dataTransfer?.getData(TYPE_GLISSER);
+        if (!id) return false;
+        event.preventDefault();
+        const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (coords) depot.current?.(id, view, coords.pos, event.clientY);
+        return true;
+      },
+    },
     onUpdate: ({ editor: ed }) => onChange(ed.getJSON() as TiptapDoc),
   });
+
+  /** Place un contenu au curseur (ou à `pos`) ; un bloc « racine » au curseur sort des colonnes ou de l'encadré. */
+  const poser = useCallback(
+    (contenu: object, pos: number | null, racine?: boolean) => {
+      if (!editor) return;
+      if (pos === null && racine) {
+        const parent = blocParent(editor, "colonnes") ?? blocParent(editor, "encadre");
+        if (parent) pos = parent.pos + parent.node.nodeSize;
+      }
+      if (pos === null) editor.chain().focus().insertContent(contenu).run();
+      else editor.chain().focus().insertContentAt(pos, contenu).run();
+    },
+    [editor],
+  );
+
+  const inserer = useCallback(
+    (el: ElementBloc, pos: number | null) => {
+      if (el.id === "image") return setImage({ pos });
+      if (el.id === "video") {
+        const url = prompt("Lien de la vidéo YouTube (dont les interventions de l'avatar AFDY)");
+        if (!url) return;
+        if (!/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//.test(url.trim())) {
+          alert("Ce lien n'est pas une vidéo YouTube.");
+          return;
+        }
+        return poser({ type: "youtube", attrs: { src: url.trim() } }, pos, true);
+      }
+      if (el.contenu) poser(el.contenu(), pos, el.racine);
+    },
+    [poser],
+  );
+
+  useEffect(() => {
+    depot.current = (id, view, pos, y) => {
+      const el = elements.find((e) => e.id === id);
+      if (el) inserer(el, positionDepot(view, pos, y, !!el.racine || el.id === "image"));
+    };
+  }, [elements, inserer]);
+
+  // Plein écran : la page derrière ne défile plus ; Échap en sort (sauf si une fenêtre est ouverte).
+  useEffect(() => {
+    if (!pleinEcran) return;
+    const avant = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const clavier = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("[role=dialog]")) setPleinEcran(false);
+    };
+    document.addEventListener("keydown", clavier);
+    return () => {
+      document.body.style.overflow = avant;
+      document.removeEventListener("keydown", clavier);
+    };
+  }, [pleinEcran]);
+
   return (
-    <div className="editeur border border-ligne bg-fond focus-within:border-or">
-      {editor ? (
-        <>
-          <BarreOutils editor={editor} medias={medias} pubs={pubs} />
-          <PanneauReglages editor={editor} />
-          <BarreApercu apercu={apercu} onChange={setApercu} />
-        </>
-      ) : (
-        <div className="h-11 border-b border-ligne" />
-      )}
-      {/* Aperçu tablette ou téléphone : l'éditeur prend la largeur de la colonne de texte de cet écran ; les
-          blocs (colonnes, images placées, encadrés) s'adaptent à cette largeur comme sur le site. */}
-      <div className={cn(largeur && "bg-fond-2 px-2 py-4")}>
-        <div className={cn(largeur && "mx-auto border border-ligne bg-fond shadow-sm")} style={largeur ? { maxWidth: largeur } : undefined}>
-          <EditorContent editor={editor} />
+    <div className={cn("editeur bg-fond", pleinEcran ? "fixed inset-0 z-50 flex flex-col" : "border border-ligne focus-within:border-or")}>
+      {pleinEcran && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-ligne bg-fond px-3 py-2">
+          <div className="mr-auto min-w-0">
+            <p className="font-titre text-xs uppercase tracking-[0.14em] text-or-fonce">Mise en page</p>
+            <p className="max-w-[40ch] truncate text-sm font-semibold">{titre?.trim() || "Article sans titre"}</p>
+          </div>
+          <div className="flex items-center gap-1 text-xs">
+            <ChoixApercu apercu={apercu} onChange={setApercu} />
+          </div>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          <button
+            type="button"
+            onClick={() => setPleinEcran(false)}
+            className="inline-flex h-9 items-center gap-1.5 border border-ligne px-3 text-sm font-semibold hover:border-or"
+          >
+            <Minimize2 className="size-4" aria-hidden /> Quitter le plein écran
+          </button>
         </div>
+      )}
+      <div className={cn(pleinEcran && "flex min-h-0 flex-1")}>
+        {pleinEcran && editor && (
+          <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-ligne bg-fond md:block" aria-label="Ajouter un élément">
+            <PanneauElements elements={elements} onInserer={(el) => inserer(el, null)} />
+          </aside>
+        )}
+        <div className={cn(pleinEcran && "min-w-0 flex-1 overflow-y-auto bg-fond-2")}>
+          {editor ? (
+            <>
+              <BarreOutils editor={editor} medias={medias} pubs={pubs} pleinEcran={pleinEcran} />
+              {!pleinEcran && <PanneauReglages editor={editor} />}
+              {!pleinEcran && <BarreApercu apercu={apercu} onChange={setApercu} onPleinEcran={() => setPleinEcran(true)} />}
+            </>
+          ) : (
+            <div className="h-11 border-b border-ligne" />
+          )}
+          {/* Aperçu tablette ou téléphone : l'éditeur prend la largeur de la colonne de texte de cet écran ; les
+              blocs (colonnes, images placées, encadrés) s'adaptent à cette largeur comme sur le site. */}
+          <div className={cn(largeur && "bg-fond-2 px-2 py-4", pleinEcran && "py-8")}>
+            <div
+              ref={zone}
+              className={cn("relative", largeur && "mx-auto border border-ligne bg-fond shadow-sm")}
+              style={largeur ? { maxWidth: largeur } : undefined}
+            >
+              <EditorContent editor={editor} />
+              {editor && <InsereurBlocs editor={editor} zone={zone} elements={elements} onInserer={inserer} />}
+            </div>
+          </div>
+          {editor && pubs && <BilanPubs editor={editor} />}
+        </div>
+        {pleinEcran && editor && (
+          <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-ligne bg-fond lg:block" aria-label="Réglages du bloc">
+            <p className="border-b border-ligne px-4 py-3 font-titre text-sm uppercase tracking-[0.14em]">Réglages du bloc</p>
+            <PanneauReglages editor={editor} vertical />
+          </aside>
+        )}
       </div>
-      {editor && pubs && <BilanPubs editor={editor} />}
+      {editor && (
+        <SelecteurMedia
+          medias={medias}
+          ouvert={image !== null}
+          onFermer={() => setImage(null)}
+          onChoisir={(m) => poser({ type: "image", attrs: { src: m.url, alt: m.texteAlternatif, title: m.legende ?? null } }, image?.pos ?? null)}
+        />
+      )}
     </div>
   );
 }

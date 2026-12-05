@@ -158,6 +158,20 @@ export function FormulaireArticle({
             initial={article.contenu}
             medias={medias}
             campagnes={campagnes}
+            titre={titre}
+            actions={
+              <>
+                {!publie && (
+                  <button name="intention" value="brouillon" disabled={enCours} className={classesBouton.secondaire}>
+                    <Save className="size-4" aria-hidden /> Enregistrer
+                  </button>
+                )}
+                <button name="intention" value="publier" disabled={enCours} className={classesBouton.or}>
+                  {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
+                  {publie ? "Mettre à jour en ligne" : "Publier"}
+                </button>
+              </>
+            }
             onChange={(doc) => {
               setContenu(doc);
               setModifie(true);

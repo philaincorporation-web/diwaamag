@@ -77,26 +77,36 @@ export function SelecteurMedia({
   type = "IMAGE",
   onChoisir,
   libelle = "Bibliothèque",
+  ouvert: ouvertExterne,
+  onFermer,
 }: {
   medias: MediaLeger[];
   type?: "IMAGE" | "VIDEO" | "PDF";
   onChoisir: (m: MediaLeger) => void;
   libelle?: string;
+  /** Mode piloté (panneau d'éléments, menu « + ») : pas de bouton, ouverture décidée par le parent. */
+  ouvert?: boolean;
+  onFermer?: () => void;
 }) {
-  const [ouvert, setOuvert] = useState(false);
+  const [ouvertInterne, setOuvertInterne] = useState(false);
+  const pilote = ouvertExterne !== undefined;
+  const ouvert = pilote ? ouvertExterne : ouvertInterne;
+  const fermer = () => (pilote ? onFermer?.() : setOuvertInterne(false));
   const [liste, setListe] = useState(medias);
   const filtres = liste.filter((m) => m.type === type);
   return (
     <>
-      <button type="button" onClick={() => setOuvert(true)} className={classesBouton.secondaire}>
-        <ImagePlus className="size-4" aria-hidden /> {libelle}
-      </button>
+      {!pilote && (
+        <button type="button" onClick={() => setOuvertInterne(true)} className={classesBouton.secondaire}>
+          <ImagePlus className="size-4" aria-hidden /> {libelle}
+        </button>
+      )}
       {ouvert && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-modal aria-label="Bibliothèque de médias">
           <div className="flex max-h-[90dvh] w-full max-w-4xl flex-col bg-fond">
             <div className="flex items-center justify-between border-b border-ligne px-5 py-3">
               <h2 className="font-titre text-lg tracking-tight font-semibold">Bibliothèque de médias</h2>
-              <button type="button" onClick={() => setOuvert(false)} aria-label="Fermer">
+              <button type="button" onClick={() => fermer()} aria-label="Fermer">
                 <X className="size-5" />
               </button>
             </div>
@@ -106,7 +116,7 @@ export function SelecteurMedia({
                 onTermine={(m) => {
                   setListe((l) => [m, ...l]);
                   onChoisir(m);
-                  setOuvert(false);
+                  fermer();
                 }}
               />
               {filtres.length === 0 ? (
@@ -119,7 +129,7 @@ export function SelecteurMedia({
                         type="button"
                         onClick={() => {
                           onChoisir(m);
-                          setOuvert(false);
+                          fermer();
                         }}
                         className={cn("group block w-full text-left")}
                       >
