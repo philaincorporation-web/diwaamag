@@ -206,6 +206,10 @@ svg.lucide {
    Éditeur : <img data-taille data-alignement data-format data-point> directement dans le texte. */
 .corps-article {
   display: flow-root; /* contient les images placées à gauche ou à droite */
+  /* Les blocs s'adaptent à la largeur du texte (et non de l'écran) : l'aperçu tablette / téléphone de
+     l'éditeur montre exactement le rendu du site. Texte du site : ~330 px (téléphone), 720 px (tablette),
+     ~800 px (ordinateur). */
+  container: article / inline-size;
 }
 .corps-article .bloc-image figcaption {
   margin-top: 0.5rem;
@@ -241,11 +245,11 @@ svg.lucide {
 .editeur .ProseMirror img[data-taille="petite"] { width: 50%; margin-inline: auto; }
 .editeur .ProseMirror img[data-taille] { display: block; }
 /* Image à gauche ou à droite, le texte l'entoure : à partir de la tablette ; pleine largeur sur téléphone. */
-@media (max-width: 639px) {
+@container article (max-width: 519px) {
   .corps-article .bloc-image[data-taille],
   .editeur .ProseMirror img[data-taille] { width: 100%; }
 }
-@media (min-width: 640px) {
+@container article (min-width: 520px) {
   .corps-article .bloc-image[data-alignement="gauche"],
   .editeur .ProseMirror img[data-alignement="gauche"] {
     float: left;
@@ -278,7 +282,7 @@ svg.lucide {
   display: grid;
   gap: 1.5rem;
 }
-@media (min-width: 768px) {
+@container article (min-width: 560px) {
   .corps-article .bloc-colonnes { gap: 2rem; }
   .corps-article .bloc-colonnes[data-repartition="1-1"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .corps-article .bloc-colonnes[data-repartition="2-1"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
@@ -333,7 +337,7 @@ svg.lucide {
   border-top: 3px solid var(--encre);
 }
 .corps-article .bloc-encadre[data-style="filet"] > :is(h2, h3):first-child { color: var(--texte-doux); }
-@media (max-width: 639px) {
+@container article (max-width: 519px) {
   .corps-article .bloc-encadre { padding: 1em 1.1em; }
 }
 /* Éditeur : bords des colonnes visibles pour savoir où l'on écrit. */

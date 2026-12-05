@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Youtube from "@tiptap/extension-youtube";
@@ -25,6 +26,11 @@ import {
   Columns2,
   NotebookText,
   CornerDownLeft,
+  ArrowUp,
+  ArrowDown,
+  Monitor,
+  Tablet,
+  Smartphone,
 } from "lucide-react";
 import type { TiptapDoc } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
@@ -32,6 +38,8 @@ import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pu
 import { cn } from "@/lib/cn";
 import {
   BLOCS_MISE_EN_PAGE,
+  DeplacementBlocs,
+  deplacerBloc,
   blocParent,
   changerRepartition,
   changerStyleEncadre,
@@ -91,6 +99,8 @@ function BarreOutils({ editor, medias, pubs }: { editor: Editor; medias: MediaLe
       citation: ed.isActive("blockquote"),
       lien: ed.isActive("link"),
       image: ed.isActive("image"),
+      monter: deplacerBloc(ed.state, undefined, -1),
+      descendre: deplacerBloc(ed.state, undefined, 1),
       annuler: ed.can().undo(),
       refaire: ed.can().redo(),
     }),
@@ -153,6 +163,9 @@ function BarreOutils({ editor, medias, pubs }: { editor: Editor; medias: MediaLe
           <Captions className="size-4" />
         </Outil>
       )}
+      <span className="mx-1 h-6 w-px bg-ligne" />
+      <Outil label="Monter le bloc (Alt+↑)" desactive={!e.monter} onClick={() => deplacerBloc(editor.state, editor.view.dispatch, -1)}><ArrowUp className="size-4" /></Outil>
+      <Outil label="Descendre le bloc (Alt+↓)" desactive={!e.descendre} onClick={() => deplacerBloc(editor.state, editor.view.dispatch, 1)}><ArrowDown className="size-4" /></Outil>
       <span className="ml-auto flex">
         <Outil label="Annuler" desactive={!e.annuler} onClick={() => c().undo().run()}><Undo2 className="size-4" /></Outil>
         <Outil label="Rétablir" desactive={!e.refaire} onClick={() => c().redo().run()}><Redo2 className="size-4" /></Outil>
@@ -345,6 +358,36 @@ function BilanPubs({ editor }: { editor: Editor }) {
   );
 }
 
+/** Largeur d'aperçu : celle de l'écran (marges de l'éditeur = marges du site, px-6). */
+const APERCUS = [
+  { valeur: "ordinateur", libelle: "Ordinateur", largeur: null, Icone: Monitor },
+  { valeur: "tablette", libelle: "Tablette", largeur: 768, Icone: Tablet },
+  { valeur: "telephone", libelle: "Téléphone", largeur: 375, Icone: Smartphone },
+] as const;
+type Apercu = (typeof APERCUS)[number]["valeur"];
+
+function BarreApercu({ apercu, onChange }: { apercu: Apercu; onChange: (a: Apercu) => void }) {
+  return (
+    <div className="flex items-center justify-end gap-1 border-b border-ligne bg-fond-2/60 px-2 py-1 text-xs text-texte-doux">
+      <span className="mr-1">Aperçu de la mise en page :</span>
+      {APERCUS.map(({ valeur, libelle, Icone }) => (
+        <button
+          key={valeur}
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onChange(valeur)}
+          aria-pressed={apercu === valeur}
+          title={libelle}
+          className={cn("inline-flex h-7 items-center gap-1 px-2", apercu === valeur ? "bg-noir text-or" : "hover:bg-fond")}
+        >
+          <Icone className="size-3.5" aria-hidden />
+          <span className="hidden sm:inline">{libelle}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function EditeurRiche({
   initial,
   onChange,
@@ -358,6 +401,8 @@ export function EditeurRiche({
   campagnes?: CampagneTransition[];
 }) {
   const pubs = campagnes !== undefined;
+  const [apercu, setApercu] = useState<Apercu>("ordinateur");
+  const largeur = APERCUS.find((a) => a.valeur === apercu)?.largeur ?? null;
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -366,6 +411,7 @@ export function EditeurRiche({
         link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener nofollow" } },
       }),
       ...BLOCS_MISE_EN_PAGE,
+      DeplacementBlocs,
       Youtube.configure({ nocookie: true, width: 640, height: 360 }),
       // Toujours chargé : un bloc « Publicité » déjà présent n'est jamais perdu (traductions comprises).
       EncartPub.configure({ campagnes: campagnes ?? [] }),
@@ -381,11 +427,18 @@ export function EditeurRiche({
         <>
           <BarreOutils editor={editor} medias={medias} pubs={pubs} />
           <PanneauReglages editor={editor} />
+          <BarreApercu apercu={apercu} onChange={setApercu} />
         </>
       ) : (
         <div className="h-11 border-b border-ligne" />
       )}
-      <EditorContent editor={editor} />
+      {/* Aperçu tablette ou téléphone : l'éditeur prend la largeur de la colonne de texte de cet écran ; les
+          blocs (colonnes, images placées, encadrés) s'adaptent à cette largeur comme sur le site. */}
+      <div className={cn(largeur && "bg-fond-2 px-2 py-4")}>
+        <div className={cn(largeur && "mx-auto border border-ligne bg-fond shadow-sm")} style={largeur ? { maxWidth: largeur } : undefined}>
+          <EditorContent editor={editor} />
+        </div>
+      </div>
       {editor && pubs && <BilanPubs editor={editor} />}
     </div>
   );

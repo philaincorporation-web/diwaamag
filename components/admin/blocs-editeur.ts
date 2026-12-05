@@ -2,7 +2,8 @@
 // Le HTML produit dans l'éditeur porte les mêmes classes et attributs que le rendu du site
 // (components/site/texte-riche.tsx) : la feuille de styles commune (globals.css) donne le même aspect.
 
-import { Node, mergeAttributes, type Editor } from "@tiptap/react";
+import { Extension, Node, mergeAttributes, type Editor } from "@tiptap/react";
+import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import ImageExt from "@tiptap/extension-image";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import {
@@ -91,6 +92,7 @@ export const Encadre = Node.create({
 });
 
 export const BLOCS_MISE_EN_PAGE = [ImageMiseEnPage, Colonnes, Colonne, Encadre];
+// DeplacementBlocs est défini plus bas (raccourcis clavier) et ajouté à la liste des extensions par l'éditeur.
 
 // ——— Commandes ———
 
@@ -170,3 +172,49 @@ export function paragrapheApres(editor: Editor, nom: "colonnes" | "encadre") {
   const apres = bloc.pos + bloc.node.nodeSize;
   editor.chain().focus().insertContentAt(apres, { type: "paragraph" }).setTextSelection(apres + 1).run();
 }
+
+// ——— Déplacement des blocs ———
+
+/** Bloc de premier niveau qui contient la sélection (paragraphe, image, colonnes, encadré…). */
+function blocCourant(state: EditorState): { pos: number; node: PmNode; index: number } | null {
+  const sel = state.selection;
+  if (sel instanceof NodeSelection && sel.$from.depth === 0) {
+    return { pos: sel.from, node: sel.node, index: sel.$from.index(0) };
+  }
+  if (sel.$from.depth < 1) return null;
+  return { pos: sel.$from.before(1), node: sel.$from.node(1), index: sel.$from.index(0) };
+}
+
+/**
+ * Échange le bloc courant avec son voisin (sens -1 : vers le haut, 1 : vers le bas). Le curseur ou l'image
+ * sélectionnée suivent le bloc déplacé.
+ */
+export function deplacerBloc(state: EditorState, dispatch: ((tr: Transaction) => void) | undefined, sens: -1 | 1): boolean {
+  const bloc = blocCourant(state);
+  if (!bloc) return false;
+  const voisinIndex = bloc.index + sens;
+  if (voisinIndex < 0 || voisinIndex >= state.doc.childCount) return false;
+  if (!dispatch) return true;
+  const voisin = state.doc.child(voisinIndex);
+  const debut = sens === -1 ? bloc.pos - voisin.nodeSize : bloc.pos;
+  const fin = sens === -1 ? bloc.pos + bloc.node.nodeSize : bloc.pos + bloc.node.nodeSize + voisin.nodeSize;
+  const decalage = sens === -1 ? -voisin.nodeSize : voisin.nodeSize;
+  const tr = state.tr.replaceWith(debut, fin, sens === -1 ? [bloc.node, voisin] : [voisin, bloc.node]);
+  const sel = state.selection;
+  tr.setSelection(
+    sel instanceof NodeSelection ? NodeSelection.create(tr.doc, sel.from + decalage) : TextSelection.create(tr.doc, sel.from + decalage, sel.to + decalage),
+  );
+  dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/** Raccourcis Alt+↑ / Alt+↓ : monter ou descendre le bloc courant. */
+export const DeplacementBlocs = Extension.create({
+  name: "deplacementBlocs",
+  addKeyboardShortcuts() {
+    return {
+      "Alt-ArrowUp": ({ editor }) => deplacerBloc(editor.state, editor.view.dispatch, -1),
+      "Alt-ArrowDown": ({ editor }) => deplacerBloc(editor.state, editor.view.dispatch, 1),
+    };
+  },
+});
