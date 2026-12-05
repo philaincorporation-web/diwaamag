@@ -75,3 +75,56 @@ export const nombreColonnes = (r: RepartitionColonnes) => r.split("-").length;
 
 /** Contenu admis dans une colonne ou un encadré : pas de colonnes ni d'encadré imbriqués. */
 export const CONTENU_INTERNE = "(paragraph | heading | bulletList | orderedList | blockquote | image | horizontalRule)+";
+
+/* Réglages de texte (paragraphes et intertitres). Paliers fixes : le site reste homogène et lisible sur téléphone.
+   Valeur par défaut = attribut absent (rien n'est écrit dans le contenu). */
+
+export const TAILLES_TEXTE = [
+  { valeur: "normale", libelle: "Normale" },
+  { valeur: "petite", libelle: "Petite" },
+  { valeur: "grande", libelle: "Grande" },
+  { valeur: "tres-grande", libelle: "Très grande" },
+] as const satisfies readonly Option<string>[];
+
+export const ALIGNEMENTS_TEXTE = [
+  { valeur: "defaut", libelle: "Par défaut" },
+  { valeur: "gauche", libelle: "À gauche" },
+  { valeur: "centre", libelle: "Centré" },
+  { valeur: "droite", libelle: "À droite" },
+  { valeur: "justifie", libelle: "Justifié" },
+] as const satisfies readonly Option<string>[];
+
+export const STYLES_TEXTE = [
+  { valeur: "normal", libelle: "Normal" },
+  { valeur: "accroche", libelle: "Accroche (mis en avant)" },
+  { valeur: "majuscules", libelle: "Majuscules espacées" },
+] as const satisfies readonly Option<string>[];
+
+export const COULEURS_TEXTE = [
+  { valeur: "defaut", libelle: "Par défaut" },
+  { valeur: "or", libelle: "Or" },
+  { valeur: "doux", libelle: "Gris doux" },
+] as const satisfies readonly Option<string>[];
+
+/** Attributs du contenu (paragraphe, intertitre) → attribut HTML data-* correspondant. */
+export const REGLAGES_TEXTE = [
+  { attribut: "tailleTexte", data: "data-taille-texte", options: TAILLES_TEXTE },
+  { attribut: "alignTexte", data: "data-align-texte", options: ALIGNEMENTS_TEXTE },
+  { attribut: "styleTexte", data: "data-style-texte", options: STYLES_TEXTE },
+  { attribut: "couleurTexte", data: "data-couleur-texte", options: COULEURS_TEXTE },
+] as const;
+
+/** Valeur reconnue et différente du défaut (première option), sinon null. */
+export function lireReglageTexte(options: readonly Option<string>[], v: unknown): string | null {
+  return typeof v === "string" && v !== options[0].valeur && options.some((o) => o.valeur === v) ? v : null;
+}
+
+/** Attributs data-* à poser sur un paragraphe ou un intertitre du site. */
+export function attributsTexte(attrs: Record<string, unknown> | undefined): Record<string, string> {
+  const res: Record<string, string> = {};
+  for (const r of REGLAGES_TEXTE) {
+    const v = lireReglageTexte(r.options, attrs?.[r.attribut]);
+    if (v) res[r.data] = v;
+  }
+  return res;
+}

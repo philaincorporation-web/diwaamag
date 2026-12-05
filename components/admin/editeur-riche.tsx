@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import { Selection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import Youtube from "@tiptap/extension-youtube";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -65,6 +66,8 @@ import {
   lireRepartition,
   lireStyleEncadre,
   lireTaille,
+  REGLAGES_TEXTE,
+  lireReglageTexte,
   type RepartitionColonnes,
   type StyleEncadre,
 } from "@/lib/blocs";
@@ -343,6 +346,49 @@ function PanneauReglages({ editor, vertical }: { editor: Editor; vertical?: bool
   );
 }
 
+const LIBELLES_REGLAGES_TEXTE: Record<(typeof REGLAGES_TEXTE)[number]["attribut"], string> = {
+  tailleTexte: "Taille",
+  alignTexte: "Alignement",
+  styleTexte: "Style",
+  couleurTexte: "Couleur",
+};
+
+/**
+ * Taille, alignement, style et couleur du paragraphe ou de l'intertitre où se trouve le curseur
+ * (tous ceux de la sélection). Gras et italique restent dans la barre d'outils.
+ */
+function ReglagesTexte({ editor, vertical }: { editor: Editor; vertical?: boolean }) {
+  const etat = useEditorState({
+    editor,
+    selector: ({ editor: ed }) => {
+      const bloc = ed.state.selection.$from.parent;
+      const type = bloc.type.name;
+      if ((type !== "paragraph" && type !== "heading") || ed.isActive("image")) return null;
+      const nom = type === "heading" ? (bloc.attrs.level === 3 ? "Sous-intertitre" : "Intertitre") : "Paragraphe";
+      return {
+        type,
+        nom,
+        valeurs: Object.fromEntries(REGLAGES_TEXTE.map((x) => [x.attribut, lireReglageTexte(x.options, bloc.attrs[x.attribut]) ?? x.options[0].valeur])),
+      };
+    },
+  });
+  if (!etat) return null;
+  return (
+    <div className={cn("grid gap-3", vertical ? "border-t border-ligne p-4" : "border-b border-ligne bg-fond-2/60 px-3 py-2 sm:grid-cols-2 lg:grid-cols-4")}>
+      {vertical && <p className="font-titre text-xs uppercase tracking-[0.14em] text-or-fonce">Texte · {etat.nom}</p>}
+      {REGLAGES_TEXTE.map((x) => (
+        <Reglage key={x.attribut} label={vertical ? LIBELLES_REGLAGES_TEXTE[x.attribut] : `${LIBELLES_REGLAGES_TEXTE[x.attribut]} du texte`}>
+          <Choix
+            valeur={etat.valeurs[x.attribut]}
+            options={x.options}
+            onChange={(v) => editor.chain().updateAttributes(etat.type, { [x.attribut]: v === x.options[0].valeur ? null : v }).run()}
+          />
+        </Reglage>
+      ))}
+    </div>
+  );
+}
+
 /** Nombre de blocs « Publicité » placés et rappel de la règle des transitions. */
 function BilanPubs({ editor }: { editor: Editor }) {
   const places = useEditorState({
@@ -472,16 +518,53 @@ export function EditeurRiche({
     onUpdate: ({ editor: ed }) => onChange(ed.getJSON() as TiptapDoc),
   });
 
-  /** Place un contenu au curseur (ou à `pos`) ; un bloc « racine » au curseur sort des colonnes ou de l'encadré. */
+  /**
+   * Place un contenu à `pos`, ou sinon sous le bloc du curseur (à la place d'un paragraphe vide), puis met le curseur
+   * dans l'élément inséré. Un bloc « racine » placé au curseur sort des colonnes ou de l'encadré.
+   */
   const poser = useCallback(
     (contenu: object, pos: number | null, racine?: boolean) => {
       if (!editor) return;
-      if (pos === null && racine) {
-        const parent = blocParent(editor, "colonnes") ?? blocParent(editor, "encadre");
-        if (parent) pos = parent.pos + parent.node.nodeSize;
+      let debut: number;
+      let fin: number;
+      const parent = racine && pos === null ? (blocParent(editor, "colonnes") ?? blocParent(editor, "encadre")) : null;
+      if (pos !== null) debut = fin = pos;
+      else if (parent) debut = fin = parent.pos + parent.node.nodeSize;
+      else {
+        const { selection } = editor.state;
+        const $f = selection.$from;
+        if (!$f.parent.isTextblock || $f.depth === 0) debut = fin = selection.to;
+        else {
+          // Bloc de premier niveau du conteneur (article, colonne, encadré) : on ne glisse rien dans une liste ou une citation.
+          let d = $f.depth;
+          while (d > 1 && !["doc", "colonne", "encadre"].includes($f.node(d - 1).type.name)) d--;
+          const vide = d === $f.depth && $f.parent.type.name === "paragraph" && $f.parent.content.size === 0;
+          debut = vide ? $f.before(d) : $f.after(d);
+          fin = $f.after(d);
+        }
       }
-      if (pos === null) editor.chain().focus().insertContent(contenu).run();
-      else editor.chain().focus().insertContentAt(pos, contenu).run();
+      const tailleAvant = editor.state.doc.content.size;
+      editor
+        .chain()
+        .focus()
+        .insertContentAt({ from: debut, to: fin }, contenu)
+        .command(({ tr }) => {
+          // Curseur dans le premier bloc de texte vide de l'élément (le paragraphe sous « À retenir »), sinon à son début.
+          const finInsere = Math.min(debut + tr.doc.content.size - tailleAvant + (fin - debut), tr.doc.content.size);
+          let cible = Math.min(debut + 1, tr.doc.content.size);
+          let trouve = false;
+          tr.doc.nodesBetween(debut, finInsere, (n, p) => {
+            if (trouve) return false;
+            if (n.isTextblock && n.content.size === 0) {
+              cible = p + 1;
+              trouve = true;
+            }
+          });
+          tr.setSelection(Selection.near(tr.doc.resolve(cible)));
+          return true;
+        })
+        .scrollIntoView()
+        .run();
     },
     [editor],
   );
@@ -557,6 +640,7 @@ export function EditeurRiche({
             <>
               <BarreOutils editor={editor} medias={medias} pubs={pubs} pleinEcran={pleinEcran} />
               {!pleinEcran && <PanneauReglages editor={editor} />}
+              {!pleinEcran && <ReglagesTexte editor={editor} />}
               {!pleinEcran && <BarreApercu apercu={apercu} onChange={setApercu} onPleinEcran={() => setPleinEcran(true)} />}
             </>
           ) : (
@@ -580,6 +664,7 @@ export function EditeurRiche({
           <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-ligne bg-fond lg:block" aria-label="Réglages du bloc">
             <p className="border-b border-ligne px-4 py-3 font-titre text-sm uppercase tracking-[0.14em]">Réglages du bloc</p>
             <PanneauReglages editor={editor} vertical />
+            <ReglagesTexte editor={editor} vertical />
           </aside>
         )}
       </div>

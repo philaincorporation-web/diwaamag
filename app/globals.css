@@ -346,7 +346,34 @@ svg.lucide {
   outline-offset: 6px;
 }
 
-.corps-article:not(.sans-lettrine) > p:first-of-type::first-letter {
+/* Réglages de texte de l'éditeur (paragraphes, intertitres) : paliers fixes, adaptés à la largeur de la colonne.
+   Ordre voulu : le style d'abord, la taille ensuite (une taille choisie l'emporte). */
+.corps-article [data-style-texte="accroche"] {
+  font-weight: 600;
+  color: var(--encre);
+}
+.corps-article [data-style-texte="majuscules"] {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.9em;
+}
+.corps-article p[data-taille-texte="petite"] { font-size: 0.9em; }
+.corps-article p[data-taille-texte="grande"] { font-size: 1.2em; line-height: 1.65; }
+.corps-article p[data-taille-texte="tres-grande"] { font-size: clamp(1.25em, 4.5cqi, 1.5em); line-height: 1.45; }
+.corps-article h2[data-taille-texte="petite"] { font-size: 1.3rem; }
+.corps-article h2[data-taille-texte="grande"] { font-size: clamp(1.75rem, 6cqi, 2.125rem); }
+.corps-article h2[data-taille-texte="tres-grande"] { font-size: clamp(2rem, 8cqi, 2.75rem); line-height: 1.15; }
+.corps-article h3[data-taille-texte="petite"] { font-size: 1.0625rem; }
+.corps-article h3[data-taille-texte="grande"] { font-size: clamp(1.375rem, 5cqi, 1.625rem); }
+.corps-article h3[data-taille-texte="tres-grande"] { font-size: clamp(1.5rem, 6.5cqi, 2rem); line-height: 1.2; }
+.corps-article [data-align-texte="gauche"] { text-align: left; }
+.corps-article [data-align-texte="centre"] { text-align: center; }
+.corps-article [data-align-texte="droite"] { text-align: right; }
+.corps-article [data-align-texte="justifie"] { text-align: justify; text-justify: inter-word; hyphens: auto; }
+.corps-article [data-couleur-texte="or"] { color: var(--or-fonce); }
+.corps-article [data-couleur-texte="doux"] { color: var(--texte-doux); }
+
+.corps-article:not(.sans-lettrine) > p:first-of-type:not([data-style-texte], [data-taille-texte], [data-align-texte])::first-letter {
   float: left;
   font-family: var(--font-titre);
   font-weight: 700;
@@ -378,7 +405,7 @@ svg.lucide {
     padding: 1em 1.1em 1em 1.25em;
     margin: 1.6em 0;
   }
-  .corps-article:not(.sans-lettrine) > p:first-of-type::first-letter {
+  .corps-article:not(.sans-lettrine) > p:first-of-type:not([data-style-texte], [data-taille-texte], [data-align-texte])::first-letter {
     font-size: 3.4em;
   }
 }

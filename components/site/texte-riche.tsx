@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import type { TiptapDoc, TiptapMark, TiptapNode } from "@/lib/content";
 import { slugify, texteBrut } from "@/lib/content";
 import { imageOptimisable } from "@/lib/images";
-import { lireAlignement, lireFormat, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
+import { attributsTexte, lireAlignement, lireFormat, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
 
 function lienSur(href: unknown): string | null {
   if (typeof href !== "string") return null;
@@ -79,10 +79,11 @@ function Noeud({ n }: { n: TiptapNode }): React.ReactNode {
     case "text":
       return appliquerMarques(n.text ?? "", n.marks);
     case "paragraph":
-      return enfants?.length ? <p>{enfants}</p> : null;
+      return enfants?.length ? <p {...attributsTexte(n.attrs)}>{enfants}</p> : null;
     case "heading": {
       const id = slugify(texteBrut(n));
-      return Number(n.attrs?.level) === 3 ? <h3 id={id}>{enfants}</h3> : <h2 id={id}>{enfants}</h2>;
+      const style = attributsTexte(n.attrs);
+      return Number(n.attrs?.level) === 3 ? <h3 id={id} {...style}>{enfants}</h3> : <h2 id={id} {...style}>{enfants}</h2>;
     }
     case "blockquote":
       return <blockquote>{enfants}</blockquote>;

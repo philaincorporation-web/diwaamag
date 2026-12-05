@@ -17,6 +17,8 @@ import {
   nombreColonnes,
   type RepartitionColonnes,
   type StyleEncadre,
+  REGLAGES_TEXTE,
+  lireReglageTexte,
 } from "@/lib/blocs";
 
 /** Attribut enregistré dans le JSON et reporté en data-* dans le HTML de l'éditeur. */
@@ -91,7 +93,32 @@ export const Encadre = Node.create({
   },
 });
 
-export const BLOCS_MISE_EN_PAGE = [ImageMiseEnPage, Colonnes, Colonne, Encadre];
+/** Taille, alignement, style et couleur des paragraphes et intertitres (attributs data-*, comme sur le site). */
+const StyleTexte = Extension.create({
+  name: "styleTexte",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph", "heading"],
+        attributes: Object.fromEntries(
+          REGLAGES_TEXTE.map((r) => [
+            r.attribut,
+            {
+              default: null,
+              parseHTML: (el: HTMLElement) => lireReglageTexte(r.options, el.getAttribute(r.data)),
+              renderHTML: (attrs: Record<string, unknown>) => {
+                const v = lireReglageTexte(r.options, attrs[r.attribut]);
+                return v ? { [r.data]: v } : {};
+              },
+            },
+          ]),
+        ),
+      },
+    ];
+  },
+});
+
+export const BLOCS_MISE_EN_PAGE = [ImageMiseEnPage, Colonnes, Colonne, Encadre, StyleTexte];
 // DeplacementBlocs est défini plus bas (raccourcis clavier) et ajouté à la liste des extensions par l'éditeur.
 
 // ——— Commandes ———
