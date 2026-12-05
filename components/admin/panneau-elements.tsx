@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Editor, JSONContent } from "@tiptap/react";
 import type { EditorView } from "@tiptap/pm/view";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import {
   Clapperboard,
   Columns2,
@@ -19,6 +21,11 @@ import {
   Plus,
   Quote,
   Search,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  GripVertical,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -190,17 +197,69 @@ export function positionDepot(view: EditorView, pos: number, y: number, racine: 
   return debut + parent.child(index).nodeSize;
 }
 
-/** Position juste après le bloc de premier niveau affiché par cet élément du DOM. */
-function positionApres(editor: Editor, dom: Element) {
-  let resultat: number | null = null;
-  editor.state.doc.forEach((noeud, decalage) => {
-    if (resultat === null && editor.view.nodeDOM(decalage) === dom) resultat = decalage + noeud.nodeSize;
+const NOMS_BLOCS: Record<string, string> = {
+  paragraph: "Paragraphe",
+  heading: "Intertitre",
+  blockquote: "Citation",
+  bulletList: "Liste à puces",
+  orderedList: "Liste numérotée",
+  horizontalRule: "Séparateur",
+  image: "Image",
+  youtube: "Vidéo",
+  colonnes: "Colonnes",
+  encadre: "Encadré",
+  encartPub: "Publicité",
+};
+
+/** Répartitions à 2 colonnes, de la première la plus étroite à la plus large (boutons − / +). */
+const LARGEURS_2_COLONNES = ["1-2", "1-1", "2-1"];
+
+type Cible = { debut: number; noeud: PmNode; haut: number; hauteur: number; bas: number; gauche: number; droite: number; bloc: { gauche: number; largeur: number } };
+
+/** Bloc de premier niveau affiché par cet élément du DOM. */
+function blocDuDom(editor: Editor, dom: Element) {
+  let resultat: { debut: number; noeud: PmNode } | null = null;
+  editor.state.doc.forEach((noeud, debut) => {
+    if (!resultat && editor.view.nodeDOM(debut) === dom) resultat = { debut, noeud };
   });
-  return resultat;
+  return resultat as { debut: number; noeud: PmNode } | null;
+}
+
+/** Glisser un bloc par sa poignée : ProseMirror le déplace au dépôt (move: true), comme une sélection glissée. */
+function demarrerGlisser(view: EditorView, debut: number, ev: React.DragEvent) {
+  const selection = NodeSelection.create(view.state.doc, debut);
+  view.dispatch(view.state.tr.setSelection(selection));
+  const tranche = selection.content();
+  const { dom, text } = view.serializeForClipboard(tranche);
+  ev.dataTransfer.clearData();
+  ev.dataTransfer.setData("text/html", dom.innerHTML);
+  ev.dataTransfer.setData("text/plain", text);
+  ev.dataTransfer.effectAllowed = "copyMove";
+  const apercu = view.nodeDOM(debut);
+  if (apercu instanceof HTMLElement) ev.dataTransfer.setDragImage(apercu, 0, 0);
+  view.dragging = { slice: tranche, move: true };
+}
+
+function BoutonBloc({ label, onClick, desactive, children }: { label: string; onClick: () => void; desactive?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={desactive}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className="grid size-7 place-items-center hover:text-or disabled:opacity-30"
+    >
+      {children}
+    </button>
+  );
 }
 
 /**
- * Bouton « + » rond qui apparaît sous le bloc survolé : il ouvre la liste des éléments et insère le choix juste après.
+ * Outils du bloc survolé :
+ * - en haut à droite, une barre noire : poignée à glisser, monter, descendre, dupliquer, supprimer (et largeur des colonnes) ;
+ * - en dessous, un bouton « + » rond qui ouvre la liste des éléments et insère le choix juste après le bloc.
  * `zone` est le conteneur (position relative) qui englobe la zone éditable.
  */
 export function InsereurBlocs({
@@ -214,33 +273,46 @@ export function InsereurBlocs({
   elements: ElementBloc[];
   onInserer: (e: ElementBloc, pos: number) => void;
 }) {
-  const [cible, setCible] = useState<{ haut: number; gauche: number; pos: number } | null>(null);
+  const [cible, setCible] = useState<Cible | null>(null);
   const [menu, setMenu] = useState(false);
   const [recherche, setRecherche] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
+  const glisse = useRef(false);
 
   useEffect(() => {
     const conteneur = zone.current;
     if (!conteneur || menu) return;
     const survol = (ev: MouseEvent) => {
       const t = ev.target as Element;
-      if (t.closest("[data-insereur]")) return;
-      const bloc = t.closest(".ProseMirror > *");
-      if (!bloc || !editor.view.dom.contains(bloc)) return;
-      const pos = positionApres(editor, bloc);
-      if (pos === null) return;
+      if (glisse.current || t.closest("[data-insereur]")) return;
+      const dom = t.closest(".ProseMirror > *");
+      if (!dom || !editor.view.dom.contains(dom)) return;
+      const bloc = blocDuDom(editor, dom);
+      if (!bloc) return;
       const rz = conteneur.getBoundingClientRect();
-      const rb = bloc.getBoundingClientRect();
+      const rb = dom.getBoundingClientRect();
       const rp = editor.view.dom.getBoundingClientRect();
-      const marge = parseFloat(getComputedStyle(bloc).marginBottom) || 0;
-      setCible({ haut: rb.bottom - rz.top + marge / 2, gauche: rp.left - rz.left + 12, pos });
+      const marge = parseFloat(getComputedStyle(dom).marginBottom) || 0;
+      setCible({
+        ...bloc,
+        haut: rb.top - rz.top,
+        hauteur: rb.height,
+        bloc: { gauche: rb.left - rz.left, largeur: rb.width },
+        bas: rb.bottom - rz.top + marge / 2,
+        gauche: rp.left - rz.left + 12,
+        droite: rz.right - rp.right + 8,
+      });
     };
-    const sortie = () => setCible(null);
+    const sortie = () => !glisse.current && setCible(null);
+    // Le contenu a changé (saisie, déplacement) : les positions mémorisées ne valent plus.
+    const changement = () => !glisse.current && setCible(null);
     conteneur.addEventListener("mousemove", survol);
     conteneur.addEventListener("mouseleave", sortie);
+    editor.on("update", changement);
     return () => {
       conteneur.removeEventListener("mousemove", survol);
       conteneur.removeEventListener("mouseleave", sortie);
+      editor.off("update", changement);
     };
   }, [editor, zone, menu]);
 
@@ -262,56 +334,147 @@ export function InsereurBlocs({
   }, [menu]);
 
   if (!cible) return null;
+  const { debut, noeud } = cible;
+  const fin = debut + noeud.nodeSize;
+  const doc = editor.state.doc;
+  const index = doc.resolve(debut).index(0);
   const visibles = filtrer(elements, recherche);
+  const nom = noeud.type.name === "heading" && noeud.attrs.level === 3 ? "Sous-intertitre" : (NOMS_BLOCS[noeud.type.name] ?? "Bloc");
+  const largeur = noeud.type.name === "colonnes" ? LARGEURS_2_COLONNES.indexOf(String(noeud.attrs.repartition)) : -1;
+
+  const appliquer = (tr: Transaction) => {
+    editor.view.dispatch(tr.scrollIntoView());
+    editor.view.focus();
+    setCible(null);
+  };
+  const deplacer = (sens: -1 | 1) => {
+    const voisin = doc.child(index + sens);
+    const tr = editor.state.tr.delete(debut, fin);
+    const pos = sens < 0 ? debut - voisin.nodeSize : debut + voisin.nodeSize;
+    tr.insert(pos, noeud);
+    tr.setSelection(NodeSelection.create(tr.doc, pos));
+    appliquer(tr);
+  };
+  const dupliquer = () => {
+    const tr = editor.state.tr.insert(fin, noeud);
+    tr.setSelection(NodeSelection.create(tr.doc, fin));
+    appliquer(tr);
+  };
+  const supprimer = () => {
+    const tr = editor.state.tr;
+    // L'article garde toujours au moins un paragraphe.
+    if (doc.childCount === 1) tr.replaceWith(debut, fin, editor.schema.nodes.paragraph.create());
+    else tr.delete(debut, fin);
+    appliquer(tr);
+  };
+  const changerLargeur = (pas: -1 | 1) => {
+    const repartition = LARGEURS_2_COLONNES[largeur + pas];
+    if (repartition) appliquer(editor.state.tr.setNodeMarkup(debut, undefined, { ...noeud.attrs, repartition }));
+  };
+  const glisser = (ev: React.DragEvent) => {
+    demarrerGlisser(editor.view, debut, ev);
+    glisse.current = true;
+  };
+
   return (
-    <div ref={menuRef} data-insereur className="absolute z-20" style={{ top: cible.haut, left: cible.gauche }}>
-      <button
-        type="button"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
-          setRecherche("");
-          setMenu((m) => !m);
-        }}
-        title="Ajouter un élément ici"
-        aria-label="Ajouter un élément ici"
-        aria-expanded={menu}
-        className={cn(
-          "grid size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-fond bg-or text-noir shadow transition-transform hover:scale-110",
-          menu && "rotate-45",
-        )}
+    <>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute z-10 outline-1 outline-offset-4 outline-or outline-dashed"
+        style={{ top: cible.haut, height: cible.hauteur, left: cible.bloc.gauche, width: cible.bloc.largeur }}
+      />
+      <div
+        data-insereur
+        className="absolute z-20 flex -translate-y-full items-center gap-0.5 bg-noir px-1 text-white shadow-lg"
+        style={{ top: Math.max(cible.haut - 4, 30), right: cible.droite }}
       >
-        <Plus className="size-4" strokeWidth={2.5} aria-hidden />
-      </button>
-      {menu && (
-        <div className="absolute left-0 top-4 w-72 border border-ligne bg-fond shadow-xl">
-          <div className="border-b border-ligne p-2">
-            <ChampRecherche valeur={recherche} onChange={setRecherche} autoFocus />
+        <span
+          draggable
+          onDragStart={glisser}
+          onDragEnd={() => {
+            glisse.current = false;
+            setCible(null);
+          }}
+          title="Glisser pour déplacer le bloc"
+          className="grid size-7 cursor-grab place-items-center active:cursor-grabbing"
+        >
+          <GripVertical className="size-4" aria-hidden />
+        </span>
+        <span className="px-1 text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-or">{nom}</span>
+        {largeur >= 0 && (
+          <>
+            <BoutonBloc label="Première colonne plus étroite" desactive={largeur === 0} onClick={() => changerLargeur(-1)}>
+              <Minus className="size-3.5" aria-hidden />
+            </BoutonBloc>
+            <span className="text-[0.6875rem] tabular-nums">{LARGEURS_2_COLONNES[largeur].replace("-", " / ")}</span>
+            <BoutonBloc label="Première colonne plus large" desactive={largeur === LARGEURS_2_COLONNES.length - 1} onClick={() => changerLargeur(1)}>
+              <Plus className="size-3.5" aria-hidden />
+            </BoutonBloc>
+          </>
+        )}
+        <span className="mx-0.5 h-4 w-px bg-white/25" />
+        <BoutonBloc label="Monter le bloc" desactive={index === 0} onClick={() => deplacer(-1)}>
+          <ArrowUp className="size-3.5" aria-hidden />
+        </BoutonBloc>
+        <BoutonBloc label="Descendre le bloc" desactive={index === doc.childCount - 1} onClick={() => deplacer(1)}>
+          <ArrowDown className="size-3.5" aria-hidden />
+        </BoutonBloc>
+        <BoutonBloc label="Dupliquer le bloc" onClick={dupliquer}>
+          <Copy className="size-3.5" aria-hidden />
+        </BoutonBloc>
+        <BoutonBloc label="Supprimer le bloc" onClick={supprimer}>
+          <Trash2 className="size-3.5 text-red-300" aria-hidden />
+        </BoutonBloc>
+      </div>
+      <div ref={menuRef} data-insereur className="absolute z-20" style={{ top: cible.bas, left: cible.gauche }}>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setRecherche("");
+            setMenu((m) => !m);
+          }}
+          title="Ajouter un élément ici"
+          aria-label="Ajouter un élément ici"
+          aria-expanded={menu}
+          className={cn(
+            "grid size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-fond bg-or text-noir shadow transition-transform hover:scale-110",
+            menu && "rotate-45",
+          )}
+        >
+          <Plus className="size-4" strokeWidth={2.5} aria-hidden />
+        </button>
+        {menu && (
+          <div className="absolute left-0 top-4 w-72 border border-ligne bg-fond shadow-xl">
+            <div className="border-b border-ligne p-2">
+              <ChampRecherche valeur={recherche} onChange={setRecherche} autoFocus />
+            </div>
+            <div className="max-h-80 overflow-y-auto py-1">
+              {visibles.length === 0 && <p className="px-3 py-2 text-sm text-texte-doux">Aucun élément ne correspond.</p>}
+              {grouper(visibles).map(([groupe, liste]) => (
+                <div key={groupe}>
+                  <p className="px-3 pb-1 pt-2 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-texte-doux">{groupe}</p>
+                  {liste.map((e) => (
+                    <button
+                      key={e.id}
+                      type="button"
+                      onClick={() => {
+                        onInserer(e, fin);
+                        setMenu(false);
+                        setCible(null);
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-or-clair"
+                    >
+                      <e.Icone className="size-4 shrink-0 text-or-fonce" aria-hidden />
+                      {e.libelle}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="max-h-80 overflow-y-auto py-1">
-            {visibles.length === 0 && <p className="px-3 py-2 text-sm text-texte-doux">Aucun élément ne correspond.</p>}
-            {grouper(visibles).map(([groupe, liste]) => (
-              <div key={groupe}>
-                <p className="px-3 pb-1 pt-2 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-texte-doux">{groupe}</p>
-                {liste.map((e) => (
-                  <button
-                    key={e.id}
-                    type="button"
-                    onClick={() => {
-                      onInserer(e, cible.pos);
-                      setMenu(false);
-                      setCible(null);
-                    }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-or-clair"
-                  >
-                    <e.Icone className="size-4 shrink-0 text-or-fonce" aria-hidden />
-                    {e.libelle}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
