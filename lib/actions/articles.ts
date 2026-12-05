@@ -1,5 +1,6 @@
 "use server";
 
+import { consignesRestantes } from "@/lib/modeles-article";
 import { lireTailleTitre } from "@/lib/blocs";
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
@@ -49,6 +50,8 @@ function verifierPublication(d: z.infer<typeof schema>, doc: TiptapDoc) {
   if (!d.imageUneAlt) erreurs.imageUneAlt = "Le texte alternatif de l'image est obligatoire.";
   if (tempsDeLecture(doc) < 1 || (doc.content?.length ?? 0) === 0) erreurs.contenu = "Le contenu est vide.";
   if (d.type === "VIDEO" && !d.videoUrl) erreurs.videoUrl = "Une vidéo doit avoir une URL de vidéo.";
+  const consignes = consignesRestantes(doc);
+  if (consignes > 0) erreurs.contenu = `Le texte contient encore ${consignes} consigne${consignes > 1 ? "s" : ""} du modèle « [À compléter : …] » à remplacer.`;
   return erreurs;
 }
 
@@ -187,6 +190,9 @@ export async function changerStatut(id: string, statut: "ARCHIVE" | "CORBEILLE" 
   if (!a) return { ok: false, message: "Article introuvable." };
   if (statut === "PUBLIE" && (!a.imageUneUrl || !a.imageUneAlt || a.chapeau.length < 20)) {
     return { ok: false, message: "Impossible de republier : image de Une, texte alternatif et chapeau requis." };
+  }
+  if (statut === "PUBLIE" && consignesRestantes(a.contenu as unknown as TiptapDoc) > 0) {
+    return { ok: false, message: "Impossible de publier : le texte contient encore des consignes « [À compléter : …] » du modèle." };
   }
   await prisma.article.update({
     where: { id },

@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { TRANSITIONS_MINIMUM } from "@/lib/plan-encarts";
 import { TransitionsAuto } from "@/components/admin/transitions-auto";
+import { ConsignesModele } from "@/components/admin/consignes-modele";
 import { InsereurBlocs, PanneauElements, PanneauPublicites, PanneauStructure, TYPE_GLISSER, positionDepot, useCatalogue, type ElementBloc } from "@/components/admin/panneau-elements";
 import type { TiptapDoc } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
@@ -502,6 +503,7 @@ export function EditeurRiche({
       // Toujours chargé : un bloc « Publicité » déjà présent n'est jamais perdu (traductions comprises).
       EncartPub.configure({ campagnes: campagnes ?? [] }),
       TransitionsAuto.configure({ minimum: pubs ? TRANSITIONS_MINIMUM : 0 }),
+      ConsignesModele,
       Placeholder.configure({ placeholder: "Rédigez votre article… Utilisez les intertitres pour structurer la lecture." }),
     ],
     content: initial,

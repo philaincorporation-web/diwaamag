@@ -195,6 +195,12 @@ svg.lucide {
   width: 100%;
   height: auto;
 }
+/* Consignes « [À compléter : …] » des modèles d'article, surlignées dans l'éditeur. */
+.editeur .consigne-modele {
+  background: color-mix(in srgb, var(--or) 22%, transparent);
+  text-decoration: underline dashed var(--or-fonce);
+  text-underline-offset: 3px;
+}
 /* Vignettes de campagne du bloc « Publicité » de l'éditeur : taille fixe, hors des règles d'image du texte. */
 .corps-article .vignette-campagne.vignette-campagne.vignette-campagne {
   width: 6rem;
