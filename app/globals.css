@@ -201,6 +201,147 @@ svg.lucide {
   background: var(--ligne);
   margin: 2.5em 0;
 }
+/* ——— Blocs de mise en page (lib/blocs.ts) : mêmes règles dans l'éditeur et sur le site. ———
+   Site : <figure class="bloc-image" data-taille data-alignement><img data-format data-point></figure>.
+   Éditeur : <img data-taille data-alignement data-format data-point> directement dans le texte. */
+.corps-article {
+  display: flow-root; /* contient les images placées à gauche ou à droite */
+}
+.corps-article .bloc-image figcaption {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--texte-doux);
+}
+.corps-article .bloc-image-credit {
+  display: block;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+}
+/* Proportions d'origine : une photo en hauteur ne dépasse pas la hauteur de l'écran (sans déformation). */
+.corps-article img[data-format="original"],
+.editeur .ProseMirror img:not([data-format]) {
+  max-height: 80vh;
+  object-fit: contain;
+}
+.corps-article img[data-format="paysage"] { aspect-ratio: 3 / 2; object-fit: cover; }
+.corps-article img[data-format="large"] { aspect-ratio: 16 / 9; object-fit: cover; }
+.corps-article img[data-format="carre"] { aspect-ratio: 1; object-fit: cover; }
+.corps-article img[data-format="portrait"] { aspect-ratio: 4 / 5; object-fit: cover; }
+.corps-article img[data-point="haut"] { object-position: top; }
+.corps-article img[data-point="bas"] { object-position: bottom; }
+.corps-article img[data-point="gauche"] { object-position: left; }
+.corps-article img[data-point="droite"] { object-position: right; }
+/* Taille : la figure (site) ou l'image (éditeur) occupe une part de la colonne de texte. */
+.corps-article .bloc-image[data-taille="moyenne"],
+.editeur .ProseMirror img[data-taille="moyenne"] { width: 75%; margin-inline: auto; }
+.corps-article .bloc-image[data-taille="petite"],
+.editeur .ProseMirror img[data-taille="petite"] { width: 50%; margin-inline: auto; }
+.editeur .ProseMirror img[data-taille] { display: block; }
+/* Image à gauche ou à droite, le texte l'entoure : à partir de la tablette ; pleine largeur sur téléphone. */
+@media (max-width: 639px) {
+  .corps-article .bloc-image[data-taille],
+  .editeur .ProseMirror img[data-taille] { width: 100%; }
+}
+@media (min-width: 640px) {
+  .corps-article .bloc-image[data-alignement="gauche"],
+  .editeur .ProseMirror img[data-alignement="gauche"] {
+    float: left;
+    width: 45%;
+    margin: 0.35em 1.75rem 1rem 0;
+  }
+  .corps-article .bloc-image[data-alignement="droite"],
+  .editeur .ProseMirror img[data-alignement="droite"] {
+    float: right;
+    width: 45%;
+    margin: 0.35em 0 1rem 1.75rem;
+  }
+  .corps-article .bloc-image[data-alignement][data-taille="moyenne"],
+  .editeur .ProseMirror img[data-alignement][data-taille="moyenne"] { width: 58%; }
+  .corps-article .bloc-image[data-alignement="centre"],
+  .editeur .ProseMirror img[data-alignement="centre"] { float: none; margin-inline: auto; }
+  .corps-article .bloc-image[data-alignement="centre"][data-taille="pleine"],
+  .editeur .ProseMirror img[data-alignement="centre"][data-taille="pleine"] { width: 100%; }
+}
+/* Un intertitre, des colonnes ou un encadré repartent toujours sous une image flottante. */
+.corps-article h2,
+.corps-article hr,
+.corps-article .bloc-colonnes,
+.corps-article .bloc-encadre {
+  clear: both;
+}
+
+/* Colonnes : empilées sur téléphone, côte à côte à partir de la tablette. */
+.corps-article .bloc-colonnes {
+  display: grid;
+  gap: 1.5rem;
+}
+@media (min-width: 768px) {
+  .corps-article .bloc-colonnes { gap: 2rem; }
+  .corps-article .bloc-colonnes[data-repartition="1-1"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .corps-article .bloc-colonnes[data-repartition="2-1"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .corps-article .bloc-colonnes[data-repartition="1-2"] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .corps-article .bloc-colonnes[data-repartition="1-1-1"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.corps-article .bloc-colonne { min-width: 0; }
+.corps-article .bloc-colonne > * + *,
+.corps-article .bloc-encadre > * + * { margin-top: 0.9em; }
+.corps-article .bloc-colonne > :first-child,
+.corps-article .bloc-encadre > :first-child { margin-top: 0; }
+.corps-article .bloc-colonne img { max-height: none; }
+
+/* Encadré : un titre (premier intertitre) en petites capitales, puis le contenu. */
+.corps-article .bloc-encadre {
+  margin-block: 2em;
+  padding: 1.25em 1.5em;
+  border-left: 4px solid var(--or);
+  background: var(--or-clair);
+  font-size: 0.97em;
+}
+.corps-article .bloc-encadre > h2:first-child,
+.corps-article .bloc-encadre > h3:first-child {
+  font-family: var(--font-titre);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--or-fonce);
+}
+.corps-article .bloc-encadre[data-style="doux"] {
+  background: var(--fond-2);
+  border-left-color: var(--encre);
+}
+.corps-article .bloc-encadre[data-style="doux"] > :is(h2, h3):first-child { color: var(--encre); }
+.corps-article .bloc-encadre[data-style="sombre"] {
+  background: var(--noir);
+  border-left-color: var(--or);
+  color: #f3efe4;
+}
+/* Thème sombre : le fond noir se confondrait avec la page ; fond plus profond et contour. */
+:root[data-theme="dark"] .corps-article .bloc-encadre[data-style="sombre"] {
+  background: #000000;
+  box-shadow: inset 0 0 0 1px var(--ligne);
+}
+.corps-article .bloc-encadre[data-style="sombre"] :is(h2, h3, strong) { color: #ffffff; }
+.corps-article .bloc-encadre[data-style="sombre"] > :is(h2, h3):first-child { color: var(--or); }
+.corps-article .bloc-encadre[data-style="sombre"] a { color: var(--or); }
+.corps-article .bloc-encadre[data-style="filet"] {
+  background: transparent;
+  border: 1px solid var(--ligne);
+  border-top: 3px solid var(--encre);
+}
+.corps-article .bloc-encadre[data-style="filet"] > :is(h2, h3):first-child { color: var(--texte-doux); }
+@media (max-width: 639px) {
+  .corps-article .bloc-encadre { padding: 1em 1.1em; }
+}
+/* Éditeur : bords des colonnes visibles pour savoir où l'on écrit. */
+.editeur .ProseMirror .bloc-colonne {
+  outline: 1px dashed var(--ligne);
+  outline-offset: 6px;
+}
+
 .corps-article:not(.sans-lettrine) > p:first-of-type::first-letter {
   float: left;
   font-family: var(--font-titre);

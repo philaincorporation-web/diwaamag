@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import type { TiptapDoc, TiptapMark, TiptapNode } from "@/lib/content";
 import { slugify, texteBrut } from "@/lib/content";
 import { imageOptimisable } from "@/lib/images";
+import { lireAlignement, lireFormat, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
 
 function lienSur(href: unknown): string | null {
   if (typeof href !== "string") return null;
@@ -106,13 +107,46 @@ function Noeud({ n }: { n: TiptapNode }): React.ReactNode {
       if (!src) return null;
       const alt = String(n.attrs?.alt ?? "");
       const legende = n.attrs?.title ? String(n.attrs.title) : null;
+      const credit = n.attrs?.credit ? String(n.attrs.credit) : null;
+      const taille = lireTaille(n.attrs?.taille);
+      const alignement = lireAlignement(n.attrs?.alignement);
+      // Largeur réellement occupée, pour charger une image à la bonne résolution.
+      const largeur = taille === "petite" || alignement !== "centre" ? 400 : taille === "moyenne" ? 600 : 800;
       return (
-        <figure>
-          <Image src={src} unoptimized={!imageOptimisable(src)} alt={alt} width={1200} height={800} sizes="(min-width: 768px) 720px, 100vw" className="h-auto w-full" />
-          {legende && <figcaption className="mt-2 text-center font-sans text-sm text-texte-doux">{legende}</figcaption>}
+        <figure className="bloc-image" data-taille={taille} data-alignement={alignement}>
+          <Image
+            src={src}
+            unoptimized={!imageOptimisable(src)}
+            alt={alt}
+            width={1200}
+            height={800}
+            sizes={`(min-width: 768px) ${largeur}px, 100vw`}
+            data-format={lireFormat(n.attrs?.format)}
+            data-point={lirePoint(n.attrs?.point)}
+          />
+          {(legende || credit) && (
+            <figcaption>
+              {legende}
+              {credit && <span className="bloc-image-credit">{/^©/.test(credit) ? credit : `© ${credit}`}</span>}
+            </figcaption>
+          )}
         </figure>
       );
     }
+    case "colonnes":
+      return (
+        <div className="bloc-colonnes" data-repartition={lireRepartition(n.attrs?.repartition)}>
+          {enfants}
+        </div>
+      );
+    case "colonne":
+      return <div className="bloc-colonne">{enfants}</div>;
+    case "encadre":
+      return (
+        <aside className="bloc-encadre" data-style={lireStyleEncadre(n.attrs?.style)}>
+          {enfants}
+        </aside>
+      );
     case "youtube":
     case "video": {
       const src = typeof n.attrs?.src === "string" ? n.attrs.src : null;
