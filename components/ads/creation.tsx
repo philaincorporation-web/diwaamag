@@ -42,7 +42,21 @@ export function Creation({
   onErreur?: () => void;
 }) {
   const alt = texteAlt(pub, lang);
-  if (VIDEO.test(pub.imageUrl)) return <VideoPub src={pub.imageUrl} titre={alt} />;
+  if (VIDEO.test(pub.imageUrl)) {
+    // Vidéo sur tablette et ordinateur ; sur téléphone, l'image mobile si elle existe. La vidéo masquée
+    // (display: none) n'est jamais visible, donc jamais téléchargée.
+    if (!pub.imageMobileUrl || VIDEO.test(pub.imageMobileUrl)) return <VideoPub src={pub.imageUrl} titre={alt} />;
+    return (
+      <>
+        <div className="hidden size-full md:block">
+          <VideoPub src={pub.imageUrl} titre={alt} />
+        </div>
+        <div className="size-full md:hidden">
+          <Creation pub={{ ...pub, imageUrl: pub.imageMobileUrl, imageMobileUrl: null }} forme={forme} lang={lang} prioritaire={prioritaire} onErreur={onErreur} />
+        </div>
+      </>
+    );
+  }
 
   const [lo, ha] = SOURCES[forme].desktop;
   const commun = {

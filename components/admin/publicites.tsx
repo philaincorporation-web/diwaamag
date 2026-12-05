@@ -126,9 +126,9 @@ export function FormulairePublicite({ pub, medias, rubriques, onFini }: { pub?: 
       <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
         <div className="space-y-3">
           <Champ
-            label={emplacement === "PARRAINAGE" || emplacement === "SPONSORS" ? "Logo" : "Image"}
+            label={emplacement === "PARRAINAGE" || emplacement === "SPONSORS" ? "Logo" : EMPLACEMENTS_PUB[emplacement].mobile ? "Image (ordinateur et tablette)" : "Image"}
             requis
-            aide="Choisissez ou envoyez l'image dans la médiathèque, ou collez son adresse."
+            aide={`Fichier : ${EMPLACEMENTS_PUB[emplacement].fichier}. Choisissez ou envoyez-le dans la médiathèque, ou collez son adresse.`}
           >
             <div className="flex gap-2">
               <input name="imageUrl" required value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className={classesChamp} placeholder="https://res.cloudinary.com/…" />
@@ -160,8 +160,7 @@ export function FormulairePublicite({ pub, medias, rubriques, onFini }: { pub?: 
 
       {EMPLACEMENTS_PUB[emplacement].mobile ? (
         <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
-          <Champ label="Image téléphone (recommandée)" aide="Affichée sur téléphone ; dimensions dans le format conseillé ci-dessus. Vide = image principale réduite.">
-
+          <Champ label="Image téléphone (recommandée)" aide={`Fichier : ${EMPLACEMENTS_PUB[emplacement].fichierMobile}. Vide = l'image ordinateur, réduite.`}>
             <div className="flex gap-2">
               <input name="imageMobileUrl" value={imageMobileUrl} onChange={(e) => setImageMobileUrl(e.target.value)} className={classesChamp} placeholder="https://res.cloudinary.com/…" />
               <SelecteurMedia medias={medias} libelle="Médiathèque" onChoisir={(m) => setImageMobileUrl(m.url)} />
