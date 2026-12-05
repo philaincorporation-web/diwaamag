@@ -15,7 +15,17 @@ export type Boite = { x: number; y: number; l: number; h: number };
  * Morceau de texte positionné, tel que le PDF le dessine (souvent une partie de ligne).
  * `police` : nom réel de la police sans préfixe de sous-ensemble (« Garamond-Bold »), vide si inconnu.
  */
-export type LigneTexte = { page: number; texte: string; boite: Boite; taille: number; police: string; gras: boolean; italique: boolean };
+export type LigneTexte = {
+  page: number;
+  texte: string;
+  boite: Boite;
+  taille: number;
+  police: string;
+  gras: boolean;
+  italique: boolean;
+  /** Le PDF place une espace explicite juste avant ce morceau (indice sûr de séparation entre deux mots). */
+  espaceAvant?: boolean;
+};
 
 export type PageExtraite = {
   numero: number;
@@ -58,7 +68,59 @@ export function empreinteSha256(octets: Uint8Array) {
   return createHash("sha256").update(octets).digest("hex");
 }
 
-const arrondi = (n: number) => Math.round(n * 1000) / 1000;
+// Opérations PDF.js qui dessinent du texte (showText, showSpacedText, nextLineShowText,
+// nextLineSetSpacingShowText) : leurs arguments sont les glyphes, avec leur caractère Unicode.
+const OPERATIONS_TEXTE = new Set([44, 45, 46, 47]);
+
+type TexteGlyphes = { plein: string; compact: string; positions: number[] };
+
+/**
+ * Texte de la page tel que les glyphes le dessinent : les espaces sont les vrais caractères d'espace du
+ * PDF, jamais ceux que PDF.js ajoute quand les lettres sont écartées (approche, texte justifié).
+ * `compact` : le même texte sans aucun blanc ; `positions[k]` : place du k-ième caractère dans `plein`.
+ */
+function texteDesGlyphes(operations: { fnArray: number[]; argsArray: unknown[][] }): TexteGlyphes {
+  let plein = "";
+  for (let i = 0; i < operations.fnArray.length; i++) {
+    if (!OPERATIONS_TEXTE.has(operations.fnArray[i])) continue;
+    const liste = operations.argsArray[i]?.[0];
+    if (!Array.isArray(liste)) continue;
+    for (const g of liste) {
+      if (g && typeof g === "object" && "unicode" in g) plein += String((g as { unicode: string }).unicode).normalize("NFKC");
+    }
+    // Fin d'opération : ni espace (un mot peut se poursuivre dans l'opération suivante) ni caractère.
+    plein += "\u0000";
+  }
+  let compact = "";
+  const positions: number[] = [];
+  for (let k = 0; k < plein.length; k++) {
+    if (/\s|\u0000/.test(plein[k])) continue;
+    compact += plein[k];
+    positions.push(k);
+  }
+  return { plein, compact, positions };
+}
+
+/** Morceau dont presque toutes les lettres sont séparées par une espace : « u n e p e t i t e », « e s t ».
+ * Sans risque si le critère est large : le texte reconstitué est toujours celui des glyphes du PDF. */
+function lettresEspacees(t: string) {
+  const elements = t.trim().split(" ");
+  return elements.length >= 2 && elements.filter((e) => e.length === 1).length / elements.length >= 0.7;
+}
+
+/** Retrouve un morceau aux lettres espacées dans le texte des glyphes, avec ses vraies espaces. */
+function reconstituer(t: string, g: TexteGlyphes, depuis: number): { texte: string; fin: number } | null {
+  const cle = t.normalize("NFKC").replace(/\s+/g, "");
+  if (!cle) return null;
+  let k = g.compact.indexOf(cle, depuis);
+  if (k === -1) k = g.compact.indexOf(cle);
+  if (k === -1) return null;
+  const texte = g.plein.slice(g.positions[k], g.positions[k + cle.length - 1] + 1).replace(/\u0000/g, "").replace(/\s+/g, " ");
+  return texte.replace(/ /g, "") === cle ? { texte, fin: k + cle.length } : null;
+}
+
+// Précision fine : les écarts entre lettres (quelques centièmes de cadratin) décident des espaces entre mots.
+const arrondi = (n: number) => Math.round(n * 100000) / 100000;
 
 export async function extrairePdf(octets: Uint8Array): Promise<Extraction> {
   verifierSignaturePdf(octets);
@@ -103,12 +165,28 @@ export async function extrairePdf(octets: Uint8Array): Promise<Extraction> {
     // Texte de la page dans l'ordre du flux du PDF, avec la police de chaque morceau. La liste des
     // opérations est calculée d'abord : elle charge les polices, dont on lit alors le nom réel.
     const contenu = await page.getTextContent();
-    await page.getOperatorList();
+    const glyphes = texteDesGlyphes(await page.getOperatorList());
+    let curseur = 0;
     const polices = new Map<string, { police: string; gras: boolean; italique: boolean }>();
+    let espaceEnAttente = false;
     for (const item of contenu.items) {
       if (!("str" in item)) continue;
-      const t = item.str.replace(/\s+/g, " ");
-      if (!t.trim()) continue;
+      let t = item.str.replace(/\s+/g, " ");
+      if (!t.trim()) {
+        // Espace seule : elle n'est pas gardée comme morceau, mais marque le début du mot suivant.
+        if (t) espaceEnAttente = true;
+        continue;
+      }
+      // Lettres espacées (« u n e p e t i t e ») : texte reconstitué d'après les glyphes du PDF.
+      if (lettresEspacees(t)) {
+        const r = reconstituer(t, glyphes, curseur);
+        if (r) {
+          t = (t.startsWith(" ") ? " " : "") + r.texte + (t.endsWith(" ") ? " " : "");
+          curseur = r.fin;
+        }
+      }
+      const espaceAvant = espaceEnAttente || t.startsWith(" ");
+      espaceEnAttente = t.endsWith(" ");
       const [, , c, d, e, f] = item.transform as number[];
       const taille = Math.hypot(c, d);
       if (!taille) continue;
@@ -122,6 +200,7 @@ export async function extrairePdf(octets: Uint8Array): Promise<Extraction> {
         texte: t,
         taille: arrondi(taille),
         ...p,
+        espaceAvant,
         boite: {
           x: arrondi((e - page.view[0]) / largeur),
           y: arrondi(1 - (f - page.view[1] + taille) / hauteur),

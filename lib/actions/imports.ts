@@ -23,7 +23,9 @@ const RevueSchema = z.object({
   slug: z.string().trim().max(120),
   metaTitre: z.string().trim().max(70, "Titre SEO : 70 caractères maximum."),
   metaDescription: z.string().trim().max(160, "Description SEO : 160 caractères maximum."),
-  motsCles: z.array(z.string().trim().min(1).max(60)).max(15),
+  motsCles: z
+    .array(z.string().trim().min(1).max(60, "Mots-clés : 60 caractères maximum chacun, séparez-les par des virgules."))
+    .max(15, "Mots-clés : 15 au maximum."),
   blocs: z.array(BlocSchema).max(600),
   images: z
     .array(

@@ -413,7 +413,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
       slug,
       metaTitre,
       metaDescription,
-      motsCles: motsCles.split(",").map((s) => s.trim()).filter(Boolean),
+      motsCles: motsCles.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean),
       blocs: blocs.filter((b) => b.type !== "image" || choix[b.imageId ?? ""]?.conserver),
       images: resultat.images.map((img) => ({ id: img.id, ...choix[img.id], legende: choix[img.id].legende || null, credit: choix[img.id].credit || null })),
       imageUne: imageUne && choix[imageUne]?.conserver ? imageUne : null,
@@ -736,7 +736,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
             <Champ label={`Description SEO (${metaDescription.length}/160)`} erreur={etat?.erreurs?.metaDescription}>
               <textarea className={cn(classesChamp, "h-auto min-h-16 py-2")} value={metaDescription} maxLength={160} onChange={(e) => setMetaDescription(e.target.value)} />
             </Champ>
-            <Champ label="Mots-clés" aide="Séparés par des virgules.">
+            <Champ label="Mots-clés" aide="Séparés par des virgules, 60 caractères maximum chacun." erreur={etat?.erreurs?.motsCles}>
               <input className={classesChamp} value={motsCles} onChange={(e) => setMotsCles(e.target.value)} />
             </Champ>
           </section>

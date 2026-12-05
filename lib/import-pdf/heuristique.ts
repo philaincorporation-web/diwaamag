@@ -94,6 +94,54 @@ function majoritaire<M extends { texte: string }, T>(morceaux: M[], cle: (m: M) 
   return [...poids.entries()].sort((a, b) => b[1] - a[1])[0][0];
 }
 
+/**
+ * Espace ou non entre deux morceaux successifs d'une ligne (résultat : un booléen par écart).
+ *
+ * Les PDF justifiés ou « tracés » placent souvent chaque lettre séparément, avec un écart entre lettres
+ * plus grand que l'espace habituelle : un seuil fixe donnerait « u n e p e t i t e ». Dans une suite d'au
+ * moins trois lettres isolées, les mots se reconnaissent donc :
+ * - aux espaces explicites du PDF, quand la ligne en contient ;
+ * - sinon, à la rupture la plus nette entre les écarts (deux familles : entre lettres, entre mots).
+ */
+function espaces(p: (LigneTexte & { xFin: number })[], ecarts: number[], em: number): boolean[] {
+  const explicites = p.slice(1).some((m) => m.espaceAvant);
+  const isolee = p.map((m) => m.texte.trim().length === 1);
+  // Suites de lettres isolées (au moins 3) : rang de la suite pour chaque morceau, -1 sinon.
+  const suite = p.map(() => -1);
+  for (let i = 0; i < p.length; ) {
+    let j = i;
+    while (j < p.length && isolee[j]) j++;
+    if (j - i >= 3) for (let k = i; k < j; k++) suite[k] = i;
+    i = Math.max(j, i + 1);
+  }
+  // Seuil propre à chaque suite, d'après ses écarts internes.
+  const seuilSuite = new Map<number, number>();
+  for (const debut of new Set(suite.filter((s) => s >= 0))) {
+    const internes = ecarts.filter((_, i) => suite[i] === debut && suite[i + 1] === debut).sort((a, b) => a - b);
+    let rupture = -1;
+    let saut = 0;
+    for (let i = 0; i + 1 < internes.length; i++) {
+      if (internes[i + 1] - internes[i] > saut) {
+        saut = internes[i + 1] - internes[i];
+        rupture = i;
+      }
+    }
+    const nette = rupture >= 0 && saut > em * 0.08 && internes[rupture + 1] > Math.max(internes[rupture], 0) * 1.4;
+    // Sans rupture nette, la suite forme un seul mot : seul un écart plus grand que tous les siens sépare.
+    seuilSuite.set(debut, nette ? (internes[rupture] + internes[rupture + 1]) / 2 : Math.max(em * 0.15, (internes.at(-1) ?? 0) * 1.3));
+  }
+
+  return ecarts.map((e, i) => {
+    const m = p[i + 1];
+    const a = suite[i];
+    const b = suite[i + 1];
+    if (a >= 0 && a === b) return explicites ? Boolean(m.espaceAvant) : e > seuilSuite.get(a)!;
+    if (m.espaceAvant) return true;
+    const seuilBord = Math.max(em * (explicites ? 0.3 : 0.15), a >= 0 ? seuilSuite.get(a)! : 0, b >= 0 ? seuilSuite.get(b)! : 0);
+    return e > seuilBord;
+  });
+}
+
 /** Étape 1 : assemble les morceaux d'une même ligne. */
 function assemblerLignes(morceaux: LigneTexte[], ratios: Map<number, number>): Ligne[] {
   type Morceau = LigneTexte & { xFin: number };
@@ -116,18 +164,12 @@ function assemblerLignes(morceaux: LigneTexte[], ratios: Map<number, number>): L
   return paquets.map((p) => {
     const premier = p[0];
     const em = premier.boite.h * (ratios.get(premier.page) ?? 1.41);
+    // ecarts[i] : écart entre le morceau i et le morceau i + 1.
     const ecarts = p.slice(1).map((m, i) => m.boite.x - p[i].xFin);
-    // Ligne espacée lettre par lettre (capitales « tracées ») : chaque lettre est un morceau, les mots
-    // se reconnaissent à un écart nettement supérieur à l'écart habituel entre lettres.
-    const lettresSeules = p.filter((m) => m.texte.trim().length === 1).length;
-    const espacee = p.length >= 4 && lettresSeules / p.length >= 0.6;
-    const positifs = ecarts.filter((e) => e > 0).sort((a, b) => a - b);
-    const mediane = positifs[Math.floor(positifs.length / 2)] ?? 0;
-    const seuil = espacee ? Math.max(em * 0.25, mediane * 1.6) : em * 0.15;
+    const avecEspace = espaces(p, ecarts, em);
     let texte = premier.texte;
     p.slice(1).forEach((m, i) => {
-      const espace = ecarts[i] > seuil && !/\s$/.test(texte) && !/^\s/.test(m.texte);
-      texte += (espace ? " " : "") + m.texte;
+      texte += (avecEspace[i] && !/\s$/.test(texte) && !/^\s/.test(m.texte) ? " " : "") + m.texte;
     });
     return {
       page: premier.page,
@@ -247,6 +289,12 @@ export function analyserSansIa(extraction: Extraction, titreParDefaut: string): 
   for (const g of groupes) occurrences.set(g.texte, (occurrences.get(g.texte) ?? new Set()).add(g.page));
   groupes = groupes.filter((g) => (occurrences.get(g.texte)?.size ?? 0) < 2 && !/^\d{1,3}$/.test(g.texte));
 
+  // Lettres espacées que l'extraction n'a pas pu reconstituer d'après les glyphes : signalées au rédacteur.
+  const espacees = groupes.map((g) => g.texte.match(/(?<=^|\s)(?:\S ){5,}\S(?=\s|$)/u)?.[0]).filter((t): t is string => Boolean(t) && !enCapitales(t!, 4));
+  if (espacees.length) {
+    avertissements.push(`${espacees.length} passage(s) aux lettres espacées à corriger à la main (ex. : « ${espacees[0].slice(0, 40)} »).`);
+  }
+
   // Taille du corps de texte : la plus fréquente, pondérée par le nombre de caractères.
   const poids = new Map<number, number>();
   for (const g of groupes) poids.set(Math.round(g.taille), (poids.get(Math.round(g.taille)) ?? 0) + g.texte.length);
@@ -268,10 +316,24 @@ export function analyserSansIa(extraction: Extraction, titreParDefaut: string): 
   const titre = titreG?.texte ?? titreParDefaut;
   groupes = groupes.filter((g) => g !== titreG);
 
-  // Surtitre : texte situé au-dessus du titre sur la première page.
-  const avantTitre = titreG ? groupes.filter((g) => g.page === premierePage && g.y < titreG.y && g.taille >= corps * 0.8) : [];
-  const surtitre = avantTitre.length ? avantTitre.map((g) => g.texte).join(" · ") : null;
-  groupes = groupes.filter((g) => !avantTitre.includes(g));
+  // Surtitre : texte court (rubrique, thème) juste au-dessus du titre, dans sa colonne. Un texte long situé
+  // plus haut sur la page est du contenu (colonne, encadré, citation) : il reste dans l'article.
+  const surtitreG = titreG
+    ? groupes
+        .filter(
+          (g) =>
+            g.page === premierePage &&
+            g.y < titreG.y &&
+            titreG.y - g.yFin < titreG.em * 3 &&
+            Math.abs(g.x - titreG.x) < 0.25 &&
+            g.taille >= corps * 0.8 &&
+            g.texte.length <= 60 &&
+            !FIN_PHRASE.test(g.texte),
+        )
+        .sort((a, b) => b.y - a.y)[0]
+    : undefined;
+  const surtitre = surtitreG?.texte ?? null;
+  groupes = groupes.filter((g) => g !== surtitreG);
 
   // Signature « Par … » : reprise comme auteur mentionné, retirée du texte.
   const signature = groupes.find((g) => /^(par|by)\s+\S/i.test(g.texte) && g.texte.length < 80);
@@ -408,4 +470,4 @@ export function analyserSansIa(extraction: Extraction, titreParDefaut: string): 
 }
 
 /** Exposé pour les tests de reconstruction (scripts/tester-import-pdf.mts). */
-export const _test = { assemblerLignes, grouper, resserrer, recoller };
+export const _test = { assemblerLignes, grouper, resserrer, recoller, espaces };
