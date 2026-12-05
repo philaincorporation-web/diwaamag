@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, History, Languages, RotateCcw } from "lucide-react";
+import { ExternalLink, GitCompare, History, Languages, RotateCcw } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { donneesEditeur } from "@/lib/admin-donnees";
 import { dateHeure } from "@/lib/format";
@@ -103,9 +103,14 @@ export default async function ModifierArticle({ params, searchParams }: PageProp
                 <p className="text-xs text-texte-doux">{dateHeure(v.creeLe)} · {v.modifiePar.nom}{i === 0 && " · version actuelle"}</p>
               </div>
               {i > 0 && (
-                <BoutonAction action={restaurerVersion.bind(null, v.id)} confirmation="Restaurer cette version du titre et du contenu ?" className="h-8 px-3">
-                  <RotateCcw className="size-4" aria-hidden /> Restaurer
-                </BoutonAction>
+                <span className="flex shrink-0 items-center gap-2">
+                  <Link href={`/admin/articles/${article.id}/versions/${v.id}`} className="inline-flex h-8 items-center gap-1.5 border border-ligne px-3 text-sm font-semibold hover:border-or">
+                    <GitCompare className="size-4" aria-hidden /> Comparer
+                  </Link>
+                  <BoutonAction action={restaurerVersion.bind(null, v.id)} confirmation="Restaurer cette version du titre et du contenu ?" className="h-8 px-3">
+                    <RotateCcw className="size-4" aria-hidden /> Restaurer
+                  </BoutonAction>
+                </span>
               )}
             </li>
           ))}
