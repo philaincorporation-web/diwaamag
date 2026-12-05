@@ -36,7 +36,9 @@ import {
   Minimize2,
   SlidersHorizontal,
 } from "lucide-react";
-import { InsereurBlocs, PanneauElements, TYPE_GLISSER, positionDepot, useCatalogue, type ElementBloc } from "@/components/admin/panneau-elements";
+import { TRANSITIONS_MINIMUM } from "@/lib/plan-encarts";
+import { TransitionsAuto } from "@/components/admin/transitions-auto";
+import { InsereurBlocs, PanneauElements, PanneauPublicites, PanneauStructure, TYPE_GLISSER, positionDepot, useCatalogue, type ElementBloc } from "@/components/admin/panneau-elements";
 import type { TiptapDoc } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
@@ -72,8 +74,6 @@ import {
   type StyleEncadre,
 } from "@/lib/blocs";
 
-/** Même minimum que le site (components/site/texte-riche.tsx) : module client, valeur recopiée. */
-const TRANSITIONS_MINIMUM = 3;
 
 function Outil({ actif, onClick, label, children, desactive }: { actif?: boolean; onClick: () => void; label: string; children: React.ReactNode; desactive?: boolean }) {
   return (
@@ -408,7 +408,7 @@ function BilanPubs({ editor }: { editor: Editor }) {
       <span>
         <strong className="text-encre">{places}</strong> publicité{places > 1 ? "s" : ""} placée{places > 1 ? "s" : ""} dans le texte
         {auto > 0
-          ? ` · ${auto} autre${auto > 1 ? "s" : ""} ajoutée${auto > 1 ? "s" : ""} automatiquement (minimum ${TRANSITIONS_MINIMUM} par article).`
+          ? ` · ${auto} autre${auto > 1 ? "s" : ""} ajoutée${auto > 1 ? "s" : ""} automatiquement (minimum ${TRANSITIONS_MINIMUM} par article), en gris pointillé dans le texte.`
           : " · aucune ajoutée automatiquement."}{" "}
         Bouton <Megaphone className="inline size-3" aria-label="Publicité" /> de la barre d&apos;outils pour en insérer une à l&apos;endroit du curseur.
       </span>
@@ -482,6 +482,7 @@ export function EditeurRiche({
   const pubs = campagnes !== undefined;
   const [apercu, setApercu] = useState<Apercu>("ordinateur");
   const [pleinEcran, setPleinEcran] = useState(false);
+  const [onglet, setOnglet] = useState<"elements" | "pubs" | "structure">("elements");
   // Image à choisir dans la bibliothèque, puis à insérer à cette position (null : au curseur).
   const [image, setImage] = useState<{ pos: number | null } | null>(null);
   const elements = useCatalogue(pubs);
@@ -500,6 +501,7 @@ export function EditeurRiche({
       Youtube.configure({ nocookie: true, width: 640, height: 360 }),
       // Toujours chargé : un bloc « Publicité » déjà présent n'est jamais perdu (traductions comprises).
       EncartPub.configure({ campagnes: campagnes ?? [] }),
+      TransitionsAuto.configure({ minimum: pubs ? TRANSITIONS_MINIMUM : 0 }),
       Placeholder.configure({ placeholder: "Rédigez votre article… Utilisez les intertitres pour structurer la lecture." }),
     ],
     content: initial,
@@ -586,12 +588,21 @@ export function EditeurRiche({
     [poser],
   );
 
+  const insererPub = useCallback(
+    (publicite: string | null, pos: number | null) => poser({ type: "encartPub", attrs: { publicite } }, pos, true),
+    [poser],
+  );
+
   useEffect(() => {
     depot.current = (id, view, pos, y) => {
+      if (id.startsWith("pub:")) {
+        const publicite = id.slice(4);
+        return insererPub(publicite === "auto" ? null : publicite, positionDepot(view, pos, y, true));
+      }
       const el = elements.find((e) => e.id === id);
       if (el) inserer(el, positionDepot(view, pos, y, !!el.racine || el.id === "image"));
     };
-  }, [elements, inserer]);
+  }, [elements, inserer, insererPub]);
 
   // Plein écran : la page derrière ne défile plus ; Échap en sort (sauf si une fenêtre est ouverte).
   useEffect(() => {
@@ -632,7 +643,33 @@ export function EditeurRiche({
       <div className={cn(pleinEcran && "flex min-h-0 flex-1")}>
         {pleinEcran && editor && (
           <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-ligne bg-fond md:block" aria-label="Ajouter un élément">
-            <PanneauElements elements={elements} onInserer={(el) => inserer(el, null)} />
+            <div className="sticky top-0 z-10 grid grid-cols-3 border-b border-ligne bg-fond text-xs font-semibold" role="tablist">
+              {(
+                [
+                  ["elements", "Éléments"],
+                  ["pubs", "Publicités"],
+                  ["structure", "Structure"],
+                ] as const
+              )
+                .filter(([v]) => pubs || v !== "pubs")
+                .map(([v, libelle]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="tab"
+                    aria-selected={onglet === v}
+                    onClick={() => setOnglet(v)}
+                    className={cn("h-10 border-b-2", onglet === v ? "border-or text-encre" : "border-transparent text-texte-doux hover:text-encre")}
+                  >
+                    {libelle}
+                  </button>
+                ))}
+            </div>
+            {onglet === "elements" && <PanneauElements elements={elements} onInserer={(el) => inserer(el, null)} />}
+            {onglet === "pubs" && pubs && (
+              <PanneauPublicites editor={editor} campagnes={campagnes ?? []} minimum={TRANSITIONS_MINIMUM} onInserer={(pub) => insererPub(pub, null)} />
+            )}
+            {onglet === "structure" && <PanneauStructure editor={editor} minimum={pubs ? TRANSITIONS_MINIMUM : 0} campagnes={campagnes ?? []} />}
           </aside>
         )}
         <div className={cn(pleinEcran && "min-w-0 flex-1 overflow-y-auto bg-fond-2")}>

@@ -6,12 +6,26 @@
 import { Node, NodeViewWrapper, ReactNodeViewRenderer, mergeAttributes, type ReactNodeViewProps } from "@tiptap/react";
 import { GripVertical, Megaphone, Trash2 } from "lucide-react";
 
-export type CampagneTransition = { id: string; nom: string; annonceur: string; enLigne: boolean };
+export type CampagneTransition = { id: string; nom: string; annonceur: string; enLigne: boolean; /** Visuel (image ou vidéo) de la campagne. */ visuel?: string };
+
+const VIDEO = /\.(mp4|webm)(\?|#|$)/i;
+
+/** Vignette du visuel d'une campagne (image, ou première image de la vidéo). */
+export function VignetteCampagne({ visuel, className }: { visuel?: string; className?: string }) {
+  if (!visuel) return <span className={`grid place-items-center bg-fond-2 ${className ?? ""}`}><Megaphone className="size-5 text-or-fonce" aria-hidden /></span>;
+  return VIDEO.test(visuel) ? (
+    <video src={visuel} muted playsInline preload="metadata" className={`object-cover ${className ?? ""}`} />
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element -- vignette du back-office, adresse quelconque (médiathèque, /pubs)
+    <img src={visuel} alt="" className={`object-cover ${className ?? ""}`} />
+  );
+}
 
 function VueEncartPub({ node, updateAttributes, deleteNode, selected, extension }: ReactNodeViewProps) {
   const campagnes = (extension.options as { campagnes: CampagneTransition[] }).campagnes;
   const valeur = (node.attrs.publicite as string | null) ?? "";
   const inconnue = valeur && !campagnes.some((c) => c.id === valeur);
+  const choisie = campagnes.find((c) => c.id === valeur);
   return (
     <NodeViewWrapper
       contentEditable={false}
@@ -20,7 +34,11 @@ function VueEncartPub({ node, updateAttributes, deleteNode, selected, extension 
       <span data-drag-handle className="cursor-grab text-texte-doux" title="Glisser pour déplacer">
         <GripVertical className="size-4" aria-hidden />
       </span>
-      <Megaphone className="size-5 shrink-0 text-or-fonce" aria-hidden />
+      {choisie ? (
+        <VignetteCampagne visuel={choisie.visuel} className="vignette-campagne shrink-0 border border-ligne" />
+      ) : (
+        <Megaphone className="size-5 shrink-0 text-or-fonce" aria-hidden />
+      )}
       <span className="font-titre text-xs uppercase tracking-[0.18em] text-or-fonce">Publicité · transition</span>
       <select
         value={valeur}

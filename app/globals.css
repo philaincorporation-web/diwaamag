@@ -195,6 +195,14 @@ svg.lucide {
   width: 100%;
   height: auto;
 }
+/* Vignettes de campagne du bloc « Publicité » de l'éditeur : taille fixe, hors des règles d'image du texte. */
+.corps-article .vignette-campagne.vignette-campagne.vignette-campagne {
+  width: 6rem;
+  height: 3.5rem;
+  max-height: none;
+  border-radius: 0;
+  object-fit: cover;
+}
 .corps-article hr {
   border: 0;
   height: 1px;

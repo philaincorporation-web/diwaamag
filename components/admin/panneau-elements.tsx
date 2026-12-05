@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Editor, JSONContent } from "@tiptap/react";
+import { useEditorState, type Editor, type JSONContent } from "@tiptap/react";
 import type { EditorView } from "@tiptap/pm/view";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { VignetteCampagne, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
+import { positionsTransitionsAuto } from "@/components/admin/transitions-auto";
 import {
   Clapperboard,
   Columns2,
@@ -476,5 +478,159 @@ export function InsereurBlocs({
         )}
       </div>
     </>
+  );
+}
+
+/** Onglet « Publicités » : campagnes de transition à glisser dans l'article (ou à insérer au curseur). */
+export function PanneauPublicites({
+  editor,
+  campagnes,
+  minimum,
+  onInserer,
+}: {
+  editor: Editor;
+  campagnes: CampagneTransition[];
+  minimum: number;
+  onInserer: (publicite: string | null) => void;
+}) {
+  const bilan = useEditorState({
+    editor,
+    selector: ({ editor: ed }) => {
+      let places = 0;
+      ed.state.doc.forEach((b) => {
+        if (b.type.name === "encartPub") places += 1;
+      });
+      return { places, auto: positionsTransitionsAuto(ed.state.doc, minimum).length };
+    },
+  });
+  const tuile = (id: string, publicite: string | null, contenu: React.ReactNode, titre: string) => (
+    <button
+      key={id}
+      type="button"
+      draggable
+      onDragStart={(ev) => {
+        ev.dataTransfer.setData(TYPE_GLISSER, `pub:${publicite ?? "auto"}`);
+        ev.dataTransfer.setData("text/plain", titre);
+        ev.dataTransfer.effectAllowed = "copy";
+      }}
+      onMouseDown={(ev) => ev.preventDefault()}
+      onClick={() => onInserer(publicite)}
+      title={`${titre} : cliquez pour l'insérer au curseur, ou glissez-la dans l'article`}
+      className="flex w-full cursor-grab items-center gap-3 border border-ligne bg-fond p-2 text-left text-xs transition-colors hover:border-or hover:bg-or-clair active:cursor-grabbing"
+    >
+      {contenu}
+    </button>
+  );
+  return (
+    <div className="space-y-4 p-4">
+      <div>
+        <p className="font-titre text-sm uppercase tracking-[0.14em]">Publicités</p>
+        <p className="mt-1 text-xs text-texte-doux">Glissez une campagne à sa place dans l&apos;article, ou cliquez pour l&apos;insérer au curseur.</p>
+      </div>
+      <p className="border-l-4 border-or bg-fond-2 px-3 py-2 text-xs">
+        <strong>{bilan.places}</strong> placée{bilan.places > 1 ? "s" : ""} par la rédaction ·{" "}
+        <strong>{bilan.auto}</strong> automatique{bilan.auto > 1 ? "s" : ""} (en gris pointillé dans le texte, à fixer avec « Fixer ici »).
+      </p>
+      <div className="space-y-2">
+        {tuile(
+          "auto",
+          null,
+          <>
+            <span className="grid h-12 w-20 shrink-0 place-items-center border border-dashed border-or bg-fond-2">
+              <Megaphone className="size-5 text-or-fonce" aria-hidden />
+            </span>
+            <span>
+              <strong className="block text-sm">Automatique</strong>
+              La campagne la plus prioritaire du moment
+            </span>
+          </>,
+          "Publicité automatique",
+        )}
+        {campagnes.map((c) =>
+          tuile(
+            c.id,
+            c.id,
+            <>
+              <VignetteCampagne visuel={c.visuel} className="h-12 w-20 shrink-0 border border-ligne" />
+              <span className="min-w-0">
+                <strong className="block truncate text-sm">{c.annonceur}</strong>
+                <span className="block truncate">{c.nom}</span>
+                {!c.enLigne && <span className="text-danger">Pas en ligne</span>}
+              </span>
+            </>,
+            `${c.annonceur} : ${c.nom}`,
+          ),
+        )}
+        {campagnes.length === 0 && <p className="text-xs text-texte-doux">Aucune campagne de transition (ART-02) en cours.</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Onglet « Structure » : plan de l'article (blocs de premier niveau), clic = aller au bloc. */
+export function PanneauStructure({ editor, minimum, campagnes }: { editor: Editor; minimum: number; campagnes: CampagneTransition[] }) {
+  const plan = useEditorState({
+    editor,
+    selector: ({ editor: ed }) => {
+      const { from } = ed.state.selection;
+      const autos = new Set(positionsTransitionsAuto(ed.state.doc, minimum));
+      const lignes: { pos: number; nom: string; texte: string; niveau: number; actif: boolean; auto?: number; type: string }[] = [];
+      let rangAuto = 0;
+      ed.state.doc.forEach((n, pos) => {
+        const type = n.type.name;
+        let texte = n.textContent.trim().slice(0, 70);
+        if (type === "image") texte = String(n.attrs.title || n.attrs.alt || "");
+        if (type === "encartPub") {
+          const c = campagnes.find((x) => x.id === n.attrs.publicite);
+          texte = c ? `${c.annonceur} : ${c.nom}` : "Automatique";
+        }
+        lignes.push({
+          pos,
+          type,
+          nom: type === "heading" && n.attrs.level === 3 ? "Sous-intertitre" : (NOMS_BLOCS[type] ?? "Bloc"),
+          texte,
+          niveau: type === "heading" ? 0 : 1,
+          actif: from >= pos && from <= pos + n.nodeSize,
+        });
+        if (autos.has(pos + n.nodeSize)) lignes.push({ pos: pos + n.nodeSize, type: "auto", nom: "Publicité automatique", texte: "Ajoutée par le site", niveau: 1, actif: false, auto: rangAuto++ });
+      });
+      return lignes;
+    },
+  });
+  const aller = (pos: number, type: string, rangAuto = 0) => {
+    const noeud = editor.state.doc.nodeAt(pos);
+    if (type !== "auto" && noeud) {
+      const tr = editor.state.tr.setSelection(noeud.isTextblock ? TextSelection.create(editor.state.doc, pos + 1) : NodeSelection.create(editor.state.doc, pos));
+      editor.view.dispatch(tr);
+      editor.view.focus();
+    }
+    const dom = type === "auto" ? editor.view.dom.querySelectorAll("[data-transition-auto]")[rangAuto] : editor.view.nodeDOM(pos);
+    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  return (
+    <div className="p-4">
+      <p className="font-titre text-sm uppercase tracking-[0.14em]">Structure</p>
+      <p className="mb-3 mt-1 text-xs text-texte-doux">Le plan de l&apos;article. Cliquez sur un bloc pour y aller.</p>
+      <ol className="space-y-0.5">
+        {plan.map((l, k) => (
+          <li key={`${l.pos}-${k}`}>
+            <button
+              type="button"
+              onClick={() => aller(l.pos, l.type, l.auto)}
+              className={cn(
+                "flex w-full items-baseline gap-2 border-l-2 py-1 pr-2 text-left text-xs transition-colors hover:bg-or-clair",
+                l.niveau ? "pl-4" : "pl-2",
+                l.actif ? "border-or bg-or-clair/60" : "border-transparent",
+                l.auto !== undefined && "italic text-texte-doux",
+                l.type === "heading" && "font-semibold text-encre",
+              )}
+            >
+              <span className={cn("shrink-0 uppercase tracking-[0.08em] text-[0.625rem]", l.type === "encartPub" || l.auto !== undefined ? "text-or-fonce" : "text-texte-doux")}>{l.nom}</span>
+              <span className="min-w-0 truncate">{l.texte}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

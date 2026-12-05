@@ -10,9 +10,9 @@ export async function campagnesTransition(): Promise<CampagneTransition[]> {
   const liste = await prisma.publicite.findMany({
     where: { emplacement: "ARTICLE_MILIEU", OR: [{ fin: null }, { fin: { gt: maintenant } }] },
     orderBy: [{ actif: "desc" }, { obligatoire: "desc" }, { priorite: "asc" }, { annonceur: "asc" }],
-    select: { id: true, nom: true, annonceur: true, actif: true, debut: true },
+    select: { id: true, nom: true, annonceur: true, actif: true, debut: true, imageUrl: true },
   });
-  return liste.map((p) => ({ id: p.id, nom: p.nom, annonceur: p.annonceur, enLigne: p.actif && (!p.debut || p.debut <= maintenant) }));
+  return liste.map((p) => ({ id: p.id, nom: p.nom, annonceur: p.annonceur, enLigne: p.actif && (!p.debut || p.debut <= maintenant), visuel: p.imageUrl }));
 }
 
 export async function donneesEditeur() {
