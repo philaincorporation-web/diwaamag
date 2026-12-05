@@ -1,3 +1,5 @@
+import { cn } from "@/lib/cn";
+import { classesTitre } from "@/lib/blocs";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -124,7 +126,7 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
             <span className="font-titre text-xs uppercase tracking-[0.2em] text-texte-doux">{t.types[a.type]}</span>
             {a.partenaire && <span className="border border-or px-2 py-1 font-titre text-[11px] uppercase leading-none tracking-[0.12em] text-or-fonce">{t.contenuPartenaire}</span>}
           </div>
-          <h1 className="mt-4 font-titre text-[1.75rem] font-bold leading-[1.06] text-encre sm:mt-5 sm:text-5xl lg:text-6xl tracking-tight">{a.titre}</h1>
+          <h1 className={cn("mt-4 font-titre font-bold leading-[1.06] text-encre sm:mt-5 tracking-tight", classesTitre(a.tailleTitre))}>{a.titre}</h1>
           <p className="mx-auto mt-4 max-w-3xl font-serif text-[1.0625rem] leading-relaxed text-texte-doux sm:mt-6 sm:text-[1.375rem]">{a.chapeau}</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13px] text-texte-doux sm:mt-7 sm:gap-x-5 sm:gap-y-2 sm:text-sm">
             <span>

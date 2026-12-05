@@ -128,3 +128,21 @@ export function attributsTexte(attrs: Record<string, unknown> | undefined): Reco
   }
   return res;
 }
+
+/* Taille du titre de l'article (champ Article.tailleTitre). Classes complètes, lisibles par Tailwind. */
+export const TAILLES_TITRE = [
+  { valeur: "normale", libelle: "Normale", classes: "text-[1.75rem] sm:text-5xl lg:text-6xl" },
+  { valeur: "reduite", libelle: "Réduite (titre long)", classes: "text-[1.5rem] sm:text-4xl lg:text-5xl" },
+  { valeur: "grande", libelle: "Grande", classes: "text-[2rem] sm:text-6xl lg:text-7xl" },
+  { valeur: "tres-grande", libelle: "Très grande (titre court)", classes: "text-[2.25rem] sm:text-7xl lg:text-8xl" },
+] as const;
+export type TailleTitre = (typeof TAILLES_TITRE)[number]["valeur"];
+
+export function lireTailleTitre(v: unknown): TailleTitre {
+  return TAILLES_TITRE.find((t) => t.valeur === v)?.valeur ?? "normale";
+}
+
+/** Classes de taille du titre (h1) de la page de l'article. */
+export function classesTitre(v: unknown): string {
+  return TAILLES_TITRE.find((t) => t.valeur === lireTailleTitre(v))!.classes;
+}

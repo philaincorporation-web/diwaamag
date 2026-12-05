@@ -86,6 +86,7 @@ export default async function ModifierArticle({ params, searchParams }: PageProp
           imageUneAlt: article.imageUneAlt ?? "",
           videoUrl: article.videoUrl ?? "",
           partenaire: article.partenaire ?? "",
+          tailleTitre: article.tailleTitre ?? "normale",
           aLaUne: article.aLaUne,
           metaTitre: article.metaTitre ?? "",
           metaDescription: article.metaDescription ?? "",

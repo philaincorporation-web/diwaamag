@@ -30,6 +30,7 @@ export default async function NouvelArticle() {
           imageUneAlt: "",
           videoUrl: "",
           partenaire: "",
+          tailleTitre: "normale",
           aLaUne: false,
           metaTitre: "",
           metaDescription: "",

@@ -1,5 +1,6 @@
 "use client";
 
+import { TAILLES_TITRE } from "@/lib/blocs";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useFormulaire, useMonte } from "@/lib/hooks";
@@ -26,6 +27,7 @@ export type ArticleFormulaire = {
   imageUneAlt: string;
   videoUrl: string;
   partenaire: string;
+  tailleTitre: string;
   aLaUne: boolean;
   metaTitre: string;
   metaDescription: string;
@@ -127,6 +129,16 @@ export function FormulaireArticle({
             placeholder="Titre de l'article"
           />
           <Erreur texte={e.titre} />
+          <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold">Taille du titre sur la page</span>
+            <select name="tailleTitre" defaultValue={article.tailleTitre} className={cn(classesChamp, "h-9 w-auto py-0")}>
+              {TAILLES_TITRE.map((t) => (
+                <option key={t.valeur} value={t.valeur}>
+                  {t.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="mt-2 flex items-center gap-2 text-xs text-texte-doux">
             <span>/article/</span>
             <input

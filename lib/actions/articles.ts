@@ -1,5 +1,6 @@
 "use server";
 
+import { lireTailleTitre } from "@/lib/blocs";
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { z } from "zod";
@@ -27,6 +28,13 @@ const schema = z.object({
   imageUneAlt: z.string().trim().max(300).optional().transform((v) => v || null),
   videoUrl: z.string().trim().max(1000).optional().transform((v) => v || null),
   partenaire: z.string().trim().max(120).optional().transform((v) => v || null),
+  tailleTitre: z
+    .string()
+    .optional()
+    .transform((v) => {
+      const t = lireTailleTitre(v);
+      return t === "normale" ? null : t;
+    }),
   aLaUne: z.string().optional().transform((v) => v === "on"),
   metaTitre: z.string().trim().max(70, "Titre SEO : 70 caractères maximum.").optional().transform((v) => v || null),
   metaDescription: z.string().trim().max(160, "Description SEO : 160 caractères maximum.").optional().transform((v) => v || null),
@@ -109,6 +117,7 @@ export async function enregistrerArticle(_: EtatArticle, formData: FormData): Pr
     imageUneAlt: d.imageUneAlt,
     videoUrl: d.videoUrl,
     partenaire: d.partenaire,
+    tailleTitre: d.tailleTitre,
     aLaUne: d.aLaUne,
     metaTitre: d.metaTitre,
     metaDescription: d.metaDescription,

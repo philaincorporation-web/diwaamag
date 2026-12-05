@@ -98,6 +98,8 @@ model Article {
   metaDescription String?
   /// Contenu partenaire (sponsorisé) : nom du partenaire, affiché « Contenu partenaire ». Vide = article éditorial.
   partenaire      String?
+  /// Taille du titre sur la page de l'article (lib/blocs.ts, TAILLES_TITRE). Vide = taille normale.
+  tailleTitre     String?
   datePublication DateTime?
   dateProgrammee  DateTime?
   dateMiseAJour   DateTime?
