@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { getAdmin, journaliser } from "@/lib/admin";
 import { cloudinaryActif, dossierCloudinary, envoyerCloudinary } from "@/lib/cloudinary";
 import type { TypeMedia } from "@/lib/generated/prisma/client";
+import { ErreurImage, verifierImage } from "@/lib/image-studio/traitement";
 
 const TAILLE_MAX = 25 * 1024 * 1024;
 const TYPES: Record<string, TypeMedia> = {
@@ -45,6 +46,16 @@ export async function POST(request: Request) {
     return Response.json({ erreur: "Le texte alternatif est obligatoire pour les images." }, { status: 400 });
   }
 
+  // Image : signature réelle, dimensions et nombre de pixels vérifiés (le type annoncé par le navigateur ne suffit pas).
+  let verif: Awaited<ReturnType<typeof verifierImage>> | null = null;
+  if (type === "IMAGE") {
+    try {
+      verif = await verifierImage(Buffer.from(await fichier.arrayBuffer()));
+    } catch (e) {
+      return Response.json({ erreur: e instanceof ErreurImage ? e.message : "Image illisible." }, { status: 415 });
+    }
+  }
+
   const cloudinary = cloudinaryActif();
   if (!cloudinary && process.env.NODE_ENV === "production") {
     return Response.json({ erreur: "Stockage des médias non configuré (variables CLOUDINARY_*)." }, { status: 503 });
@@ -52,7 +63,15 @@ export async function POST(request: Request) {
   try {
     const r = cloudinary ? await envoyerCloudinary(fichier, { folder: dossierCloudinary() }) : await versDossierLocal(fichier);
     const media = await prisma.media.create({
-      data: { ...r, type, legende, texteAlternatif: texteAlternatif || fichier.name, ajouteParId: admin.id },
+      data: {
+        ...r,
+        ...(verif && { largeur: r.largeur ?? verif.largeur, hauteur: r.hauteur ?? verif.hauteur, format: verif.format }),
+        poids: fichier.size,
+        type,
+        legende,
+        texteAlternatif: texteAlternatif || fichier.name,
+        ajouteParId: admin.id,
+      },
     });
     await journaliser(admin.id, "TELEVERSEMENT", "Media", media.id, { nom: fichier.name, type });
     return Response.json({ media }, { status: 201 });

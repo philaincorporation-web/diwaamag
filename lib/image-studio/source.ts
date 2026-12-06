@@ -1,0 +1,38 @@
+// DIWAA IMAGE STUDIO — lecture de l'original d'un média, sans jamais le modifier.
+// Seules deux origines sont lues : un fichier du dossier public du site (/uploads, /images…) et Cloudinary
+// (res.cloudinary.com, en HTTPS). Toute autre adresse est refusée (pas de requête vers un serveur arbitraire).
+import "server-only";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { ErreurImage, POIDS_MAX } from "@/lib/image-studio/traitement";
+
+export function sourceAutorisee(url: string) {
+  if (url.startsWith("/") && !url.startsWith("//")) return true;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "res.cloudinary.com";
+  } catch {
+    return false;
+  }
+}
+
+export async function lireOriginal(url: string): Promise<Buffer> {
+  if (!sourceAutorisee(url)) throw new ErreurImage("Cette image n'est pas hébergée par le site : elle ne peut pas être retouchée ici.");
+  if (url.startsWith("/")) {
+    const racine = path.join(process.cwd(), "public");
+    const chemin = path.normalize(path.join(racine, decodeURIComponent(url.split(/[?#]/)[0])));
+    if (!chemin.startsWith(racine + path.sep)) throw new ErreurImage("Chemin d'image invalide.");
+    try {
+      return await readFile(chemin);
+    } catch {
+      throw new ErreurImage("Image introuvable sur le serveur.");
+    }
+  }
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000), cache: "no-store" }).catch(() => null);
+  if (!res?.ok) throw new ErreurImage("Impossible de récupérer l'image originale.");
+  const taille = Number(res.headers.get("content-length") || 0);
+  if (taille > POIDS_MAX) throw new ErreurImage("Image trop lourde (40 Mo maximum).");
+  const data = Buffer.from(await res.arrayBuffer());
+  if (data.length > POIDS_MAX) throw new ErreurImage("Image trop lourde (40 Mo maximum).");
+  return data;
+}

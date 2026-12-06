@@ -241,9 +241,23 @@ model Media {
   texteAlternatif String
   largeur         Int?
   hauteur         Int?
+  /// Métadonnées éditoriales (distinctes de la légende propre à un bloc d'article).
+  credit          String?
+  source          String?
+  droits          String?
+  /// Poids en octets et format réel (jpeg, png, webp…), vérifiés à l'enregistrement.
+  poids           Int?
+  format          String?
+  /// DIWAA IMAGE STUDIO : version retouchée d'un original (jamais modifié), avec la recette appliquée.
+  parentId        String?
+  parent          Media?    @relation("VersionsMedia", fields: [parentId], references: [id], onDelete: SetNull)
+  versions        Media[]   @relation("VersionsMedia")
+  recette         Json?
   ajouteParId     String
   ajoutePar       Admin     @relation(fields: [ajouteParId], references: [id])
   creeLe          DateTime  @default(now())
+
+  @@index([parentId])
 }
 
 model Commentaire {
