@@ -114,10 +114,6 @@ export const MODELES_ARTICLE: ModeleArticle[] = [
   },
 ];
 
-export function trouverModele(id: string | undefined) {
-  return MODELES_ARTICLE.find((m) => m.id === id);
-}
-
 /** Nombre de consignes de modèle encore présentes dans le texte (à remplacer avant de publier). */
 export function consignesRestantes(doc: TiptapDoc | null | undefined) {
   return texteBrut(doc).split(CONSIGNE).length - 1;

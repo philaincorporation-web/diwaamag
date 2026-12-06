@@ -46,6 +46,7 @@ import {
   TabletSmartphone,
   Trash2,
   type LucideIcon,
+  BookmarkPlus,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { CampagneTransition } from "@/components/admin/encart-pub-editeur";
@@ -147,7 +148,7 @@ export function niveauxAuPoint(view: EditorView, x: number, y: number): Cible[] 
   return liste;
 }
 
-export function MenuBloc({ editor, menu, onFermer }: { editor: Editor; menu: EtatMenu; onFermer: () => void }) {
+export function MenuBloc({ editor, menu, onFermer, onEnregistrer }: { editor: Editor; menu: EtatMenu; onFermer: () => void; onEnregistrer?: (pos: number) => void }) {
   const [choix, setChoix] = useState(menu.niveaux.length - 1);
   const boite = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState({ x: menu.x, y: menu.y });
@@ -216,6 +217,9 @@ export function MenuBloc({ editor, menu, onFermer }: { editor: Editor; menu: Eta
       titre: verrou && !verrouPropre ? "Un bloc parent est verrouillé" : undefined,
     },
     "—",
+    ...(onEnregistrer
+      ? [{ libelle: type === "section" ? "Enregistrer la section comme modèle…" : "Enregistrer comme preset…", icone: BookmarkPlus, faire: () => onEnregistrer(pos), inactif: type === "colonne" }, "—" as const]
+      : []),
     { libelle: "Supprimer", icone: Trash2, faire: () => supprimerBlocA(editor, pos), inactif: verrou || type === "colonne", danger: true },
   ];
 
@@ -362,7 +366,7 @@ function lignesDuPlan(doc: PmNode, from: number, autos: Set<number>, campagnes: 
 type Survol = { cle: string; ou: Emplacement } | null;
 
 /** Onglet « Structure » : l'arbre des blocs de l'article. */
-export function PanneauStructure({ editor, minimum, campagnes }: { editor: Editor; minimum: number; campagnes: CampagneTransition[] }) {
+export function PanneauStructure({ editor, minimum, campagnes, onEnregistrer }: { editor: Editor; minimum: number; campagnes: CampagneTransition[]; onEnregistrer?: (pos: number) => void }) {
   const plan = useEditorState({
     editor,
     selector: ({ editor: ed }) => lignesDuPlan(ed.state.doc, ed.state.selection.from, new Set(positionsTransitionsAuto(ed.state.doc, minimum)), campagnes),
@@ -527,7 +531,7 @@ export function PanneauStructure({ editor, minimum, campagnes }: { editor: Edito
           );
         })}
       </ol>
-      {menu && <MenuBloc key={`${menu.x}-${menu.y}`} editor={editor} menu={menu} onFermer={() => setMenu(null)} />}
+      {menu && <MenuBloc key={`${menu.x}-${menu.y}`} editor={editor} menu={menu} onFermer={() => setMenu(null)} onEnregistrer={onEnregistrer} />}
     </div>
   );
 }

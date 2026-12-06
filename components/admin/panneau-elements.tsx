@@ -38,9 +38,15 @@ import {
   History,
   BookMarked,
   Link2,
+  Star,
+  MoreHorizontal,
+  BookmarkPlus,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import type { ModeleBlocLeger } from "@/lib/actions/modeles-blocs";
+import { ApercuElement } from "@/components/admin/bibliotheque-modeles";
+import { SECTIONS_PREDEFINIES } from "@/components/admin/sections-predefinies";
 import { REPARTITIONS_COLONNES, STYLES_ENCADRE, nombreColonnes } from "@/lib/blocs";
 
 /** Type MIME du glisser-déposer depuis le panneau (l'identifiant de l'élément). */
@@ -49,8 +55,12 @@ export const TYPE_GLISSER = "application/x-diwa-element";
 export type ElementBloc = {
   id: string;
   libelle: string;
-  groupe: "Structure" | "Texte" | "Médias" | "Magazine" | "Publicité";
+  groupe: string;
   Icone: LucideIcon;
+  /** Courte explication (survol, aperçu). */
+  description?: string;
+  /** Élément issu de la bibliothèque partagée (preset, section ou modèle d'article enregistré). */
+  modele?: ModeleBlocLeger;
   /** Contenu inséré ; absent pour l'image (bibliothèque) et la vidéo (lien demandé). */
   contenu?: () => JSONContent | JSONContent[];
   /** Bloc qui ne se place pas dans des colonnes ni un encadré (mais peut aller dans une section). */
@@ -190,6 +200,7 @@ function catalogue(pubs: boolean): ElementBloc[] {
     },
     { id: "lire-aussi", libelle: "Lire aussi", groupe: "Magazine", Icone: Link2, contenu: () => ({ type: "lireAussi" }) },
   ];
+  elements.push(...SECTIONS_PREDEFINIES);
   if (pubs) {
     elements.push({ id: "publicite", libelle: "Publicité (transition)", groupe: "Publicité", Icone: Megaphone, racine: true, contenu: () => ({ type: "encartPub", attrs: { publicite: null } }) });
   }
@@ -205,7 +216,7 @@ const sansAccents = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toL
 
 function filtrer(elements: ElementBloc[], recherche: string) {
   const q = sansAccents(recherche.trim());
-  return q ? elements.filter((e) => sansAccents(`${e.libelle} ${e.groupe}`).includes(q)) : elements;
+  return q ? elements.filter((e) => sansAccents(`${e.libelle} ${e.groupe} ${e.description ?? ""}`).includes(q)) : elements;
 }
 
 function grouper(elements: ElementBloc[]) {
@@ -233,44 +244,198 @@ function ChampRecherche({ valeur, onChange, autoFocus }: { valeur: string; onCha
   );
 }
 
-/** Panneau latéral « Ajouter un élément » : clic = insertion au curseur, glisser = insertion à l'endroit du dépôt. */
-export function PanneauElements({ elements, onInserer }: { elements: ElementBloc[]; onInserer: (e: ElementBloc) => void }) {
+function TuileElement({
+  e,
+  favori,
+  onFavori,
+  onInserer,
+  onSurvol,
+  onGerer,
+}: {
+  e: ElementBloc;
+  favori: boolean;
+  onFavori: () => void;
+  onInserer: () => void;
+  onSurvol: (r: DOMRect | null) => void;
+  onGerer?: (action: ActionModele) => void;
+}) {
+  const [menu, setMenu] = useState(false);
+  const m = e.modele;
+  return (
+    <div className="group relative" onMouseLeave={() => setMenu(false)}>
+      <button
+        type="button"
+        draggable
+        title={e.description}
+        onDragStart={(ev) => {
+          onSurvol(null);
+          ev.dataTransfer.setData(TYPE_GLISSER, e.id);
+          // Texte de secours : sans lui, certains navigateurs refusent le dépôt dans la zone éditable.
+          ev.dataTransfer.setData("text/plain", e.libelle);
+          ev.dataTransfer.effectAllowed = "copy";
+        }}
+        onMouseEnter={(ev) => onSurvol(ev.currentTarget.getBoundingClientRect())}
+        onMouseLeave={() => onSurvol(null)}
+        onMouseDown={(ev) => ev.preventDefault()}
+        onClick={onInserer}
+        className={cn(
+          "flex min-h-20 w-full cursor-grab flex-col items-center justify-center gap-1.5 border border-ligne bg-fond px-2 py-3 text-center text-xs leading-tight transition-colors hover:border-or hover:bg-or-clair active:cursor-grabbing",
+          m?.archive && "opacity-60",
+        )}
+      >
+        <e.Icone className="size-5 text-or-fonce" aria-hidden />
+        <span className="line-clamp-2 break-words">{e.libelle}</span>
+      </button>
+      <button
+        type="button"
+        aria-label={favori ? `Retirer « ${e.libelle} » des favoris` : `Ajouter « ${e.libelle} » aux favoris`}
+        aria-pressed={favori}
+        title={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
+        onMouseDown={(ev) => ev.preventDefault()}
+        onClick={onFavori}
+        className={cn("absolute right-0.5 top-0.5 p-1 hover:text-or-fonce focus-visible:opacity-100", favori ? "text-or" : "text-texte-doux opacity-0 group-hover:opacity-100")}
+      >
+        <Star className={cn("size-3.5", favori && "fill-current")} aria-hidden />
+      </button>
+      {m && onGerer && (
+        <>
+          <button
+            type="button"
+            aria-label={`Gérer le modèle « ${e.libelle} »`}
+            aria-expanded={menu}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => setMenu((v) => !v)}
+            className="absolute left-0.5 top-0.5 p-1 text-texte-doux opacity-0 hover:text-or-fonce focus-visible:opacity-100 group-hover:opacity-100"
+          >
+            <MoreHorizontal className="size-3.5" aria-hidden />
+          </button>
+          {menu && (
+            <div role="menu" className="absolute left-0 top-7 z-20 w-40 border border-ligne bg-fond py-1 text-xs shadow-lg">
+              {(
+                [
+                  ["renommer", "Renommer…", m.gerable],
+                  ["dupliquer", "Dupliquer", true],
+                  ["archiver", m.archive ? "Restaurer" : "Archiver", m.gerable],
+                  ["supprimer", "Supprimer…", m.gerable],
+                ] as const
+              ).map(([action, libelle, permis]) => (
+                <button
+                  key={action}
+                  type="button"
+                  role="menuitem"
+                  disabled={!permis}
+                  title={permis ? undefined : "Réservé à l'auteur du modèle ou à un super administrateur"}
+                  onMouseDown={(ev) => ev.preventDefault()}
+                  onClick={() => {
+                    setMenu(false);
+                    onGerer(action);
+                  }}
+                  className={cn("block w-full px-3 py-1.5 text-left hover:bg-or-clair disabled:opacity-40 disabled:hover:bg-transparent", action === "supprimer" && "text-danger")}
+                >
+                  {libelle}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export type ActionModele = "renommer" | "dupliquer" | "archiver" | "supprimer";
+
+/**
+ * Panneau latéral « Ajouter un élément » : clic = insertion au curseur, glisser = insertion à l'endroit du dépôt.
+ * En tête, les favoris et les éléments récents du rédacteur ; en fin de liste, la bibliothèque partagée.
+ */
+export function PanneauElements({
+  elements,
+  favoris = [],
+  recents = [],
+  erreur,
+  onInserer,
+  onFavori,
+  onGerer,
+  onEnregistrerArticle,
+}: {
+  elements: ElementBloc[];
+  favoris?: string[];
+  recents?: string[];
+  erreur?: string | null;
+  onInserer: (e: ElementBloc) => void;
+  onFavori?: (cle: string) => void;
+  onGerer?: (e: ElementBloc, action: ActionModele) => void;
+  onEnregistrerArticle?: () => void;
+}) {
   const [recherche, setRecherche] = useState("");
-  const visibles = filtrer(elements, recherche);
+  const [archives, setArchives] = useState(false);
+  const [survol, setSurvol] = useState<{ e: ElementBloc; r: DOMRect } | null>(null);
+  const actifs = elements.filter((e) => !e.modele?.archive);
+  const visibles = filtrer(actifs, recherche);
+  const parCle = new Map(actifs.map((e) => [e.id, e]));
+  const enTete: [string, ElementBloc[]][] = recherche.trim()
+    ? []
+    : (
+        [
+          ["Favoris", favoris],
+          ["Récents", recents],
+        ] as const
+      )
+        .map(([g, cles]): [string, ElementBloc[]] => [g, cles.map((c) => parCle.get(c)).filter((e): e is ElementBloc => Boolean(e))])
+        .filter(([, l]) => l.length > 0);
+  const archivees = elements.filter((e) => e.modele?.archive);
+  const groupes = [...enTete, ...grouper(visibles), ...(archives ? [["Modèles archivés", archivees] as [string, ElementBloc[]]] : [])];
+  const apercu = (e: ElementBloc) => Boolean(e.modele) || e.groupe === "Sections prédéfinies";
+
   return (
     <div className="space-y-4 p-4">
       <div>
         <p className="font-titre text-sm uppercase tracking-[0.14em]">Ajouter un élément</p>
-        <p className="mt-1 text-xs text-texte-doux">Cliquez pour l&apos;insérer au curseur, ou glissez-le à sa place dans l&apos;article.</p>
+        <p className="mt-1 text-xs text-texte-doux">Cliquez pour l&apos;insérer au curseur, ou glissez-le à sa place dans l&apos;article. L&apos;étoile l&apos;ajoute à vos favoris.</p>
       </div>
       <ChampRecherche valeur={recherche} onChange={setRecherche} />
+      {erreur && (
+        <p role="alert" className="text-xs text-danger">
+          {erreur}
+        </p>
+      )}
       {visibles.length === 0 && <p className="text-sm text-texte-doux">Aucun élément ne correspond.</p>}
-      {grouper(visibles).map(([groupe, liste]) => (
+      {groupes.map(([groupe, liste]) => (
         <section key={groupe}>
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-texte-doux">{groupe}</h3>
           <div className="grid grid-cols-2 gap-2">
             {liste.map((e) => (
-              <button
+              <TuileElement
                 key={e.id}
-                type="button"
-                draggable
-                onDragStart={(ev) => {
-                  ev.dataTransfer.setData(TYPE_GLISSER, e.id);
-                  // Texte de secours : sans lui, certains navigateurs refusent le dépôt dans la zone éditable.
-                  ev.dataTransfer.setData("text/plain", e.libelle);
-                  ev.dataTransfer.effectAllowed = "copy";
+                e={e}
+                favori={favoris.includes(e.id)}
+                onFavori={() => onFavori?.(e.id)}
+                onInserer={() => {
+                  setSurvol(null);
+                  onInserer(e);
                 }}
-                onMouseDown={(ev) => ev.preventDefault()}
-                onClick={() => onInserer(e)}
-                className="flex min-h-20 cursor-grab flex-col items-center justify-center gap-1.5 border border-ligne bg-fond px-2 py-3 text-center text-xs leading-tight transition-colors hover:border-or hover:bg-or-clair active:cursor-grabbing"
-              >
-                <e.Icone className="size-5 text-or-fonce" aria-hidden />
-                {e.libelle}
-              </button>
+                onSurvol={(r) => setSurvol(r && apercu(e) ? { e, r } : null)}
+                onGerer={onGerer ? (action) => onGerer(e, action) : undefined}
+              />
             ))}
           </div>
         </section>
       ))}
+      {onEnregistrerArticle && (
+        <div className="space-y-2 border-t border-ligne pt-4">
+          <button type="button" onClick={onEnregistrerArticle} className="flex w-full items-center justify-center gap-2 border border-ligne px-3 py-2 text-xs font-semibold hover:border-or hover:bg-or-clair">
+            <BookmarkPlus className="size-4 text-or-fonce" aria-hidden /> Enregistrer l&apos;article comme modèle
+          </button>
+          <p className="text-[11px] leading-snug text-texte-doux">Un bloc ou une section s&apos;enregistre depuis son menu (clic droit ou panneau Structure).</p>
+          {archivees.length > 0 && (
+            <label className="flex items-center gap-2 text-xs text-texte-doux">
+              <input type="checkbox" checked={archives} onChange={(ev) => setArchives(ev.target.checked)} /> Afficher les modèles archivés ({archivees.length})
+            </label>
+          )}
+        </div>
+      )}
+      {survol && <ApercuElement element={survol.e} ancre={survol.r} />}
     </div>
   );
 }

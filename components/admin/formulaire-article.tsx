@@ -213,7 +213,7 @@ export function FormulaireArticle({
   const publie = article.statut === "PUBLIE";
 
   return (
-    <form ref={formulaire} onSubmit={onSubmit} onChange={() => setModifie(true)} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <form ref={formulaire} onSubmit={onSubmit} onChange={() => setModifie(true)} data-modifie={modifie || undefined} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <input type="hidden" name="id" value={article.id ?? ""} />
       <input type="hidden" name="contenu" value={JSON.stringify(contenu)} />
       <input type="hidden" name="imageUneUrl" value={image.url} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { Selection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
@@ -41,10 +41,11 @@ import {
 import { TRANSITIONS_MINIMUM } from "@/lib/plan-encarts";
 import { TransitionsAuto } from "@/components/admin/transitions-auto";
 import { ConsignesModele } from "@/components/admin/consignes-modele";
+import { DialogueModele, useBibliotheque, type DemandeEnregistrement } from "@/components/admin/bibliotheque-modeles";
 import { MenuBloc as MenuActionsBloc, PanneauStructure, niveauxAuPoint, type EtatMenu } from "@/components/admin/navigateur-structure";
 import { META_IDS, StructureBlocs } from "@/components/admin/structure-blocs";
 import { InsereurBlocs, PanneauElements, PanneauPublicites, TYPE_GLISSER, positionDepot, useCatalogue, type ElementBloc } from "@/components/admin/panneau-elements";
-import type { TiptapDoc } from "@/lib/content";
+import type { TiptapDoc, TiptapNode } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { cn } from "@/lib/cn";
@@ -555,7 +556,13 @@ export function EditeurRiche({
   const [image, setImage] = useState<{ pos: number | null } | null>(null);
   // Menu du clic droit sur un bloc de l'article.
   const [menu, setMenu] = useState<EtatMenu | null>(null);
-  const elements = useCatalogue(pubs);
+  const catalogue = useCatalogue(pubs);
+  const bibliotheque = useBibliotheque();
+  // Catalogue et modèles enregistrés de la bibliothèque partagée (les archivés ne s'insèrent que depuis le panneau).
+  const tousElements = useMemo(() => [...catalogue, ...bibliotheque.elements], [catalogue, bibliotheque.elements]);
+  const elements = useMemo(() => tousElements.filter((e) => !e.modele?.archive), [tousElements]);
+  // « Enregistrer comme modèle » en cours (bloc, section ou article entier).
+  const [demandeModele, setDemandeModele] = useState<DemandeEnregistrement | null>(null);
   const zone = useRef<HTMLDivElement>(null);
   const depot = useRef<((id: string, view: Parameters<typeof positionDepot>[0], pos: number, y: number) => void) | null>(null);
   const largeur = APERCUS.find((a) => a.valeur === apercu)?.largeur ?? (pleinEcran ? 760 : null);
@@ -675,8 +682,10 @@ export function EditeurRiche({
     [editor],
   );
 
+  const { utilise } = bibliotheque;
   const inserer = useCallback(
     (el: ElementBloc, pos: number | null) => {
+      utilise(el.id);
       if (el.id === "image") return setImage({ pos });
       if (el.id === "video") {
         const url = prompt("Lien de la vidéo YouTube (dont les interventions de l'avatar AFDY)");
@@ -689,7 +698,7 @@ export function EditeurRiche({
       }
       if (el.contenu) poser(el.contenu(), pos, el.racine, el.section, el.horsEncadre);
     },
-    [poser],
+    [poser, utilise],
   );
 
   const insererPub = useCallback(
@@ -703,10 +712,27 @@ export function EditeurRiche({
         const publicite = id.slice(4);
         return insererPub(publicite === "auto" ? null : publicite, positionDepot(view, pos, y, true));
       }
-      const el = elements.find((e) => e.id === id);
+      const el = tousElements.find((e) => e.id === id);
       if (el) inserer(el, positionDepot(view, pos, y, !!el.racine || el.id === "image", el.section, el.horsEncadre));
     };
-  }, [elements, inserer, insererPub]);
+  }, [tousElements, inserer, insererPub]);
+
+  /** Bloc (ou section) à la position `pos`, proposé à l'enregistrement dans la bibliothèque. */
+  const enregistrerBloc = useCallback(
+    (pos: number) => {
+      const noeud = editor?.state.doc.nodeAt(pos);
+      if (!noeud || noeud.type.name === "colonne") return;
+      const json = noeud.toJSON() as TiptapNode;
+      const section = noeud.type.name === "section";
+      const extrait = noeud.textContent.trim().slice(0, 50);
+      setDemandeModele({ categorie: section ? "SECTION" : "PRESET", blocs: [json], nomPropose: (section && noeud.attrs.nom ? String(noeud.attrs.nom) : extrait) || "" });
+    },
+    [editor],
+  );
+  const enregistrerArticle = useCallback(() => {
+    if (!editor) return;
+    setDemandeModele({ categorie: "ARTICLE", blocs: (editor.getJSON().content ?? []) as TiptapNode[], nomPropose: titre?.trim().slice(0, 80) ?? "" });
+  }, [editor, titre]);
 
   // Plein écran : la page derrière ne défile plus ; Échap en sort (sauf si une fenêtre est ouverte).
   useEffect(() => {
@@ -749,7 +775,8 @@ export function EditeurRiche({
         </div>
       )}
       {pleinEcran && retour}
-      {menu && editor && <MenuActionsBloc key={`${menu.x}-${menu.y}`} editor={editor} menu={menu} onFermer={() => setMenu(null)} />}
+      {menu && editor && <MenuActionsBloc key={`${menu.x}-${menu.y}`} editor={editor} menu={menu} onFermer={() => setMenu(null)} onEnregistrer={enregistrerBloc} />}
+      {demandeModele && <DialogueModele demande={demandeModele} onFermer={() => setDemandeModele(null)} onEnregistre={bibliotheque.ajouter} />}
       <div className={cn(pleinEcran && "flex min-h-0 flex-1")}>
         {pleinEcran && editor && (
           <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-ligne bg-fond md:block" aria-label="Ajouter un élément">
@@ -775,11 +802,22 @@ export function EditeurRiche({
                   </button>
                 ))}
             </div>
-            {onglet === "elements" && <PanneauElements elements={elements} onInserer={(el) => inserer(el, null)} />}
+            {onglet === "elements" && (
+              <PanneauElements
+                elements={tousElements}
+                favoris={bibliotheque.favoris}
+                recents={bibliotheque.recents}
+                erreur={bibliotheque.erreur}
+                onInserer={(el) => inserer(el, null)}
+                onFavori={bibliotheque.favori}
+                onGerer={(el, action) => el.modele && void bibliotheque.gerer(el.modele, action)}
+                onEnregistrerArticle={enregistrerArticle}
+              />
+            )}
             {onglet === "pubs" && pubs && (
               <PanneauPublicites editor={editor} campagnes={campagnes ?? []} minimum={TRANSITIONS_MINIMUM} onInserer={(pub) => insererPub(pub, null)} />
             )}
-            {onglet === "structure" && <PanneauStructure editor={editor} minimum={pubs ? TRANSITIONS_MINIMUM : 0} campagnes={campagnes ?? []} />}
+            {onglet === "structure" && <PanneauStructure editor={editor} minimum={pubs ? TRANSITIONS_MINIMUM : 0} campagnes={campagnes ?? []} onEnregistrer={enregistrerBloc} />}
           </aside>
         )}
         <div className={cn(pleinEcran && "min-w-0 flex-1 overflow-y-auto bg-fond-2")}>

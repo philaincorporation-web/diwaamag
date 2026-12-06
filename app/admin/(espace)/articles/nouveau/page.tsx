@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { donneesEditeur } from "@/lib/admin-donnees";
-import Link from "next/link";
 import { DOCUMENT_VIDE } from "@/lib/content";
-import { MODELES_ARTICLE, trouverModele } from "@/lib/modeles-article";
+import { MODELES_ARTICLE } from "@/lib/modeles-article";
 import { LIBELLES_TYPE } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { EnTeteAdmin } from "@/components/admin/presentation";
 import { FormulaireArticle } from "@/components/admin/formulaire-article";
 import { exigerAdmin } from "@/lib/admin";
+import { modelesArticleEnregistres } from "@/lib/actions/modeles-blocs";
+import { LienModele, Vignette } from "@/components/admin/bibliotheque-modeles";
+import type { TiptapDoc } from "@/lib/content";
 
 // Page liée à la session : rendue à la demande (navigation bloquante assumée).
 export const instant = false;
@@ -16,33 +18,47 @@ export const metadata: Metadata = { title: "Nouvel article" };
 
 export default async function NouvelArticle({ searchParams }: { searchParams: Promise<{ modele?: string }> }) {
   await exigerAdmin(); // vérification d'accès (rend aussi la page dynamique)
-  const [d, { modele: idModele }] = await Promise.all([donneesEditeur(), searchParams]);
-  const modele = trouverModele(idModele);
+  const [d, { modele: idModele }, enregistres] = await Promise.all([donneesEditeur(), searchParams, modelesArticleEnregistres()]);
+  // Modèles fournis, puis modèles enregistrés par les rédacteurs (bibliothèque partagée, « perso-<id> »).
+  const modeles = [
+    ...MODELES_ARTICLE.map((m) => ({ ...m, auteur: null as string | null })),
+    ...enregistres.map((m) => ({
+      id: `perso-${m.id}`,
+      nom: m.nom,
+      description: m.description ?? "Modèle enregistré.",
+      type: m.typeArticle ?? ("ACTUALITE" as const),
+      auteur: m.auteur,
+      contenu: (): TiptapDoc => ({ type: "doc", content: m.contenu.length ? m.contenu : DOCUMENT_VIDE.content }),
+    })),
+  ];
+  const modele = modeles.find((m) => m.id === idModele);
   return (
     <>
       <EnTeteAdmin titre="Nouvel article" description="Brouillon → Publié ou Programmé. Image de Une, texte alternatif et chapeau sont requis pour publier." />
       <nav aria-label="Partir d'un modèle" className="mb-6">
         <p className="mb-2 text-sm font-semibold">Partir d&apos;un modèle</p>
         <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          {[{ id: "", nom: "Page blanche", description: "Un paragraphe vide, sans structure.", type: null }, ...MODELES_ARTICLE].map((m) => {
+          {[{ id: "", nom: "Page blanche", description: "Un paragraphe vide, sans structure.", type: null, auteur: null, contenu: null }, ...modeles].map((m) => {
             const actif = (modele?.id ?? "") === m.id;
             return (
-              <Link
+              <LienModele
                 key={m.id || "vide"}
                 href={m.id ? `/admin/articles/nouveau?modele=${m.id}` : "/admin/articles/nouveau"}
                 aria-current={actif ? "true" : undefined}
                 className={cn("block border px-3 py-2.5 text-xs transition-colors", actif ? "border-or bg-or-clair" : "border-ligne bg-fond hover:border-or")}
               >
+                {m.contenu ? <Vignette blocs={m.contenu().content} className="mb-2 h-24" /> : <div className="mb-2 grid h-24 place-items-center border border-dashed border-ligne bg-white text-texte-doux">+</div>}
                 <strong className="block text-sm">{m.nom}</strong>
                 {m.type && <span className="font-titre uppercase tracking-[0.1em] text-or-fonce">{LIBELLES_TYPE[m.type]} · </span>}
                 <span className="text-texte-doux">{m.description}</span>
-              </Link>
+                {m.auteur && <span className="mt-1 block text-[11px] text-texte-doux">Enregistré par {m.auteur}</span>}
+              </LienModele>
             );
           })}
         </div>
         {modele && (
           <p className="mt-2 text-xs text-texte-doux">
-            Remplacez chaque consigne « [À compléter : …] » : l&apos;article ne peut pas être publié tant qu&apos;il en reste. Changer de modèle efface le texte non enregistré.
+            Remplacez chaque consigne « [À compléter : …] » : l&apos;article ne peut pas être publié tant qu&apos;il en reste. Changer de modèle remplace le texte non enregistré (une confirmation est demandée).
           </p>
         )}
       </nav>

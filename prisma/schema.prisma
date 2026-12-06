@@ -76,6 +76,9 @@ model Admin {
   journal           JournalActivite[]
   importsPdf        ImportPdf[]
   brouillons        BrouillonArticle[]
+  modelesBlocs      ModeleBloc[]
+  /// Préférences de l'éditeur d'articles : éléments favoris et récemment utilisés.
+  preferencesEditeur Json?
   creeLe            DateTime          @default(now())
   modifieLe         DateTime          @updatedAt
 }
@@ -168,6 +171,32 @@ model BrouillonArticle {
   majLe       DateTime @updatedAt
 
   @@unique([articleId, adminId])
+}
+
+/// Bibliothèque partagée de l'éditeur : un bloc réglé (preset), une section complète ou un article entier
+/// enregistrés pour être réinsérés. Tous les rédacteurs les utilisent ; l'auteur ou un super admin les gère.
+enum CategorieModele {
+  PRESET
+  SECTION
+  ARTICLE
+}
+
+model ModeleBloc {
+  id          String          @id @default(cuid())
+  nom         String
+  description String?
+  categorie   CategorieModele
+  /// Modèle d'article : type proposé à la création.
+  typeArticle TypeContenu?
+  /// Contenu Tiptap : un tableau de blocs (preset, section) ou un document (article).
+  contenu     Json
+  archive     Boolean         @default(false)
+  auteurId    String?
+  auteur      Admin?          @relation(fields: [auteurId], references: [id], onDelete: SetNull)
+  creeLe      DateTime        @default(now())
+  majLe       DateTime        @updatedAt
+
+  @@index([categorie, archive])
 }
 
 model Rubrique {
