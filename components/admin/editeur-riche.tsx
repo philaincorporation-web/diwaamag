@@ -35,6 +35,8 @@ import {
   Maximize2,
   Minimize2,
   SlidersHorizontal,
+  SquareDashed,
+  Ungroup,
 } from "lucide-react";
 import { TRANSITIONS_MINIMUM } from "@/lib/plan-encarts";
 import { TransitionsAuto } from "@/components/admin/transitions-auto";
@@ -55,6 +57,8 @@ import {
   insererEncadre,
   paragrapheApres,
   supprimerBloc,
+  changerSection,
+  retirerSection,
 } from "@/components/admin/blocs-editeur";
 import {
   ALIGNEMENTS_IMAGE,
@@ -73,6 +77,14 @@ import {
   lireReglageTexte,
   type RepartitionColonnes,
   type StyleEncadre,
+  FONDS_SECTION,
+  LARGEURS_SECTION,
+  ESPACEMENTS_SECTION,
+  HAUTEURS_ESPACEUR,
+  lireFondSection,
+  lireLargeurSection,
+  lireEspacementSection,
+  lireHauteurEspaceur,
 } from "@/lib/blocs";
 
 
@@ -260,20 +272,37 @@ function PanneauReglages({ editor, vertical }: { editor: Editor; vertical?: bool
           point: lirePoint(a.point),
         };
       }
+      if (ed.isActive("espaceur")) return { type: "espaceur" as const, hauteur: lireHauteurEspaceur(ed.getAttributes("espaceur").hauteur) };
       const colonnes = blocParent(ed, "colonnes");
       if (colonnes) return { type: "colonnes" as const, repartition: lireRepartition(colonnes.node.attrs.repartition) };
       const encadre = blocParent(ed, "encadre");
       if (encadre) return { type: "encadre" as const, style: lireStyleEncadre(encadre.node.attrs.style) };
+      // Dans une section : ses réglages s'affichent dans ReglagesSection, pas d'astuce ici.
+      if (blocParent(ed, "section")) return { type: "section" as const };
       return null;
     },
   });
+
+  if (etat?.type === "section") return null;
+  if (etat?.type === "espaceur") {
+    return (
+      <div className={cn("flex gap-3", vertical ? "flex-col items-stretch p-4" : "flex-wrap items-end border-b border-or/50 bg-or-clair/40 px-3 py-3")}>
+        <Reglage label="Hauteur de l'espaceur">
+          <Choix valeur={etat.hauteur} options={HAUTEURS_ESPACEUR} onChange={(v) => editor.chain().updateAttributes("espaceur", { hauteur: v }).run()} />
+        </Reglage>
+        <button type="button" onClick={() => editor.chain().focus().deleteSelection().run()} className={cn(classesBoutonPanneau, "border-danger/30 bg-fond text-danger hover:bg-danger hover:text-white")}>
+          <Trash2 className="size-4" aria-hidden /> Retirer l&apos;espaceur
+        </button>
+      </div>
+    );
+  }
 
   if (!etat) {
     if (vertical) {
       return (
         <div className="p-4 text-sm text-texte-doux">
           <SlidersHorizontal className="mb-2 size-5 text-or-fonce" aria-hidden />
-          Cliquez sur une image, ou placez le curseur dans des colonnes ou un encadré : ses réglages s&apos;affichent ici.
+          Cliquez sur une image ou un espaceur, ou placez le curseur dans une section, des colonnes ou un encadré : ses réglages s&apos;affichent ici.
         </div>
       );
     }
@@ -347,6 +376,63 @@ function PanneauReglages({ editor, vertical }: { editor: Editor; vertical?: bool
   );
 }
 
+/** Réglages de la section qui contient le curseur : nom (plan de l'article), fond, largeur, espacement. */
+function ReglagesSection({ editor, vertical }: { editor: Editor; vertical?: boolean }) {
+  const etat = useEditorState({
+    editor,
+    selector: ({ editor: ed }) => {
+      const s = blocParent(ed, "section");
+      if (!s) return null;
+      return {
+        nom: String(s.node.attrs.nom ?? ""),
+        fond: lireFondSection(s.node.attrs.fond),
+        largeur: lireLargeurSection(s.node.attrs.largeur),
+        espacement: lireEspacementSection(s.node.attrs.espacement),
+      };
+    },
+  });
+  if (!etat) return null;
+  return (
+    <div className={cn("grid gap-3", vertical ? "border-t border-ligne p-4" : "border-b border-or/50 bg-or-clair/40 px-3 py-3 sm:grid-cols-2 lg:grid-cols-4")}>
+      {vertical && (
+        <p className="flex items-center gap-1.5 font-titre text-xs uppercase tracking-[0.14em] text-or-fonce">
+          <SquareDashed className="size-3.5" aria-hidden /> Section{etat.nom ? ` · ${etat.nom}` : ""}
+        </p>
+      )}
+      <Reglage label="Nom (plan de l'article)">
+        <input
+          className={classesChampPanneau}
+          value={etat.nom}
+          maxLength={60}
+          placeholder="Ex. : Témoignages"
+          onChange={(ev) => changerSection(editor, { nom: ev.target.value || null })}
+          onKeyDown={(ev) => ev.key === "Enter" && ev.preventDefault()}
+        />
+      </Reglage>
+      <Reglage label="Fond">
+        <Choix valeur={etat.fond} options={FONDS_SECTION} onChange={(v) => changerSection(editor, { fond: v })} />
+      </Reglage>
+      <Reglage label="Largeur du contenu">
+        <Choix valeur={etat.largeur} options={LARGEURS_SECTION} onChange={(v) => changerSection(editor, { largeur: v })} />
+      </Reglage>
+      <Reglage label="Espacement">
+        <Choix valeur={etat.espacement} options={ESPACEMENTS_SECTION} onChange={(v) => changerSection(editor, { espacement: v })} />
+      </Reglage>
+      <div className={cn("flex flex-wrap gap-2", !vertical && "sm:col-span-2 lg:col-span-4")}>
+        <button type="button" onClick={() => paragrapheApres(editor, "section")} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
+          <CornerDownLeft className="size-4" aria-hidden /> Paragraphe après la section
+        </button>
+        <button type="button" onClick={() => retirerSection(editor)} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")} title="Le contenu reste à sa place, seul le regroupement disparaît">
+          <Ungroup className="size-4" aria-hidden /> Retirer la section
+        </button>
+        <button type="button" onClick={() => supprimerBloc(editor, "section")} className={cn(classesBoutonPanneau, "border-danger/30 bg-fond text-danger hover:bg-danger hover:text-white")}>
+          <Trash2 className="size-4" aria-hidden /> Supprimer avec son contenu
+        </button>
+      </div>
+    </div>
+  );
+}
+
 const LIBELLES_REGLAGES_TEXTE: Record<(typeof REGLAGES_TEXTE)[number]["attribut"], string> = {
   tailleTexte: "Taille",
   alignTexte: "Alignement",
@@ -396,8 +482,9 @@ function BilanPubs({ editor }: { editor: Editor }) {
     editor,
     selector: ({ editor: ed }) => {
       let n = 0;
-      ed.state.doc.forEach((b) => {
+      ed.state.doc.descendants((b) => {
         if (b.type.name === "encartPub") n += 1;
+        return b.type.name === "section";
       });
       return n;
     },
@@ -497,6 +584,8 @@ export function EditeurRiche({
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({
+        // Remplacé par DocumentArticle (BLOCS_MISE_EN_PAGE) : l'article admet aussi des sections.
+        document: false,
         heading: { levels: [2, 3] },
         link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener nofollow" } },
       }),
@@ -530,13 +619,18 @@ export function EditeurRiche({
    * dans l'élément inséré. Un bloc « racine » placé au curseur sort des colonnes ou de l'encadré.
    */
   const poser = useCallback(
-    (contenu: object, pos: number | null, racine?: boolean) => {
+    (contenu: object, pos: number | null, racine?: boolean, section?: boolean) => {
       if (!editor) return;
       let debut: number;
       let fin: number;
-      const parent = racine && pos === null ? (blocParent(editor, "colonnes") ?? blocParent(editor, "encadre")) : null;
-      if (pos !== null) debut = fin = pos;
-      else if (parent) debut = fin = parent.pos + parent.node.nodeSize;
+      // Une section se place au premier niveau de l'article ; un bloc « racine » sort des colonnes ou de l'encadré.
+      const parent =
+        pos !== null ? null : section ? blocParent(editor, "section") : racine ? (blocParent(editor, "colonnes") ?? blocParent(editor, "encadre")) : null;
+      if (pos !== null) {
+        // Une section demandée à l'intérieur d'une autre se place juste après celle-ci.
+        const $p = editor.state.doc.resolve(pos);
+        debut = fin = section && $p.depth > 0 ? $p.after(1) : pos;
+      } else if (parent) debut = fin = parent.pos + parent.node.nodeSize;
       else {
         const { selection } = editor.state;
         const $f = selection.$from;
@@ -544,7 +638,9 @@ export function EditeurRiche({
         else {
           // Bloc de premier niveau du conteneur (article, colonne, encadré) : on ne glisse rien dans une liste ou une citation.
           let d = $f.depth;
-          while (d > 1 && !["doc", "colonne", "encadre"].includes($f.node(d - 1).type.name)) d--;
+          while (d > 1 && !["doc", "section", "colonne", "encadre"].includes($f.node(d - 1).type.name)) d--;
+          // Une section se place hors des colonnes et encadrés, au premier niveau.
+          if (section) d = 1;
           const vide = d === $f.depth && $f.parent.type.name === "paragraph" && $f.parent.content.size === 0;
           debut = vide ? $f.before(d) : $f.after(d);
           fin = $f.after(d);
@@ -588,7 +684,7 @@ export function EditeurRiche({
         }
         return poser({ type: "youtube", attrs: { src: url.trim() } }, pos, true);
       }
-      if (el.contenu) poser(el.contenu(), pos, el.racine);
+      if (el.contenu) poser(el.contenu(), pos, el.racine, el.section);
     },
     [poser],
   );
@@ -605,7 +701,7 @@ export function EditeurRiche({
         return insererPub(publicite === "auto" ? null : publicite, positionDepot(view, pos, y, true));
       }
       const el = elements.find((e) => e.id === id);
-      if (el) inserer(el, positionDepot(view, pos, y, !!el.racine || el.id === "image"));
+      if (el) inserer(el, positionDepot(view, pos, y, !!el.racine || el.id === "image", el.section));
     };
   }, [elements, inserer, insererPub]);
 
@@ -683,6 +779,7 @@ export function EditeurRiche({
             <>
               <BarreOutils editor={editor} medias={medias} pubs={pubs} pleinEcran={pleinEcran} />
               {!pleinEcran && <PanneauReglages editor={editor} />}
+              {!pleinEcran && <ReglagesSection editor={editor} />}
               {!pleinEcran && <ReglagesTexte editor={editor} />}
               {!pleinEcran && <BarreApercu apercu={apercu} onChange={setApercu} onPleinEcran={() => setPleinEcran(true)} />}
             </>
@@ -707,6 +804,7 @@ export function EditeurRiche({
           <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-ligne bg-fond lg:block" aria-label="Réglages du bloc">
             <p className="border-b border-ligne px-4 py-3 font-titre text-sm uppercase tracking-[0.14em]">Réglages du bloc</p>
             <PanneauReglages editor={editor} vertical />
+            <ReglagesSection editor={editor} vertical />
             <ReglagesTexte editor={editor} vertical />
           </aside>
         )}

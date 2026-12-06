@@ -45,7 +45,40 @@ export const REPARTITIONS_COLONNES = [
   { valeur: "1-1", libelle: "2 colonnes égales" },
   { valeur: "2-1", libelle: "2 colonnes : large + étroite" },
   { valeur: "1-2", libelle: "2 colonnes : étroite + large" },
+  { valeur: "3-1", libelle: "2 colonnes : 3/4 + 1/4" },
+  { valeur: "1-3", libelle: "2 colonnes : 1/4 + 3/4" },
   { valeur: "1-1-1", libelle: "3 colonnes égales" },
+  { valeur: "1-2-1", libelle: "3 colonnes : centre large" },
+  { valeur: "1-1-1-1", libelle: "4 colonnes égales" },
+] as const satisfies readonly Option<string>[];
+
+/** Section : fond pris dans la charte. */
+export const FONDS_SECTION = [
+  { valeur: "aucun", libelle: "Sans fond" },
+  { valeur: "creme", libelle: "Crème" },
+  { valeur: "or", libelle: "Doré clair" },
+  { valeur: "sombre", libelle: "Sombre" },
+] as const satisfies readonly Option<string>[];
+
+/** Section : largeur du contenu dans la colonne de l'article. */
+export const LARGEURS_SECTION = [
+  { valeur: "normale", libelle: "Toute la colonne" },
+  { valeur: "etroite", libelle: "Resserrée (lecture)" },
+] as const satisfies readonly Option<string>[];
+
+/** Section : espace autour (et à l'intérieur si elle a un fond). */
+export const ESPACEMENTS_SECTION = [
+  { valeur: "m", libelle: "Moyen" },
+  { valeur: "s", libelle: "Petit" },
+  { valeur: "l", libelle: "Grand" },
+] as const satisfies readonly Option<string>[];
+
+/** Hauteur d'un espaceur. */
+export const HAUTEURS_ESPACEUR = [
+  { valeur: "m", libelle: "Moyen" },
+  { valeur: "s", libelle: "Petit" },
+  { valeur: "l", libelle: "Grand" },
+  { valeur: "xl", libelle: "Très grand" },
 ] as const satisfies readonly Option<string>[];
 
 /** Style d'un encadré. */
@@ -62,6 +95,10 @@ export type FormatImage = (typeof FORMATS_IMAGE)[number]["valeur"];
 export type PointImage = (typeof POINTS_IMAGE)[number]["valeur"];
 export type RepartitionColonnes = (typeof REPARTITIONS_COLONNES)[number]["valeur"];
 export type StyleEncadre = (typeof STYLES_ENCADRE)[number]["valeur"];
+export type FondSection = (typeof FONDS_SECTION)[number]["valeur"];
+export type LargeurSection = (typeof LARGEURS_SECTION)[number]["valeur"];
+export type EspacementSection = (typeof ESPACEMENTS_SECTION)[number]["valeur"];
+export type HauteurEspaceur = (typeof HAUTEURS_ESPACEUR)[number]["valeur"];
 
 export const lireTaille = (v: unknown): TailleImage => lire(TAILLES_IMAGE, v);
 export const lireAlignement = (v: unknown): AlignementImage => lire(ALIGNEMENTS_IMAGE, v);
@@ -69,12 +106,38 @@ export const lireFormat = (v: unknown): FormatImage => lire(FORMATS_IMAGE, v);
 export const lirePoint = (v: unknown): PointImage => lire(POINTS_IMAGE, v);
 export const lireRepartition = (v: unknown): RepartitionColonnes => lire(REPARTITIONS_COLONNES, v);
 export const lireStyleEncadre = (v: unknown): StyleEncadre => lire(STYLES_ENCADRE, v);
+export const lireFondSection = (v: unknown): FondSection => lire(FONDS_SECTION, v);
+export const lireLargeurSection = (v: unknown): LargeurSection => lire(LARGEURS_SECTION, v);
+export const lireEspacementSection = (v: unknown): EspacementSection => lire(ESPACEMENTS_SECTION, v);
+export const lireHauteurEspaceur = (v: unknown): HauteurEspaceur => lire(HAUTEURS_ESPACEUR, v);
+
+/**
+ * Attributs data-* d'une section (site et éditeur). Les valeurs par défaut ne sont pas écrites : une section
+ * « sans fond, toute la colonne, espacement moyen » est un simple regroupement, sans effet visible.
+ */
+export function attributsSection(attrs: Record<string, unknown> | undefined): Record<string, string> {
+  const res: Record<string, string> = {};
+  const fond = lireFondSection(attrs?.fond);
+  const largeur = lireLargeurSection(attrs?.largeur);
+  const espacement = lireEspacementSection(attrs?.espacement);
+  if (fond !== "aucun") res["data-fond"] = fond;
+  if (largeur !== "normale") res["data-largeur"] = largeur;
+  if (espacement !== "m") res["data-espacement"] = espacement;
+  return res;
+}
 
 /** Nombre de colonnes d'une répartition. */
 export const nombreColonnes = (r: RepartitionColonnes) => r.split("-").length;
 
 /** Contenu admis dans une colonne ou un encadré : pas de colonnes ni d'encadré imbriqués. */
-export const CONTENU_INTERNE = "(paragraph | heading | bulletList | orderedList | blockquote | image | horizontalRule)+";
+export const CONTENU_INTERNE = "(paragraph | heading | bulletList | orderedList | blockquote | image | horizontalRule | espaceur)+";
+
+/**
+ * Hiérarchie de l'article : Section › Colonnes › Colonne › éléments. Une section regroupe des blocs ordinaires
+ * (groupe « block ») ; elle n'appartient pas à ce groupe, donc ne peut pas contenir une autre section.
+ */
+export const CONTENU_DOCUMENT = "(block | section)+";
+export const CONTENU_SECTION = "block+";
 
 /* Réglages de texte (paragraphes et intertitres). Paliers fixes : le site reste homogène et lisible sur téléphone.
    Valeur par défaut = attribut absent (rien n'est écrit dans le contenu). */

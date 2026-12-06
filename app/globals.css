@@ -132,7 +132,8 @@ svg.lucide {
 /* Paragraphes justifiés, avec césure française (attribut lang de l'article) : la césure évite les grands
    blancs entre les mots, surtout sur téléphone. Seuls les paragraphes du texte sont concernés : titres,
    citations, listes, légendes et encarts gardent leur alignement. Dernière ligne alignée à gauche. */
-.corps-article > p {
+.corps-article > p,
+.corps-article :where(.bloc-section) > p {
   text-align: justify;
   text-justify: inter-word;
   -webkit-hyphens: auto;
@@ -287,7 +288,8 @@ svg.lucide {
 .corps-article h2,
 .corps-article hr,
 .corps-article .bloc-colonnes,
-.corps-article .bloc-encadre {
+.corps-article .bloc-encadre,
+.corps-article .bloc-section {
   clear: both;
 }
 
@@ -302,7 +304,47 @@ svg.lucide {
   .corps-article .bloc-colonnes[data-repartition="2-1"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   .corps-article .bloc-colonnes[data-repartition="1-2"] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .corps-article .bloc-colonnes[data-repartition="1-1-1"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .corps-article .bloc-colonnes[data-repartition="3-1"] { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+  .corps-article .bloc-colonnes[data-repartition="1-3"] { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+  .corps-article .bloc-colonnes[data-repartition="1-2-1"] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
+  /* 4 colonnes : deux par ligne sur tablette, quatre à partir de 760 px de texte. */
+  .corps-article .bloc-colonnes[data-repartition="1-1-1-1"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@container article (min-width: 760px) {
+  .corps-article .bloc-colonnes[data-repartition="1-1-1-1"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* ——— Sections : regroupent des blocs sous un fond, une largeur et un espacement communs. ———
+   Sans fond, une section n'est qu'un peu plus détachée des blocs qui l'entourent. */
+.corps-article :where(.bloc-section) > * + * { margin-top: 1.25em; }
+.corps-article :where(.bloc-section) > :first-child { margin-top: 0; }
+.corps-article > .bloc-section[data-espacement="s"] { margin-block: 1.25em; }
+.corps-article > .bloc-section[data-fond],
+.corps-article > .bloc-section:not([data-espacement]) { margin-block: 2.25em; }
+.corps-article > .bloc-section[data-espacement="l"] { margin-block: 3.5em; }
+.corps-article > .bloc-section:first-child { margin-top: 0; }
+.corps-article .bloc-section[data-fond] { --marge-section: 1.75em; padding: 1.5em var(--marge-section); }
+.corps-article .bloc-section[data-fond][data-espacement="s"] { --marge-section: 1.1em; padding-block: 1em; }
+.corps-article .bloc-section[data-fond][data-espacement="l"] { --marge-section: 2.5em; padding-block: 2.5em; }
+.corps-article .bloc-section[data-fond="creme"] { background: var(--fond-2); }
+.corps-article .bloc-section[data-fond="or"] { background: var(--or-clair); }
+.corps-article .bloc-section[data-fond="sombre"] { background: var(--fond-sombre); color: #e6e2d8; }
+.corps-article .bloc-section[data-fond="sombre"] :is(h2, h3, strong) { color: #ffffff; }
+.corps-article .bloc-section[data-fond="sombre"] a { color: var(--or); }
+.corps-article .bloc-section[data-fond="sombre"] blockquote { background: rgb(255 255 255 / 0.06); }
+/* Largeur resserrée : le contenu garde une longueur de ligne confortable, centré dans la colonne. */
+.corps-article .bloc-section[data-largeur="etroite"] { padding-inline: max(0px, calc((100% - 36em) / 2)); }
+.corps-article .bloc-section[data-largeur="etroite"][data-fond] { padding-inline: max(var(--marge-section), calc((100% - 36em) / 2)); }
+@container article (max-width: 519px) {
+  .corps-article .bloc-section[data-fond] { --marge-section: 1.1em; padding-block: 1.25em; }
+}
+
+/* Espaceur : un blanc vertical, sans marge propre ni marge du bloc suivant. */
+.corps-article .bloc-espaceur { height: 3rem; margin: 0; }
+.corps-article .bloc-espaceur[data-hauteur="s"] { height: 1.5rem; }
+.corps-article .bloc-espaceur[data-hauteur="l"] { height: 5rem; }
+.corps-article .bloc-espaceur[data-hauteur="xl"] { height: 8rem; }
+.corps-article .bloc-espaceur + * { margin-top: 0; }
 .corps-article .bloc-colonne { min-width: 0; }
 .corps-article .bloc-colonne > * + *,
 .corps-article .bloc-encadre > * + * { margin-top: 0.9em; }
@@ -354,6 +396,32 @@ svg.lucide {
 @container article (max-width: 519px) {
   .corps-article .bloc-encadre { padding: 1em 1.1em; }
 }
+/* Éditeur : bords des sections et des espaceurs visibles, avec le nom de la section. */
+.editeur .ProseMirror .bloc-section {
+  position: relative;
+  outline: 1px dashed var(--or);
+  outline-offset: 6px;
+}
+.editeur .ProseMirror .bloc-section::before {
+  content: "Section";
+  position: absolute;
+  top: -1.05rem;
+  left: -6px;
+  padding: 0 0.4rem;
+  background: var(--or);
+  color: #111111;
+  font: 600 0.625rem/1rem var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.editeur .ProseMirror .bloc-section[data-nom]::before { content: "Section · " attr(data-nom); }
+.editeur .ProseMirror .bloc-espaceur {
+  outline: 1px dashed var(--ligne);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--or) 14%, transparent) 6px 7px);
+}
+.editeur .ProseMirror .bloc-espaceur.ProseMirror-selectednode { outline: 2px solid var(--or); }
+
 /* Éditeur : bords des colonnes visibles pour savoir où l'on écrit. */
 .editeur .ProseMirror .bloc-colonne {
   outline: 1px dashed var(--ligne);
@@ -403,7 +471,8 @@ svg.lucide {
     font-size: 1.0625rem;
     line-height: 1.75;
   }
-  .corps-article > * + * {
+  .corps-article > * + *,
+  .corps-article :where(.bloc-section) > * + * {
     margin-top: 1.1em;
   }
   .corps-article h2 {

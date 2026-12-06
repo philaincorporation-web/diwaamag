@@ -2,6 +2,14 @@
 // et l'éditeur (transitions automatiques montrées en fantôme), pour que l'aperçu corresponde exactement au site.
 import type { TiptapNode } from "@/lib/content";
 
+/**
+ * Blocs du corps « à plat » : le contenu de chaque section remplace la section. Les encarts se placent ainsi entre
+ * les blocs d'une section comme entre ceux de l'article ; un article sans section est inchangé.
+ */
+export function blocsAPlat(blocs: TiptapNode[]): TiptapNode[] {
+  return blocs.flatMap((b) => (b.type === "section" ? (b.content ?? []) : [b]));
+}
+
 /** Nombre minimal de transitions publicitaires dans un article (complétées automatiquement). */
 export const TRANSITIONS_MINIMUM = 3;
 

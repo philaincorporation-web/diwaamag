@@ -1,4 +1,4 @@
-// Blocs de mise en page de l'éditeur d'article : image réglable, colonnes, encadré.
+// Blocs de mise en page de l'éditeur d'article : section, image réglable, colonnes, encadré, espaceur.
 // Le HTML produit dans l'éditeur porte les mêmes classes et attributs que le rendu du site
 // (components/site/texte-riche.tsx) : la feuille de styles commune (globals.css) donne le même aspect.
 
@@ -19,6 +19,12 @@ import {
   type StyleEncadre,
   REGLAGES_TEXTE,
   lireReglageTexte,
+  CONTENU_DOCUMENT,
+  CONTENU_SECTION,
+  lireFondSection,
+  lireLargeurSection,
+  lireEspacementSection,
+  lireHauteurEspaceur,
 } from "@/lib/blocs";
 
 /** Attribut enregistré dans le JSON et reporté en data-* dans le HTML de l'éditeur. */
@@ -63,7 +69,7 @@ export const Colonne = Node.create({
 export const Colonnes = Node.create({
   name: "colonnes",
   group: "block",
-  content: "colonne{2,3}",
+  content: "colonne{2,4}",
   isolating: true,
   defining: true,
   addAttributes() {
@@ -93,6 +99,57 @@ export const Encadre = Node.create({
   },
 });
 
+/** Racine de l'article : des blocs ordinaires et des sections (remplace le document de StarterKit). */
+export const DocumentArticle = Node.create({
+  name: "doc",
+  topNode: true,
+  content: CONTENU_DOCUMENT,
+});
+
+/**
+ * Section : regroupe des blocs (colonnes comprises) sous un fond, une largeur et un espacement communs.
+ * Son nom ne sert qu'à l'éditeur (plan de l'article) ; les valeurs par défaut ne sont pas écrites dans le HTML.
+ */
+export const Section = Node.create({
+  name: "section",
+  group: "section",
+  content: CONTENU_SECTION,
+  defining: true,
+  isolating: true,
+  addAttributes() {
+    return {
+      nom: attribut("nom", null),
+      fond: { ...attribut("fond", "aucun", lireFondSection), renderHTML: (a: Record<string, unknown>) => (lireFondSection(a.fond) === "aucun" ? {} : { "data-fond": lireFondSection(a.fond) }) },
+      largeur: { ...attribut("largeur", "normale", lireLargeurSection), renderHTML: (a: Record<string, unknown>) => (lireLargeurSection(a.largeur) === "normale" ? {} : { "data-largeur": lireLargeurSection(a.largeur) }) },
+      espacement: { ...attribut("espacement", "m", lireEspacementSection), renderHTML: (a: Record<string, unknown>) => (lireEspacementSection(a.espacement) === "m" ? {} : { "data-espacement": lireEspacementSection(a.espacement) }) },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "section[data-section]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["section", mergeAttributes(HTMLAttributes, { "data-section": "", class: "bloc-section" }), 0];
+  },
+});
+
+/** Espaceur : un blanc vertical de hauteur réglable (paliers). */
+export const Espaceur = Node.create({
+  name: "espaceur",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addAttributes() {
+    return { hauteur: attribut("hauteur", "m", lireHauteurEspaceur) };
+  },
+  parseHTML() {
+    return [{ tag: "div[data-espaceur]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-espaceur": "", class: "bloc-espaceur", "aria-hidden": "true" })];
+  },
+});
+
 /** Taille, alignement, style et couleur des paragraphes et intertitres (attributs data-*, comme sur le site). */
 const StyleTexte = Extension.create({
   name: "styleTexte",
@@ -118,13 +175,13 @@ const StyleTexte = Extension.create({
   },
 });
 
-export const BLOCS_MISE_EN_PAGE = [ImageMiseEnPage, Colonnes, Colonne, Encadre, StyleTexte];
+export const BLOCS_MISE_EN_PAGE = [DocumentArticle, Section, Espaceur, ImageMiseEnPage, Colonnes, Colonne, Encadre, StyleTexte];
 // DeplacementBlocs est défini plus bas (raccourcis clavier) et ajouté à la liste des extensions par l'éditeur.
 
 // ——— Commandes ———
 
 /** Bloc « colonnes » ou « encadre » qui contient le curseur (le plus proche). */
-export function blocParent(editor: Editor, nom: "colonnes" | "encadre"): { pos: number; node: PmNode } | null {
+export function blocParent(editor: Editor, nom: "colonnes" | "encadre" | "section"): { pos: number; node: PmNode } | null {
   const { $from } = editor.state.selection;
   for (let d = $from.depth; d > 0; d--) {
     const node = $from.node(d);
@@ -179,6 +236,21 @@ export function changerRepartition(editor: Editor, repartition: RepartitionColon
   editor.view.dispatch(editor.state.tr.replaceWith(bloc.pos, bloc.pos + bloc.node.nodeSize, nouveau));
 }
 
+/** Change un réglage de la section qui contient le curseur (nom, fond, largeur, espacement). */
+export function changerSection(editor: Editor, attrs: Record<string, string | null>) {
+  const bloc = blocParent(editor, "section");
+  if (!bloc) return;
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(bloc.pos, undefined, { ...bloc.node.attrs, ...attrs }));
+}
+
+/** Retire la section qui contient le curseur en gardant son contenu à la même place. */
+export function retirerSection(editor: Editor) {
+  const bloc = blocParent(editor, "section");
+  if (!bloc) return;
+  editor.view.dispatch(editor.state.tr.replaceWith(bloc.pos, bloc.pos + bloc.node.nodeSize, bloc.node.content));
+  editor.view.focus();
+}
+
 export function changerStyleEncadre(editor: Editor, style: StyleEncadre) {
   const bloc = blocParent(editor, "encadre");
   if (!bloc) return;
@@ -186,14 +258,14 @@ export function changerStyleEncadre(editor: Editor, style: StyleEncadre) {
 }
 
 /** Supprime le bloc entier (colonnes ou encadré) qui contient le curseur. */
-export function supprimerBloc(editor: Editor, nom: "colonnes" | "encadre") {
+export function supprimerBloc(editor: Editor, nom: "colonnes" | "encadre" | "section") {
   const bloc = blocParent(editor, nom);
   if (!bloc) return;
   editor.chain().focus().deleteRange({ from: bloc.pos, to: bloc.pos + bloc.node.nodeSize }).run();
 }
 
 /** Ajoute un paragraphe vide après le bloc et y place le curseur (sortir d'un bloc en fin d'article). */
-export function paragrapheApres(editor: Editor, nom: "colonnes" | "encadre") {
+export function paragrapheApres(editor: Editor, nom: "colonnes" | "encadre" | "section") {
   const bloc = blocParent(editor, nom);
   if (!bloc) return;
   const apres = bloc.pos + bloc.node.nodeSize;
@@ -202,14 +274,20 @@ export function paragrapheApres(editor: Editor, nom: "colonnes" | "encadre") {
 
 // ——— Déplacement des blocs ———
 
-/** Bloc de premier niveau qui contient la sélection (paragraphe, image, colonnes, encadré…). */
-function blocCourant(state: EditorState): { pos: number; node: PmNode; index: number } | null {
+/**
+ * Bloc qui contient la sélection, au niveau de l'article ou, dans une section, au niveau de la section
+ * (paragraphe, image, colonnes, encadré…). Une section sélectionnée entière se déplace dans l'article.
+ */
+function blocCourant(state: EditorState): { pos: number; node: PmNode; index: number; parent: PmNode } | null {
   const sel = state.selection;
-  if (sel instanceof NodeSelection && sel.$from.depth === 0) {
-    return { pos: sel.from, node: sel.node, index: sel.$from.index(0) };
+  const $f = sel.$from;
+  const dansSection = $f.depth >= 1 && $f.node(1).type.name === "section";
+  if (sel instanceof NodeSelection && ($f.depth === 0 || ($f.depth === 1 && dansSection))) {
+    return { pos: sel.from, node: sel.node, index: $f.index($f.depth), parent: $f.parent };
   }
-  if (sel.$from.depth < 1) return null;
-  return { pos: sel.$from.before(1), node: sel.$from.node(1), index: sel.$from.index(0) };
+  const d = dansSection ? 2 : 1;
+  if ($f.depth < d) return null;
+  return { pos: $f.before(d), node: $f.node(d), index: $f.index(d - 1), parent: $f.node(d - 1) };
 }
 
 /**
@@ -220,9 +298,9 @@ export function deplacerBloc(state: EditorState, dispatch: ((tr: Transaction) =>
   const bloc = blocCourant(state);
   if (!bloc) return false;
   const voisinIndex = bloc.index + sens;
-  if (voisinIndex < 0 || voisinIndex >= state.doc.childCount) return false;
+  if (voisinIndex < 0 || voisinIndex >= bloc.parent.childCount) return false;
   if (!dispatch) return true;
-  const voisin = state.doc.child(voisinIndex);
+  const voisin = bloc.parent.child(voisinIndex);
   const debut = sens === -1 ? bloc.pos - voisin.nodeSize : bloc.pos;
   const fin = sens === -1 ? bloc.pos + bloc.node.nodeSize : bloc.pos + bloc.node.nodeSize + voisin.nodeSize;
   const decalage = sens === -1 ? -voisin.nodeSize : voisin.nodeSize;

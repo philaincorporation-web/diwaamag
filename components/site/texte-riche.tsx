@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import type { TiptapDoc, TiptapMark, TiptapNode } from "@/lib/content";
 import { slugify, texteBrut } from "@/lib/content";
 import { imageOptimisable } from "@/lib/images";
-import { attributsTexte, lireAlignement, lireFormat, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
+import { attributsSection, attributsTexte, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
 
 function lienSur(href: unknown): string | null {
   if (typeof href !== "string") return null;
@@ -142,6 +142,14 @@ function Noeud({ n }: { n: TiptapNode }): React.ReactNode {
       );
     case "colonne":
       return <div className="bloc-colonne">{enfants}</div>;
+    case "section":
+      return (
+        <section className="bloc-section" {...attributsSection(n.attrs)}>
+          {enfants}
+        </section>
+      );
+    case "espaceur":
+      return <div className="bloc-espaceur" data-hauteur={lireHauteurEspaceur(n.attrs?.hauteur)} aria-hidden />;
     case "encadre":
       return (
         <aside className="bloc-encadre" data-style={lireStyleEncadre(n.attrs?.style)}>
@@ -171,7 +179,7 @@ export type EncartTexte = {
 };
 
 export { planEncarts, TRANSITIONS_MINIMUM } from "@/lib/plan-encarts";
-import { planEncarts, TRANSITIONS_MINIMUM } from "@/lib/plan-encarts";
+import { blocsAPlat, planEncarts, TRANSITIONS_MINIMUM } from "@/lib/plan-encarts";
 
 export function TexteRiche({
   doc,
@@ -196,9 +204,11 @@ export function TexteRiche({
     );
   }
 
-  const { transitions, mobiles } = planEncarts(blocs, minimum);
+  // Les encarts se placent aussi entre les blocs des sections : le plan porte sur les blocs à plat.
+  const aPlat = blocsAPlat(blocs);
+  const { transitions, mobiles } = planEncarts(aPlat, minimum);
   const imposee = (i: number) => {
-    const id = blocs[i]?.attrs?.publicite;
+    const id = aPlat[i]?.attrs?.publicite;
     return typeof id === "string" && id ? id : null;
   };
   const epinglees = transitions.flatMap((t) => (t.marqueur && imposee(t.i) ? [imposee(t.i)!] : []));
@@ -212,18 +222,31 @@ export function TexteRiche({
     parBloc.set(t.i, { rang, decalage, publicite, epinglees });
   });
 
+  // Bloc n° i (à plat) suivi de ses encarts éventuels.
+  const bloc = (b: TiptapNode, i: number) => {
+    const e = parBloc.get(i);
+    return (
+      <Fragment key={i}>
+        {b.type === "encartPub" ? (e ? encart(e) : null) : <Noeud n={b} />}
+        {e && b.type !== "encartPub" && encart(e)}
+        {encartMobile && mobiles.includes(i) && encartMobile(mobiles.indexOf(i))}
+      </Fragment>
+    );
+  };
+  // Rang à plat du premier bloc de chaque bloc de premier niveau (une section compte pour ses enfants).
+  const premiers = blocs.reduce<number[]>((acc, b, j) => [...acc, j === 0 ? 0 : acc[j - 1] + (blocs[j - 1].type === "section" ? (blocs[j - 1].content?.length ?? 0) : 1)], []);
+
   return (
     <div className="corps-article">
-      {blocs.map((b, i) => {
-        const e = parBloc.get(i);
-        return (
-          <Fragment key={i}>
-            {b.type === "encartPub" ? (e ? encart(e) : null) : <Noeud n={b} />}
-            {e && b.type !== "encartPub" && encart(e)}
-            {encartMobile && mobiles.includes(i) && encartMobile(mobiles.indexOf(i))}
-          </Fragment>
-        );
-      })}
+      {blocs.map((b, j) =>
+        b.type === "section" ? (
+          <section key={`section-${j}`} className="bloc-section" {...attributsSection(b.attrs)}>
+            {(b.content ?? []).map((c, k) => bloc(c, premiers[j] + k))}
+          </section>
+        ) : (
+          bloc(b, premiers[j])
+        ),
+      )}
     </div>
   );
 }

@@ -11,6 +11,9 @@ import {
   Clapperboard,
   Columns2,
   Columns3,
+  Columns4,
+  MoveVertical,
+  SquareDashed,
   Heading2,
   Heading3,
   Image as IconeImage,
@@ -39,12 +42,14 @@ export const TYPE_GLISSER = "application/x-diwa-element";
 export type ElementBloc = {
   id: string;
   libelle: string;
-  groupe: "Texte" | "Médias" | "Mise en page" | "Publicité";
+  groupe: "Structure" | "Texte" | "Médias" | "Magazine" | "Publicité";
   Icone: LucideIcon;
   /** Contenu inséré ; absent pour l'image (bibliothèque) et la vidéo (lien demandé). */
   contenu?: () => JSONContent;
-  /** Bloc qui ne se place qu'au premier niveau de l'article (pas dans des colonnes ni un encadré). */
+  /** Bloc qui ne se place pas dans des colonnes ni un encadré (mais peut aller dans une section). */
   racine?: boolean;
+  /** Section : se place toujours au premier niveau de l'article. */
+  section?: boolean;
 };
 
 const paragraphe = (): JSONContent => ({ type: "paragraph" });
@@ -52,20 +57,21 @@ const liste = (type: string): JSONContent => ({ type, content: [{ type: "listIte
 
 function catalogue(pubs: boolean): ElementBloc[] {
   const elements: ElementBloc[] = [
-    { id: "paragraphe", libelle: "Paragraphe", groupe: "Texte", Icone: Pilcrow, contenu: paragraphe },
-    { id: "intertitre", libelle: "Intertitre", groupe: "Texte", Icone: Heading2, contenu: () => ({ type: "heading", attrs: { level: 2 } }) },
-    { id: "sous-intertitre", libelle: "Sous-intertitre", groupe: "Texte", Icone: Heading3, contenu: () => ({ type: "heading", attrs: { level: 3 } }) },
-    { id: "citation", libelle: "Citation", groupe: "Texte", Icone: Quote, contenu: () => ({ type: "blockquote", content: [paragraphe()] }) },
-    { id: "puces", libelle: "Liste à puces", groupe: "Texte", Icone: List, contenu: () => liste("bulletList") },
-    { id: "numeros", libelle: "Liste numérotée", groupe: "Texte", Icone: ListOrdered, contenu: () => liste("orderedList") },
-    { id: "image", libelle: "Image", groupe: "Médias", Icone: IconeImage },
-    { id: "video", libelle: "Vidéo YouTube", groupe: "Médias", Icone: Clapperboard, racine: true },
+    { id: "section", libelle: "Section", groupe: "Structure", Icone: SquareDashed, section: true, contenu: () => ({ type: "section", content: [paragraphe()] }) },
+    {
+      id: "section-fond",
+      libelle: "Section sur fond crème",
+      groupe: "Structure",
+      Icone: SquareDashed,
+      section: true,
+      contenu: () => ({ type: "section", attrs: { fond: "creme" }, content: [paragraphe()] }),
+    },
     ...REPARTITIONS_COLONNES.map(
       (r): ElementBloc => ({
         id: `colonnes-${r.valeur}`,
         libelle: r.libelle,
-        groupe: "Mise en page",
-        Icone: nombreColonnes(r.valeur) === 3 ? Columns3 : Columns2,
+        groupe: "Structure",
+        Icone: [Columns2, Columns2, Columns3, Columns4][nombreColonnes(r.valeur) - 1],
         racine: true,
         contenu: () => ({
           type: "colonnes",
@@ -74,11 +80,21 @@ function catalogue(pubs: boolean): ElementBloc[] {
         }),
       }),
     ),
+    { id: "espaceur", libelle: "Espaceur", groupe: "Structure", Icone: MoveVertical, contenu: () => ({ type: "espaceur" }) },
+    { id: "separateur", libelle: "Séparateur", groupe: "Structure", Icone: Minus, contenu: () => ({ type: "horizontalRule" }) },
+    { id: "paragraphe", libelle: "Paragraphe", groupe: "Texte", Icone: Pilcrow, contenu: paragraphe },
+    { id: "intertitre", libelle: "Intertitre", groupe: "Texte", Icone: Heading2, contenu: () => ({ type: "heading", attrs: { level: 2 } }) },
+    { id: "sous-intertitre", libelle: "Sous-intertitre", groupe: "Texte", Icone: Heading3, contenu: () => ({ type: "heading", attrs: { level: 3 } }) },
+    { id: "citation", libelle: "Citation", groupe: "Texte", Icone: Quote, contenu: () => ({ type: "blockquote", content: [paragraphe()] }) },
+    { id: "puces", libelle: "Liste à puces", groupe: "Texte", Icone: List, contenu: () => liste("bulletList") },
+    { id: "numeros", libelle: "Liste numérotée", groupe: "Texte", Icone: ListOrdered, contenu: () => liste("orderedList") },
+    { id: "image", libelle: "Image", groupe: "Médias", Icone: IconeImage },
+    { id: "video", libelle: "Vidéo YouTube", groupe: "Médias", Icone: Clapperboard, racine: true },
     ...STYLES_ENCADRE.map(
       (s): ElementBloc => ({
         id: `encadre-${s.valeur}`,
         libelle: `Encadré ${s.libelle.split(" (")[0].toLowerCase()}`,
-        groupe: "Mise en page",
+        groupe: "Magazine",
         Icone: NotebookText,
         racine: true,
         contenu: () => ({
@@ -88,7 +104,6 @@ function catalogue(pubs: boolean): ElementBloc[] {
         }),
       }),
     ),
-    { id: "separateur", libelle: "Séparateur", groupe: "Mise en page", Icone: Minus, contenu: () => ({ type: "horizontalRule" }) },
   ];
   if (pubs) {
     elements.push({ id: "publicite", libelle: "Publicité (transition)", groupe: "Publicité", Icone: Megaphone, racine: true, contenu: () => ({ type: "encartPub", attrs: { publicite: null } }) });
@@ -177,14 +192,15 @@ export function PanneauElements({ elements, onInserer }: { elements: ElementBloc
 
 /**
  * Où insérer un élément déposé : entre deux blocs, avant ou après celui sous la souris selon la moitié visée.
- * Dans des colonnes ou un encadré, au même niveau que leurs blocs, sauf pour un élément « racine ».
+ * Dans des colonnes ou un encadré, au même niveau que leurs blocs, sauf pour un élément « racine » qui reste au
+ * niveau de la section ; une section se place toujours au premier niveau de l'article.
  */
-export function positionDepot(view: EditorView, pos: number, y: number, racine: boolean) {
+export function positionDepot(view: EditorView, pos: number, y: number, racine: boolean, section = false) {
   const $p = view.state.doc.resolve(pos);
   let d = $p.depth;
-  while (d > 0) {
+  while (d > 0 && !section) {
     const nom = $p.node(d).type.name;
-    if (!racine && (nom === "colonne" || nom === "encadre")) break;
+    if (nom === "section" || (!racine && (nom === "colonne" || nom === "encadre"))) break;
     d--;
   }
   const parent = $p.node(d);
@@ -211,18 +227,26 @@ const NOMS_BLOCS: Record<string, string> = {
   colonnes: "Colonnes",
   encadre: "Encadré",
   encartPub: "Publicité",
+  section: "Section",
+  espaceur: "Espaceur",
 };
 
 /** Répartitions à 2 colonnes, de la première la plus étroite à la plus large (boutons − / +). */
-const LARGEURS_2_COLONNES = ["1-2", "1-1", "2-1"];
+const LARGEURS_2_COLONNES = ["1-3", "1-2", "1-1", "2-1", "3-1"];
+const FRACTIONS: Record<string, string> = { "1-3": "1/4 · 3/4", "1-2": "1/3 · 2/3", "1-1": "1/2 · 1/2", "2-1": "2/3 · 1/3", "3-1": "3/4 · 1/4" };
 
 type Cible = { debut: number; noeud: PmNode; haut: number; hauteur: number; bas: number; gauche: number; droite: number; bloc: { gauche: number; largeur: number } };
 
-/** Bloc de premier niveau affiché par cet élément du DOM. */
+/** Bloc affiché par cet élément du DOM : bloc de l'article, section, ou bloc d'une section. */
 function blocDuDom(editor: Editor, dom: Element) {
   let resultat: { debut: number; noeud: PmNode } | null = null;
-  editor.state.doc.forEach((noeud, debut) => {
-    if (!resultat && editor.view.nodeDOM(debut) === dom) resultat = { debut, noeud };
+  editor.state.doc.descendants((noeud, debut) => {
+    if (resultat) return false;
+    if (editor.view.nodeDOM(debut) === dom) {
+      resultat = { debut, noeud };
+      return false;
+    }
+    return noeud.type.name === "section";
   });
   return resultat as { debut: number; noeud: PmNode } | null;
 }
@@ -287,7 +311,8 @@ export function InsereurBlocs({
     const survol = (ev: MouseEvent) => {
       const t = ev.target as Element;
       if (glisse.current || t.closest("[data-insereur]")) return;
-      const dom = t.closest(".ProseMirror > *");
+      // Le bloc le plus proche : celui d'une section si la souris est dans la section, sinon la section elle-même.
+      const dom = t.closest(".ProseMirror > *, .ProseMirror > .bloc-section > *");
       if (!dom || !editor.view.dom.contains(dom)) return;
       const bloc = blocDuDom(editor, dom);
       if (!bloc) return;
@@ -339,7 +364,10 @@ export function InsereurBlocs({
   const { debut, noeud } = cible;
   const fin = debut + noeud.nodeSize;
   const doc = editor.state.doc;
-  const index = doc.resolve(debut).index(0);
+  // Conteneur du bloc : l'article, ou la section qui le contient.
+  const $debut = doc.resolve(debut);
+  const conteneur = $debut.parent;
+  const index = $debut.index();
   const visibles = filtrer(elements, recherche);
   const nom = noeud.type.name === "heading" && noeud.attrs.level === 3 ? "Sous-intertitre" : (NOMS_BLOCS[noeud.type.name] ?? "Bloc");
   const largeur = noeud.type.name === "colonnes" ? LARGEURS_2_COLONNES.indexOf(String(noeud.attrs.repartition)) : -1;
@@ -350,7 +378,7 @@ export function InsereurBlocs({
     setCible(null);
   };
   const deplacer = (sens: -1 | 1) => {
-    const voisin = doc.child(index + sens);
+    const voisin = conteneur.child(index + sens);
     const tr = editor.state.tr.delete(debut, fin);
     const pos = sens < 0 ? debut - voisin.nodeSize : debut + voisin.nodeSize;
     tr.insert(pos, noeud);
@@ -364,8 +392,8 @@ export function InsereurBlocs({
   };
   const supprimer = () => {
     const tr = editor.state.tr;
-    // L'article garde toujours au moins un paragraphe.
-    if (doc.childCount === 1) tr.replaceWith(debut, fin, editor.schema.nodes.paragraph.create());
+    // L'article (ou la section) garde toujours au moins un paragraphe.
+    if (conteneur.childCount === 1) tr.replaceWith(debut, fin, editor.schema.nodes.paragraph.create());
     else tr.delete(debut, fin);
     appliquer(tr);
   };
@@ -408,7 +436,7 @@ export function InsereurBlocs({
             <BoutonBloc label="Première colonne plus étroite" desactive={largeur === 0} onClick={() => changerLargeur(-1)}>
               <Minus className="size-3.5" aria-hidden />
             </BoutonBloc>
-            <span className="text-[0.6875rem] tabular-nums">{LARGEURS_2_COLONNES[largeur].replace("-", " / ")}</span>
+            <span className="text-[0.6875rem] tabular-nums">{FRACTIONS[LARGEURS_2_COLONNES[largeur]]}</span>
             <BoutonBloc label="Première colonne plus large" desactive={largeur === LARGEURS_2_COLONNES.length - 1} onClick={() => changerLargeur(1)}>
               <Plus className="size-3.5" aria-hidden />
             </BoutonBloc>
@@ -418,7 +446,7 @@ export function InsereurBlocs({
         <BoutonBloc label="Monter le bloc" desactive={index === 0} onClick={() => deplacer(-1)}>
           <ArrowUp className="size-3.5" aria-hidden />
         </BoutonBloc>
-        <BoutonBloc label="Descendre le bloc" desactive={index === doc.childCount - 1} onClick={() => deplacer(1)}>
+        <BoutonBloc label="Descendre le bloc" desactive={index === conteneur.childCount - 1} onClick={() => deplacer(1)}>
           <ArrowDown className="size-3.5" aria-hidden />
         </BoutonBloc>
         <BoutonBloc label="Dupliquer le bloc" onClick={dupliquer}>
@@ -497,8 +525,9 @@ export function PanneauPublicites({
     editor,
     selector: ({ editor: ed }) => {
       let places = 0;
-      ed.state.doc.forEach((b) => {
+      ed.state.doc.descendants((b) => {
         if (b.type.name === "encartPub") places += 1;
+        return b.type.name === "section";
       });
       return { places, auto: positionsTransitionsAuto(ed.state.doc, minimum).length };
     },
@@ -576,9 +605,11 @@ export function PanneauStructure({ editor, minimum, campagnes }: { editor: Edito
       const autos = new Set(positionsTransitionsAuto(ed.state.doc, minimum));
       const lignes: { pos: number; nom: string; texte: string; niveau: number; actif: boolean; auto?: number; type: string }[] = [];
       let rangAuto = 0;
-      ed.state.doc.forEach((n, pos) => {
+      ed.state.doc.descendants((n, pos, parent) => {
         const type = n.type.name;
+        const dansSection = parent?.type.name === "section";
         let texte = n.textContent.trim().slice(0, 70);
+        if (type === "section") texte = String(n.attrs.nom || "");
         if (type === "image") texte = String(n.attrs.title || n.attrs.alt || "");
         if (type === "encartPub") {
           const c = campagnes.find((x) => x.id === n.attrs.publicite);
@@ -589,10 +620,12 @@ export function PanneauStructure({ editor, minimum, campagnes }: { editor: Edito
           type,
           nom: type === "heading" && n.attrs.level === 3 ? "Sous-intertitre" : (NOMS_BLOCS[type] ?? "Bloc"),
           texte,
-          niveau: type === "heading" ? 0 : 1,
-          actif: from >= pos && from <= pos + n.nodeSize,
+          niveau: (type === "heading" || type === "section" ? 0 : 1) + (dansSection ? 1 : 0),
+          actif: type !== "section" && from >= pos && from <= pos + n.nodeSize,
         });
-        if (autos.has(pos + n.nodeSize)) lignes.push({ pos: pos + n.nodeSize, type: "auto", nom: "Publicité automatique", texte: "Ajoutée par le site", niveau: 1, actif: false, auto: rangAuto++ });
+        if (autos.has(pos + n.nodeSize))
+          lignes.push({ pos: pos + n.nodeSize, type: "auto", nom: "Publicité automatique", texte: "Ajoutée par le site", niveau: dansSection ? 2 : 1, actif: false, auto: rangAuto++ });
+        return type === "section";
       });
       return lignes;
     },
@@ -600,7 +633,13 @@ export function PanneauStructure({ editor, minimum, campagnes }: { editor: Edito
   const aller = (pos: number, type: string, rangAuto = 0) => {
     const noeud = editor.state.doc.nodeAt(pos);
     if (type !== "auto" && noeud) {
-      const tr = editor.state.tr.setSelection(noeud.isTextblock ? TextSelection.create(editor.state.doc, pos + 1) : NodeSelection.create(editor.state.doc, pos));
+      // Section : curseur au début de son contenu (ses réglages s'affichent alors).
+      const selection = noeud.isTextblock
+        ? TextSelection.create(editor.state.doc, pos + 1)
+        : noeud.type.name === "section"
+          ? TextSelection.near(editor.state.doc.resolve(pos + 1))
+          : NodeSelection.create(editor.state.doc, pos);
+      const tr = editor.state.tr.setSelection(selection);
       editor.view.dispatch(tr);
       editor.view.focus();
     }
@@ -619,10 +658,10 @@ export function PanneauStructure({ editor, minimum, campagnes }: { editor: Edito
               onClick={() => aller(l.pos, l.type, l.auto)}
               className={cn(
                 "flex w-full items-baseline gap-2 border-l-2 py-1 pr-2 text-left text-xs transition-colors hover:bg-or-clair",
-                l.niveau ? "pl-4" : "pl-2",
+                ["pl-2", "pl-4", "pl-7"][l.niveau] ?? "pl-7",
                 l.actif ? "border-or bg-or-clair/60" : "border-transparent",
                 l.auto !== undefined && "italic text-texte-doux",
-                l.type === "heading" && "font-semibold text-encre",
+                (l.type === "heading" || l.type === "section") && "font-semibold text-encre",
               )}
             >
               <span className={cn("shrink-0 uppercase tracking-[0.08em] text-[0.625rem]", l.type === "encartPub" || l.auto !== undefined ? "text-or-fonce" : "text-texte-doux")}>{l.nom}</span>

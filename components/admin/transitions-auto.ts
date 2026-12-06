@@ -10,11 +10,21 @@ import { planEncarts } from "@/lib/plan-encarts";
 
 const cle = new PluginKey<DecorationSet>("transitionsAuto");
 
-/** Positions (fin du bloc de premier niveau) où le site ajoutera une transition automatique. */
+/**
+ * Positions (fin du bloc) où le site ajoutera une transition automatique. Comme sur le site (blocsAPlat), les blocs
+ * d'une section comptent comme ceux de l'article.
+ */
 export function positionsTransitionsAuto(doc: PmNode, minimum: number) {
   const blocs: TiptapNode[] = [];
   const fins: number[] = [];
   doc.forEach((n, decalage) => {
+    if (n.type.name === "section") {
+      n.forEach((c, d) => {
+        blocs.push({ type: c.type.name });
+        fins.push(decalage + 1 + d + c.nodeSize);
+      });
+      return;
+    }
     blocs.push({ type: n.type.name });
     fins.push(decalage + n.nodeSize);
   });

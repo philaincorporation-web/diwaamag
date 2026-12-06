@@ -14,6 +14,7 @@ const NOMS: Record<string, string> = {
   image: "Image",
   youtube: "Vidéo",
   encartPub: "Publicité",
+  espaceur: "Espaceur",
 };
 
 function nomBloc(n: TiptapNode) {
@@ -21,12 +22,14 @@ function nomBloc(n: TiptapNode) {
   return NOMS[n.type] ?? n.type;
 }
 
-/** Blocs de l'article à plat : le contenu des colonnes et encadrés est déplié, avec leur nom en préfixe. */
+/** Blocs de l'article à plat : le contenu des sections, colonnes et encadrés est déplié, avec leur nom en préfixe. */
 export function lignesBlocs(doc: TiptapDoc | null | undefined, prefixe = ""): LigneBloc[] {
   const lignes: LigneBloc[] = [];
   for (const n of (doc?.content ?? []) as TiptapNode[]) {
     if (n.type === "colonnes") {
       (n.content ?? []).forEach((col, k) => lignes.push(...lignesBlocs(col as TiptapDoc, `${prefixe}Colonne ${k + 1} · `)));
+    } else if (n.type === "section") {
+      lignes.push(...lignesBlocs(n as TiptapDoc, `${prefixe}Section${n.attrs?.nom ? ` « ${n.attrs.nom} »` : ""} · `));
     } else if (n.type === "encadre") {
       lignes.push(...lignesBlocs(n as TiptapDoc, `${prefixe}Encadré · `));
     } else {
