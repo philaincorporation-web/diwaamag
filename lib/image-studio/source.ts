@@ -5,16 +5,10 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ErreurImage, POIDS_MAX } from "@/lib/image-studio/traitement";
+import { sourceAutorisee } from "@/lib/image-studio/adresses";
+import { siteUrl } from "@/lib/format";
 
-export function sourceAutorisee(url: string) {
-  if (url.startsWith("/") && !url.startsWith("//")) return true;
-  try {
-    const u = new URL(url);
-    return u.protocol === "https:" && u.hostname === "res.cloudinary.com";
-  } catch {
-    return false;
-  }
-}
+export { sourceAutorisee };
 
 export async function lireOriginal(url: string): Promise<Buffer> {
   if (!sourceAutorisee(url)) throw new ErreurImage("Cette image n'est pas hébergée par le site : elle ne peut pas être retouchée ici.");
@@ -25,10 +19,16 @@ export async function lireOriginal(url: string): Promise<Buffer> {
     try {
       return await readFile(chemin);
     } catch {
-      throw new ErreurImage("Image introuvable sur le serveur.");
+      // En production (Vercel), les fichiers du dossier public ne sont pas sur le disque de la fonction :
+      // ils sont lus par HTTP sur le site lui-même (adresse fixe : aucune autre destination possible).
+      return telecharger(siteUrl(url.split(/[?#]/)[0]));
     }
   }
-  const res = await fetch(url, { signal: AbortSignal.timeout(30_000), cache: "no-store" }).catch(() => null);
+  return telecharger(url);
+}
+
+async function telecharger(url: string): Promise<Buffer> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000), cache: "no-store", redirect: "error" }).catch(() => null);
   if (!res?.ok) throw new ErreurImage("Impossible de récupérer l'image originale.");
   const taille = Number(res.headers.get("content-length") || 0);
   if (taille > POIDS_MAX) throw new ErreurImage("Image trop lourde (40 Mo maximum).");

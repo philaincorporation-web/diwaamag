@@ -16,7 +16,8 @@ import { classesBouton, classesChamp } from "@/components/admin/styles";
 import { Recadreur, type CommandesRecadreur, type Geometrie } from "@/components/admin/image-studio/recadreur";
 
 export type MediaStudio = {
-  id: string;
+  /** null : image du site pas encore dans la médiathèque (elle y sera enregistrée comme original). */
+  id: string | null;
   url: string;
   apercuUrl: string;
   alt: string;
@@ -85,7 +86,18 @@ const octets = (n: number | null | undefined) =>
 type Onglet = "recadrer" | "couleurs" | "ecrans" | "export" | "infos";
 type Exact = { src: string; largeur: number; hauteur: number; poids: number; format: string; poidsOriginal: number; pour: string };
 
-export function Studio({ media }: { media: MediaStudio }) {
+/** Résultat rendu à l'éditeur quand le studio est ouvert depuis un bloc image ou l'image de Une. */
+export type ImageRetouchee = { url: string; alt: string; legende: string; credit: string; pointFocal: string | null };
+
+export type StudioIntegre = {
+  /** Libellé du bouton qui reprend l'image enregistrée (ex. « Utiliser dans ce bloc »). */
+  libelle: string;
+  onUtiliser: (image: ImageRetouchee) => void;
+  onFermer: () => void;
+};
+
+export function Studio({ media, integre }: { media: MediaStudio; integre?: StudioIntegre }) {
+  const ref = media.id ? { id: media.id } : { url: media.url };
   const h = useHistorique(RECETTE_VIDE);
   const recette = h.present;
   const commandes = useRef<CommandesRecadreur | null>(null);
@@ -155,7 +167,7 @@ export function Studio({ media }: { media: MediaStudio }) {
     setMessage(null);
     const pour = cleRecette;
     demarrerCalcul(async () => {
-      const r = await apercuExact(media.id, recette);
+      const r = await apercuExact(ref, recette);
       if (r.ok) {
         setExact({ ...r, pour });
         setVoirExact(true);
@@ -171,7 +183,7 @@ export function Studio({ media }: { media: MediaStudio }) {
       return;
     }
     demarrerSauvegarde(async () => {
-      const r = await enregistrerVersion(media.id, recette, meta);
+      const r = await enregistrerVersion(ref, recette, meta);
       if (r.ok) {
         setEnregistre({ id: r.id, url: r.url });
         setMessage({ ok: true, texte: "Nouvelle version enregistrée dans la médiathèque. L'original et les articles qui l'utilisent sont inchangés." });
@@ -214,9 +226,19 @@ export function Studio({ media }: { media: MediaStudio }) {
 
       {/* Barre supérieure */}
       <header className="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2 sm:px-4">
-        <Link href="/admin/medias" className="inline-flex h-9 items-center gap-1.5 px-2 text-sm text-white/80 hover:text-or">
-          <ArrowLeft className="size-4" aria-hidden /> Médiathèque
-        </Link>
+        {integre ? (
+          <button
+            type="button"
+            className="inline-flex h-9 items-center gap-1.5 px-2 text-sm text-white/80 hover:text-or"
+            onClick={() => (!modifie || confirm("Fermer le studio ? Les retouches non enregistrées seront perdues.")) && integre.onFermer()}
+          >
+            <ArrowLeft className="size-4" aria-hidden /> Retour à l&apos;article
+          </button>
+        ) : (
+          <Link href="/admin/medias" className="inline-flex h-9 items-center gap-1.5 px-2 text-sm text-white/80 hover:text-or">
+            <ArrowLeft className="size-4" aria-hidden /> Médiathèque
+          </Link>
+        )}
         <h1 className="mr-auto font-titre text-sm font-semibold uppercase tracking-[0.2em] text-or">Studio image</h1>
         <BoutonOutil titre="Annuler (Ctrl+Z)" disabled={!h.peutAnnuler} onClick={() => synchroniser(h.annuler())}><Undo2 className="size-4" /></BoutonOutil>
         <BoutonOutil titre="Rétablir (Ctrl+Maj+Z)" disabled={!h.peutRetablir} onClick={() => synchroniser(h.retablir())}><Redo2 className="size-4" /></BoutonOutil>
@@ -368,9 +390,13 @@ export function Studio({ media }: { media: MediaStudio }) {
                       disabled={pointEnCours || meta.pointFocal === pointEnregistre}
                       onClick={() =>
                         demarrerPoint(async () => {
-                          const r = await enregistrerPointFocal(media.id, meta.pointFocal);
+                          const r = await enregistrerPointFocal(ref, meta.pointFocal, meta.alt);
                           setMessage({ ok: r.ok, texte: r.message });
-                          if (r.ok) setPointEnregistre(meta.pointFocal);
+                          if (r.ok) {
+                            setPointEnregistre(meta.pointFocal);
+                            // Studio intégré : l'image (inchangée) peut être reprise avec son point focal.
+                            if (integre) setEnregistre({ id: media.id ?? "", url: media.url });
+                          }
                         })
                       }
                     >
@@ -443,7 +469,21 @@ export function Studio({ media }: { media: MediaStudio }) {
           {message && (
             <div role="status" className={`border-t px-4 py-3 text-sm ${message.ok ? "border-or/40 text-or" : "border-danger/40 text-red-300"}`}>
               {message.texte}
-              {enregistre && (
+              {enregistre && integre && (
+                <span className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={`${classesBouton.or} h-9`}
+                    onClick={() => integre.onUtiliser({ url: enregistre.url, alt: meta.alt.trim(), legende: meta.legende.trim(), credit: meta.credit.trim(), pointFocal: meta.pointFocal })}
+                  >
+                    <Check className="size-4" aria-hidden /> {integre.libelle}
+                  </button>
+                  <button type="button" className="h-9 border border-white/20 px-3 text-sm text-white hover:border-or" onClick={integre.onFermer}>
+                    Garder l&apos;image actuelle
+                  </button>
+                </span>
+              )}
+              {enregistre && !integre && (
                 <span className="mt-2 flex flex-wrap gap-3">
                   <Link href="/admin/medias" className="font-semibold underline">Voir dans la médiathèque</Link>
                   <Link href={`/admin/studio/${enregistre.id}`} className="font-semibold underline">Retoucher cette version</Link>

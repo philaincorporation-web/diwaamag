@@ -51,6 +51,9 @@ import type { TiptapDoc, TiptapNode } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { cn } from "@/lib/cn";
+import { sourceAutorisee } from "@/lib/image-studio/adresses";
+import { BoutonRetoucher } from "@/components/admin/image-studio/modale";
+import { positionImageSelectionnee, remplacerImageBloc } from "@/components/admin/image-studio/remplacer-bloc";
 import { Choix, Reglage, classesBoutonPanneau, classesChampPanneau } from "@/components/admin/controles-panneau";
 import { PanneauProprietes } from "@/components/admin/panneau-proprietes";
 import { cssAppareils } from "@/lib/appareils";
@@ -240,6 +243,8 @@ function MenuBloc({ label, icone, options, onChoisir }: { label: string; icone: 
  * Pas de focus() lors des réglages : la saisie reste dans le champ, le bloc reste sélectionné.
  */
 function PanneauReglages({ editor, vertical }: { editor: Editor; vertical?: boolean }) {
+  // Bloc image dont le studio est ouvert (position notée à l'ouverture).
+  const blocRetouche = useRef<number | null>(null);
   const etat = useEditorState({
     editor,
     selector: ({ editor: ed }) => {
@@ -247,6 +252,7 @@ function PanneauReglages({ editor, vertical }: { editor: Editor; vertical?: bool
         const a = ed.getAttributes("image");
         return {
           type: "image" as const,
+          src: String(a.src ?? ""),
           alt: String(a.alt ?? ""),
           legende: String(a.title ?? ""),
           credit: String(a.credit ?? ""),
@@ -329,7 +335,21 @@ function PanneauReglages({ editor, vertical }: { editor: Editor; vertical?: bool
         <Reglage label="Texte alternatif (lecteurs d'écran)">
           <input className={classesChampPanneau} value={etat.alt} maxLength={300} placeholder="Ce que montre l'image" onChange={(ev) => maj({ alt: ev.target.value })} />
         </Reglage>
-        <div className={cn("flex items-end", !vertical && "sm:col-span-2 lg:col-span-4")}>
+        <div className={cn("flex flex-wrap items-end gap-2", !vertical && "sm:col-span-2 lg:col-span-4")}>
+          {sourceAutorisee(etat.src) && (
+            <BoutonRetoucher
+              url={etat.src}
+              alt={etat.alt}
+              libelle="Utiliser dans ce bloc"
+              className={cn(classesBoutonPanneau, "border-or bg-fond text-encre hover:bg-or")}
+              onOuvrir={() => {
+                blocRetouche.current = positionImageSelectionnee(editor);
+              }}
+              onUtiliser={(i) => {
+                if (!remplacerImageBloc(editor, blocRetouche.current, etat.src, i)) alert("Ce bloc image n'existe plus dans l'article : la nouvelle version reste disponible dans la médiathèque.");
+              }}
+            />
+          )}
           <button type="button" onClick={() => editor.chain().focus().deleteSelection().run()} className={cn(classesBoutonPanneau, "border-danger/30 bg-fond text-danger hover:bg-danger hover:text-white")}>
             <Trash2 className="size-4" aria-hidden /> Retirer l&apos;image
           </button>

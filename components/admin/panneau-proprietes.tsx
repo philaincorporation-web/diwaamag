@@ -11,6 +11,9 @@ import { familleDuBloc } from "@/lib/styles-globaux";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, type EditorState } from "@tiptap/pm/state";
 import { cn } from "@/lib/cn";
+import { sourceAutorisee } from "@/lib/image-studio/adresses";
+import { BoutonRetoucher } from "@/components/admin/image-studio/modale";
+import { remplacerImageBloc } from "@/components/admin/image-studio/remplacer-bloc";
 import { Champ, Choix, Reglage, Segments, classesBoutonPanneau, classesChampPanneau } from "@/components/admin/controles-panneau";
 import { changerRepartition, retirerSection } from "@/components/admin/blocs-editeur";
 import {
@@ -246,8 +249,20 @@ function OngletContenu({ editor, n }: { editor: Editor; n: Niveau }) {
     );
   }
   if (n.type === "image") {
+    const src = String(a.src ?? "");
     return (
       <>
+        {sourceAutorisee(src) && (
+          <BoutonRetoucher
+            url={src}
+            alt={String(a.alt ?? "")}
+            libelle="Utiliser dans ce bloc"
+            className={cn(classesBoutonPanneau, "w-full justify-center border-or bg-or-clair/40 text-encre hover:bg-or")}
+            onUtiliser={(i) => {
+              if (!remplacerImageBloc(editor, n.pos, src, i)) alert("Ce bloc image n'existe plus dans l'article : la nouvelle version reste disponible dans la médiathèque.");
+            }}
+          />
+        )}
         <Reglage label="Légende (sous l'image)">
           <input className={classesChampPanneau} value={String(a.title ?? "")} maxLength={300} placeholder="Ex. : Remise des prix à Libreville" onChange={(e) => majBloc(editor, n.pos, { title: e.target.value || null })} />
         </Reglage>

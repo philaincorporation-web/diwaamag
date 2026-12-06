@@ -15,6 +15,8 @@ import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque"
 import { classesBouton, classesChamp, Message } from "@/components/admin/ui";
 import { cn } from "@/lib/cn";
 import { ApercusCadres, ChoixPointFocal } from "@/components/admin/point-focal";
+import { BoutonRetoucher } from "@/components/admin/image-studio/modale";
+import { sourceAutorisee } from "@/lib/image-studio/adresses";
 
 export type ArticleFormulaire = {
   id?: string;
@@ -117,7 +119,6 @@ export function FormulaireArticle({
   const [slugManuel, setSlugManuel] = useState<string | null>(article.id ? article.slug : null);
   const slug = slugManuel ?? slugify(titre);
   const [image, setImage] = useState({ url: article.imageUneUrl, alt: article.imageUneAlt, point: article.imageUnePoint });
-  const mediaUne = image.url ? medias.find((m) => m.url === image.url) : undefined;
   const [chapeau, setChapeau] = useState(article.chapeau);
   const [type, setType] = useState(article.type);
   const e = etat?.erreurs ?? {};
@@ -456,10 +457,17 @@ export function FormulaireArticle({
                 Retirer
               </button>
             )}
-            {mediaUne && (
-              <a href={`/admin/studio/${mediaUne.id}`} target="_blank" rel="noopener" className={classesBouton.lien} title="Ouvre le studio dans un nouvel onglet : l'article en cours n'est pas quitté">
-                Retoucher
-              </a>
+            {image.url && sourceAutorisee(image.url) && (
+              <BoutonRetoucher
+                url={image.url}
+                alt={image.alt}
+                libelle="Utiliser comme image de Une"
+                className={classesBouton.secondaire}
+                onUtiliser={(i) => {
+                  setImage({ url: i.url, alt: i.alt || image.alt, point: i.pointFocal ?? "" });
+                  setModifie(true);
+                }}
+              />
             )}
           </div>
           <Erreur texte={e.imageUneUrl} />

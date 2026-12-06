@@ -4,18 +4,12 @@ import { notFound } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { exigerAdmin } from "@/lib/admin";
-import { sourceAutorisee } from "@/lib/image-studio/source";
+import { sourceAutorisee, urlTravail } from "@/lib/image-studio/adresses";
 import { Studio } from "@/components/admin/image-studio/studio";
 
 // DIWAA IMAGE STUDIO : plein écran, hors de la barre latérale du back-office. Page liée à la session.
 export const instant = false;
 export const metadata: Metadata = { title: "Studio image" };
-
-/** Image de travail du navigateur : Cloudinary la livre réduite (2000 px, orientation EXIF appliquée). Le rendu
- *  final, lui, est toujours calculé sur l'original : la recette est exprimée en fractions, indépendante de la taille. */
-function urlTravail(url: string) {
-  return url.startsWith("https://res.cloudinary.com/") ? url.replace("/image/upload/", "/image/upload/c_limit,w_2000,q_90/") : url;
-}
 
 export default function PageStudio({ params }: PageProps<"/admin/studio/[id]">) {
   return (

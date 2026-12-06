@@ -6,8 +6,10 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { exigerAdmin, journaliser } from "@/lib/admin";
 import { RecetteSchema, type Recette } from "@/lib/image-studio/recette";
-import { appliquerRecette, ErreurImage, vignetteApercu } from "@/lib/image-studio/traitement";
+import { appliquerRecette, ErreurImage, verifierImage, vignetteApercu } from "@/lib/image-studio/traitement";
 import { lireOriginal } from "@/lib/image-studio/source";
+import { publicIdDepuisUrl, sourceAutorisee, urlTravail } from "@/lib/image-studio/adresses";
+import type { MediaStudio } from "@/components/admin/image-studio/studio";
 import { stockerImage } from "@/lib/image-studio/stockage";
 import { ecrirePointFocal, lirePointFocal } from "@/lib/point-focal";
 
@@ -31,12 +33,37 @@ async function limiter<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-async function charger(mediaId: string, recette: unknown) {
+/** Image à retoucher : un média de la médiathèque (id), ou une image du site désignée par son adresse (bloc d'article,
+ *  image de Une importée…), qui n'est enregistrée dans la médiathèque qu'au premier enregistrement. */
+export type RefImage = { id: string } | { url: string };
+const RefSchema = z.union([z.object({ id: z.string().min(1).max(60) }).strict(), z.object({ url: z.string().min(1).max(1000) }).strict()]);
+
+async function charger(ref: unknown) {
+  const r = RefSchema.safeParse(ref);
+  if (!r.success) throw new ErreurImage("Image introuvable.");
+  if ("id" in r.data) {
+    const media = await prisma.media.findUnique({ where: { id: r.data.id } });
+    if (!media || media.type !== "IMAGE") throw new ErreurImage("Image introuvable.");
+    return { media, url: media.url };
+  }
+  const url = r.data.url;
+  if (!sourceAutorisee(url)) throw new ErreurImage("Cette image n'est pas hébergée par le site : elle ne peut pas être retouchée ici.");
+  const media = await prisma.media.findFirst({ where: { url, type: "IMAGE" }, orderBy: { creeLe: "asc" } });
+  return { media, url };
+}
+
+function recetteValide(recette: unknown) {
   const r = RecetteSchema.safeParse(recette);
   if (!r.success) throw new ErreurImage("Réglages invalides.");
-  const media = await prisma.media.findUnique({ where: { id: mediaId } });
-  if (!media || media.type !== "IMAGE") throw new ErreurImage("Image introuvable.");
-  return { media, recette: r.data as Recette };
+  return r.data as Recette;
+}
+
+/** Enregistre dans la médiathèque l'original d'une image qui n'y était pas encore (fichier inchangé). */
+async function enregistrerOriginal(url: string, original: Buffer, alt: string, adminId: string) {
+  const v = await verifierImage(original);
+  return prisma.media.create({
+    data: { url, publicId: publicIdDepuisUrl(url), type: "IMAGE", texteAlternatif: alt, largeur: v.largeur, hauteur: v.hauteur, poids: original.length, format: v.format, ajouteParId: adminId },
+  });
 }
 
 function echec(e: unknown): { ok: false; message: string } {
@@ -45,12 +72,13 @@ function echec(e: unknown): { ok: false; message: string } {
   return { ok: false, message: "Le traitement de l'image a échoué." };
 }
 
-export async function apercuExact(mediaId: string, recette: unknown): Promise<Resultat<{ src: string; largeur: number; hauteur: number; poids: number; format: string; poidsOriginal: number }>> {
+export async function apercuExact(ref: RefImage, recette: unknown): Promise<Resultat<{ src: string; largeur: number; hauteur: number; poids: number; format: string; poidsOriginal: number }>> {
   await exigerAdmin();
   try {
-    const { media, recette: rec } = await charger(mediaId, recette);
+    const rec = recetteValide(recette);
+    const { url } = await charger(ref);
     return await limiter(async () => {
-      const original = await lireOriginal(media.url);
+      const original = await lireOriginal(url);
       const rendu = await appliquerRecette(original, rec);
       return { ok: true, src: await vignetteApercu(rendu), largeur: rendu.largeur, hauteur: rendu.hauteur, poids: rendu.poids, format: rendu.format, poidsOriginal: original.length };
     });
@@ -69,13 +97,16 @@ const MetaSchema = z.object({
 });
 export type MetaVersion = z.infer<typeof MetaSchema>;
 
-export async function enregistrerVersion(mediaId: string, recette: unknown, meta: MetaVersion): Promise<Resultat<{ id: string; url: string }>> {
+export async function enregistrerVersion(ref: RefImage, recette: unknown, meta: MetaVersion): Promise<Resultat<{ id: string; url: string }>> {
   const admin = await exigerAdmin();
   const m = MetaSchema.safeParse(meta);
   if (!m.success) return { ok: false, message: m.error.issues[0]?.message ?? "Informations invalides." };
   try {
-    const { media, recette: rec } = await charger(mediaId, recette);
-    const rendu = await limiter(async () => appliquerRecette(await lireOriginal(media.url), rec));
+    const rec = recetteValide(recette);
+    const charge = await charger(ref);
+    const original = await lireOriginal(charge.url);
+    const rendu = await limiter(async () => appliquerRecette(original, rec));
+    const media = charge.media ?? (await enregistrerOriginal(charge.url, original, m.data.alt, admin.id));
     const { url, publicId } = await stockerImage(rendu.buffer, rendu.format);
     // Une version d'une version reste rattachée à l'original d'origine.
     const parentId = media.parentId ?? media.id;
@@ -109,12 +140,49 @@ export async function enregistrerVersion(mediaId: string, recette: unknown, meta
 
 /** Point focal d'une image existante, sans nouvelle version (le fichier ne change pas). Les articles qui l'utilisent
  *  déjà gardent leur propre réglage ; il sera repris par les prochains choix de cette image. */
-export async function enregistrerPointFocal(mediaId: string, valeur: string | null): Promise<{ ok: boolean; message: string }> {
+export async function enregistrerPointFocal(ref: RefImage, valeur: string | null, alt: string): Promise<{ ok: boolean; message: string }> {
   const admin = await exigerAdmin();
-  const media = await prisma.media.findUnique({ where: { id: mediaId }, select: { type: true } });
-  if (!media || media.type !== "IMAGE") return { ok: false, message: "Image introuvable." };
-  const pointFocal = point(valeur);
-  await prisma.media.update({ where: { id: mediaId }, data: { pointFocal } });
-  await journaliser(admin.id, "MODIFICATION", "Media", mediaId, { pointFocal });
-  return { ok: true, message: pointFocal ? "Point focal enregistré." : "Point focal retiré." };
+  try {
+    const charge = await charger(ref);
+    const pointFocal = point(valeur);
+    let media = charge.media;
+    if (!media) {
+      if (alt.trim().length < 3) return { ok: false, message: "Le texte alternatif est obligatoire (onglet Infos)." };
+      media = await enregistrerOriginal(charge.url, await lireOriginal(charge.url), alt.trim(), admin.id);
+    }
+    await prisma.media.update({ where: { id: media.id }, data: { pointFocal } });
+    await journaliser(admin.id, "MODIFICATION", "Media", media.id, { pointFocal });
+    return { ok: true, message: pointFocal ? "Point focal enregistré." : "Point focal retiré." };
+  } catch (e) {
+    return echec(e);
+  }
+}
+
+/** Données du studio pour une image désignée par son adresse (bloc d'article, image de Une). */
+export async function preparerStudio(url: string, altBloc: string): Promise<Resultat<{ media: MediaStudio }>> {
+  await exigerAdmin();
+  try {
+    const { media } = await charger({ url });
+    const parent = media?.parentId ? await prisma.media.findUnique({ where: { id: media.parentId }, select: { id: true, texteAlternatif: true } }) : null;
+    return {
+      ok: true,
+      media: {
+        id: media?.id ?? null,
+        url,
+        apercuUrl: urlTravail(url),
+        alt: media?.texteAlternatif ?? altBloc,
+        legende: media?.legende ?? "",
+        credit: media?.credit ?? "",
+        source: media?.source ?? "",
+        droits: media?.droits ?? "",
+        largeur: media?.largeur ?? null,
+        hauteur: media?.hauteur ?? null,
+        poids: media?.poids ?? null,
+        pointFocal: media?.pointFocal ?? null,
+        original: parent ? { id: parent.id, alt: parent.texteAlternatif } : null,
+      },
+    };
+  } catch (e) {
+    return echec(e);
+  }
 }

@@ -137,3 +137,16 @@ recadrage le permet. Sans point focal, le comportement historique (haut de l'ima
 
 Le point focal d'un article est une **copie** : changer celui d'un média ne modifie pas les articles déjà publiés.
 Les blocs image du corps de l'article gardent leurs réglages actuels (centre, haut, bas, gauche, droite).
+
+## 8. Phase 2, second volet : retoucher depuis l'article (6 décembre 2026)
+
+- **Bloc image** (bandeau de réglages et panneau Propriétés) et **image de Une** : bouton « Retoucher ». Le studio
+  s'ouvre par-dessus l'article (`components/admin/image-studio/modale.tsx`), qui n'est donc pas quitté.
+- Après « Enregistrer comme nouvelle version », le studio propose **« Utiliser dans ce bloc »** (ou « Utiliser comme
+  image de Une ») ou **« Garder l'image actuelle »** : c'est la confirmation. Seul ce bloc change
+  (`remplacer-bloc.ts`) : adresse, texte alternatif, légende, crédit et partie gardée (déduite du point focal).
+  Le remplacement s'annule par Ctrl+Z ; l'article n'est enregistré qu'au bouton habituel.
+- **Images hors médiathèque** (images importées du DIWA MAG, `/images/mag/…`) : elles peuvent être retouchées ; leur
+  original est enregistré dans la médiathèque au premier enregistrement (fichier inchangé).
+- **Production** : les fichiers du dossier `public` ne sont pas sur le disque des fonctions Vercel ; l'original est alors
+  lu par HTTP sur le site lui-même (`NEXT_PUBLIC_SITE_URL`, redirections refusées).
