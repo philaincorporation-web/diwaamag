@@ -5,12 +5,13 @@
 
 import { useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
-import { ChevronRight, Copy, CornerDownLeft, Eraser, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
+import { ChevronRight, Copy, CornerDownLeft, Eraser, EyeOff, Lock, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, type EditorState } from "@tiptap/pm/state";
 import { cn } from "@/lib/cn";
 import { Champ, Choix, Reglage, Segments, classesBoutonPanneau, classesChampPanneau } from "@/components/admin/controles-panneau";
 import { changerRepartition, retirerSection } from "@/components/admin/blocs-editeur";
+import { basculer, dupliquerBloc, estVerrouille, paragrapheApresA, supprimerBlocA } from "@/components/admin/actions-blocs";
 import {
   ALIGNEMENTS_IMAGE,
   ESPACEMENTS_SECTION,
@@ -138,6 +139,22 @@ export function PanneauProprietes({ editor }: { editor: Editor }) {
               </button>
             ))}
           </div>
+          {(() => {
+            // Bloc verrouillé (lui-même ou un parent) : ses réglages ne s'appliquent pas tant qu'il l'est.
+            const bloqueur = liste.slice(0, liste.indexOf(actif) + 1).find((x) => x.attrs.verrouille);
+            if (!bloqueur) return null;
+            return (
+              <p className="flex items-center gap-2 border-b border-ligne bg-fond-2 px-4 py-2 text-xs">
+                <Lock className="size-3.5 shrink-0 text-or-fonce" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <strong>{bloqueur === actif ? "Bloc verrouillé" : `${bloqueur.nom} verrouillé`}</strong> : contenu protégé.
+                </span>
+                <button type="button" onClick={() => basculer(editor, bloqueur.pos, "verrouille")} className="shrink-0 font-semibold underline underline-offset-2 hover:text-or-fonce">
+                  Déverrouiller
+                </button>
+              </p>
+            );
+          })()}
           <div className="space-y-4 p-4">
             {onglet === "contenu" && <OngletContenu editor={editor} n={actif} />}
             {onglet === "style" && <OngletStyle editor={editor} n={actif} />}
@@ -325,27 +342,8 @@ function OngletStyle({ editor, n }: { editor: Editor; n: Niveau }) {
 
 function OngletAvance({ editor, n }: { editor: Editor; n: Niveau }) {
   const noeud = () => editor.state.doc.nodeAt(n.pos);
-  const dupliquer = () => {
-    const b = noeud();
-    if (b) editor.chain().focus().insertContentAt(n.pos + b.nodeSize, b.toJSON()).run();
-  };
-  const supprimer = () => {
-    const b = noeud();
-    if (!b) return;
-    const parent = editor.state.doc.resolve(n.pos).parent;
-    const tr = editor.state.tr;
-    // Le conteneur (article, section, colonne) garde toujours au moins un paragraphe.
-    if (parent.childCount === 1) tr.replaceWith(n.pos, n.pos + b.nodeSize, editor.schema.nodes.paragraph.create());
-    else tr.delete(n.pos, n.pos + b.nodeSize);
-    editor.view.dispatch(tr);
-    editor.view.focus();
-  };
-  const paragrapheApres = () => {
-    const b = noeud();
-    if (!b) return;
-    const apres = n.pos + b.nodeSize;
-    editor.chain().focus().insertContentAt(apres, { type: "paragraph" }).setTextSelection(apres + 1).run();
-  };
+  const verrou = estVerrouille(editor, n.pos);
+  const verrouPropre = Boolean(n.attrs.verrouille);
   const reinitialiser = () => editor.chain().updateAttributes(n.noeud, Object.fromEntries(REGLAGES_TEXTE.map((r) => [r.attribut, null]))).run();
   const ancre = n.type === "section" ? ancreSection(n.attrs.ancre) : null;
 
@@ -364,21 +362,39 @@ function OngletAvance({ editor, n }: { editor: Editor; n: Niveau }) {
           <span className="mt-1 block text-xs font-normal text-texte-doux">{ancre ? `Lien : #${ancre}` : "Facultatif : pour un sommaire ou un lien direct."}</span>
         </Reglage>
       )}
+      <Reglage label="Visibilité et protection">
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 font-normal">
+            <input type="checkbox" checked={Boolean(n.attrs.masque)} disabled={verrou && !verrouPropre} onChange={() => basculer(editor, n.pos, "masque")} className="accent-or" />
+            <EyeOff className="size-4 text-texte-doux" aria-hidden /> Masquer sur le site
+          </label>
+          <label className="flex items-center gap-2 font-normal">
+            <input type="checkbox" checked={verrouPropre} disabled={verrou && !verrouPropre} onChange={() => basculer(editor, n.pos, "verrouille")} className="accent-or" />
+            <Lock className="size-4 text-texte-doux" aria-hidden /> Verrouiller (contenu protégé)
+          </label>
+          <span className="text-xs font-normal text-texte-doux">
+            {verrou && !verrouPropre
+              ? "Un bloc parent est verrouillé : déverrouillez-le pour modifier celui-ci."
+              : "Un bloc masqué reste dans l'éditeur mais n'est pas publié. Un bloc verrouillé ne peut plus être modifié, déplacé ni supprimé."}
+          </span>
+        </div>
+      </Reglage>
       <div className="flex flex-col gap-2">
         {n.type === "texte" && (
-          <button type="button" onClick={reinitialiser} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
+          <button type="button" disabled={verrou} onClick={reinitialiser} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
             <Eraser className="size-4" aria-hidden /> Réinitialiser le style
           </button>
         )}
-        <button type="button" onClick={paragrapheApres} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
+        <button type="button" onClick={() => paragrapheApresA(editor, n.pos)} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
           <CornerDownLeft className="size-4" aria-hidden /> Paragraphe après le bloc
         </button>
-        <button type="button" onClick={dupliquer} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
+        <button type="button" onClick={() => dupliquerBloc(editor, n.pos)} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
           <Copy className="size-4" aria-hidden /> Dupliquer
         </button>
         {n.type === "section" && (
           <button
             type="button"
+            disabled={verrou}
             onClick={() => {
               const b = noeud();
               if (b) retirerSection(editor, { pos: n.pos, node: b });
@@ -387,7 +403,7 @@ function OngletAvance({ editor, n }: { editor: Editor; n: Niveau }) {
             <Ungroup className="size-4" aria-hidden /> Retirer la section (garder le contenu)
           </button>
         )}
-        <button type="button" onClick={supprimer} className={cn(classesBoutonPanneau, "border-danger/30 bg-fond text-danger hover:bg-danger hover:text-white")}>
+        <button type="button" disabled={verrou} onClick={() => supprimerBlocA(editor, n.pos)} className={cn(classesBoutonPanneau, "border-danger/30 bg-fond text-danger hover:bg-danger hover:text-white")}>
           <Trash2 className="size-4" aria-hidden /> Supprimer {n.type === "section" ? "la section et son contenu" : "le bloc"}
         </button>
       </div>

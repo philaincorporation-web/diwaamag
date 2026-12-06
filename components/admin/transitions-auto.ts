@@ -12,14 +12,17 @@ const cle = new PluginKey<DecorationSet>("transitionsAuto");
 
 /**
  * Positions (fin du bloc) où le site ajoutera une transition automatique. Comme sur le site (blocsAPlat), les blocs
- * d'une section comptent comme ceux de l'article.
+ * d'une section comptent comme ceux de l'article ; les blocs masqués sont ignorés.
  */
 export function positionsTransitionsAuto(doc: PmNode, minimum: number) {
   const blocs: TiptapNode[] = [];
   const fins: number[] = [];
+  // Les blocs masqués ne sont pas publiés : ils ne comptent pas.
   doc.forEach((n, decalage) => {
+    if (n.attrs.masque) return;
     if (n.type.name === "section") {
       n.forEach((c, d) => {
+        if (c.attrs.masque) return;
         blocs.push({ type: c.type.name });
         fins.push(decalage + 1 + d + c.nodeSize);
       });

@@ -422,6 +422,33 @@ svg.lucide {
 }
 .editeur .ProseMirror .bloc-espaceur.ProseMirror-selectednode { outline: 2px solid var(--or); }
 
+/* Éditeur : bloc masqué sur le site (grisé, hachuré) et bloc verrouillé (filet et étiquette). */
+.editeur .ProseMirror [data-masque] {
+  opacity: 0.45;
+  background-image: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in srgb, var(--texte-doux) 16%, transparent) 8px 9px);
+}
+.editeur .ProseMirror [data-verrouille] {
+  position: relative;
+  box-shadow: -10px 0 0 -7px var(--or-fonce);
+  caret-color: transparent;
+}
+.editeur .ProseMirror :is([data-masque], [data-verrouille]):not(img, hr)::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 0.35rem;
+  background: var(--fond-2);
+  color: var(--texte-doux);
+  font: 600 0.5625rem/0.95rem var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.editeur .ProseMirror [data-masque]:not(img, hr) { position: relative; }
+.editeur .ProseMirror [data-masque]:not(img, hr)::after { content: "Masqué sur le site"; }
+.editeur .ProseMirror [data-verrouille]:not(img, hr)::after { content: "Verrouillé"; }
+.editeur .ProseMirror [data-masque][data-verrouille]:not(img, hr)::after { content: "Masqué · verrouillé"; }
+
 /* Éditeur : bords des colonnes visibles pour savoir où l'on écrit. */
 .editeur .ProseMirror .bloc-colonne {
   outline: 1px dashed var(--ligne);

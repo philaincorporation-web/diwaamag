@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { Fragment } from "react";
 import type { TiptapDoc, TiptapMark, TiptapNode } from "@/lib/content";
-import { slugify, texteBrut } from "@/lib/content";
+import { sansMasques, slugify, texteBrut } from "@/lib/content";
 import { imageOptimisable } from "@/lib/images";
 import { attributsSection, attributsTexte, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
 
@@ -194,7 +194,8 @@ export function TexteRiche({
   encartMobile?: (rang: number) => React.ReactNode;
   minimum?: number;
 }) {
-  const racine = doc as unknown as TiptapNode;
+  // Les blocs masqués dans l'éditeur ne sont jamais publiés.
+  const racine = sansMasques(doc as unknown as TiptapNode);
   const blocs = racine.content ?? [];
   if (!encart || !blocs.length) {
     return (

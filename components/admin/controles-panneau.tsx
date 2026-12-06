@@ -26,7 +26,7 @@ export function Choix({ valeur, options, onChange }: { valeur: string; options: 
   );
 }
 
-export const classesBoutonPanneau = "inline-flex h-9 items-center gap-1 border px-3 text-sm font-semibold";
+export const classesBoutonPanneau = "inline-flex h-9 items-center gap-1 border px-3 text-sm font-semibold disabled:pointer-events-none disabled:opacity-40";
 
 type Option = { valeur: string; libelle: string };
 

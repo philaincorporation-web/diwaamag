@@ -41,7 +41,9 @@ import {
 import { TRANSITIONS_MINIMUM } from "@/lib/plan-encarts";
 import { TransitionsAuto } from "@/components/admin/transitions-auto";
 import { ConsignesModele } from "@/components/admin/consignes-modele";
-import { InsereurBlocs, PanneauElements, PanneauPublicites, PanneauStructure, TYPE_GLISSER, positionDepot, useCatalogue, type ElementBloc } from "@/components/admin/panneau-elements";
+import { MenuBloc as MenuActionsBloc, PanneauStructure, niveauxAuPoint, type EtatMenu } from "@/components/admin/navigateur-structure";
+import { META_IDS, StructureBlocs } from "@/components/admin/structure-blocs";
+import { InsereurBlocs, PanneauElements, PanneauPublicites, TYPE_GLISSER, positionDepot, useCatalogue, type ElementBloc } from "@/components/admin/panneau-elements";
 import type { TiptapDoc } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
@@ -548,6 +550,8 @@ export function EditeurRiche({
   const [onglet, setOnglet] = useState<"elements" | "pubs" | "structure">("elements");
   // Image à choisir dans la bibliothèque, puis à insérer à cette position (null : au curseur).
   const [image, setImage] = useState<{ pos: number | null } | null>(null);
+  // Menu du clic droit sur un bloc de l'article.
+  const [menu, setMenu] = useState<EtatMenu | null>(null);
   const elements = useCatalogue(pubs);
   const zone = useRef<HTMLDivElement>(null);
   const depot = useRef<((id: string, view: Parameters<typeof positionDepot>[0], pos: number, y: number) => void) | null>(null);
@@ -562,6 +566,7 @@ export function EditeurRiche({
         link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener nofollow" } },
       }),
       ...BLOCS_MISE_EN_PAGE,
+      StructureBlocs,
       DeplacementBlocs,
       Youtube.configure({ nocookie: true, width: 640, height: 360 }),
       // Toujours chargé : un bloc « Publicité » déjà présent n'est jamais perdu (traductions comprises).
@@ -574,6 +579,17 @@ export function EditeurRiche({
     editorProps: {
       attributes: { class: "corps-article sans-lettrine px-6 py-5", "aria-label": "Contenu de l'article" },
       // Élément glissé depuis le panneau « Ajouter un élément ».
+      // Clic droit : menu des actions du bloc (Maj + clic droit garde le menu du navigateur et son correcteur).
+      handleDOMEvents: {
+        contextmenu: (view, event) => {
+          if (event.shiftKey) return false;
+          const niveaux = niveauxAuPoint(view, event.clientX, event.clientY);
+          if (!niveaux.length) return false;
+          event.preventDefault();
+          setMenu({ x: event.clientX, y: event.clientY, niveaux });
+          return true;
+        },
+      },
       handleDrop: (view, event) => {
         const id = event.dataTransfer?.getData(TYPE_GLISSER);
         if (!id) return false;
@@ -583,7 +599,11 @@ export function EditeurRiche({
         return true;
       },
     },
-    onUpdate: ({ editor: ed }) => onChange(ed.getJSON() as TiptapDoc),
+    onUpdate: ({ editor: ed, transaction }) => {
+      // Identifiants de blocs ajoutés au chargement : l'article n'est pas modifié pour autant.
+      if (transaction.getMeta(META_IDS)) return;
+      onChange(ed.getJSON() as TiptapDoc);
+    },
   });
 
   /**
@@ -714,6 +734,7 @@ export function EditeurRiche({
         </div>
       )}
       {pleinEcran && retour}
+      {menu && editor && <MenuActionsBloc key={`${menu.x}-${menu.y}`} editor={editor} menu={menu} onFermer={() => setMenu(null)} />}
       <div className={cn(pleinEcran && "flex min-h-0 flex-1")}>
         {pleinEcran && editor && (
           <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-ligne bg-fond md:block" aria-label="Ajouter un élément">

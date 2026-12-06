@@ -25,9 +25,24 @@ export function slugify(texte: string): string {
     .slice(0, 90);
 }
 
-/** Extrait le texte brut d'un document Tiptap. */
+/** Bloc masqué dans l'éditeur : gardé dans le contenu, jamais publié. */
+export function estMasque(node: TiptapNode | TiptapDoc | null | undefined): boolean {
+  return Boolean((node as TiptapNode | null | undefined)?.attrs?.masque);
+}
+
+/** Copie du document sans ses blocs masqués (une section vidée disparaît aussi). */
+export function sansMasques<T extends TiptapNode | TiptapDoc>(node: T): T {
+  if (!node.content) return node;
+  const content = node.content
+    .filter((n) => !estMasque(n))
+    .map((n) => sansMasques(n))
+    .filter((n) => n.type !== "section" || (n.content?.length ?? 0) > 0);
+  return { ...node, content } as T;
+}
+
+/** Extrait le texte brut d'un document Tiptap (sans les blocs masqués). */
 export function texteBrut(node: TiptapNode | TiptapDoc | null | undefined): string {
-  if (!node) return "";
+  if (!node || estMasque(node)) return "";
   if (node.type === "text") return (node as TiptapNode).text ?? "";
   const enfants = (node.content ?? []).map((n) => texteBrut(n));
   const bloc = ["paragraph", "heading", "blockquote", "listItem"].includes(node.type);

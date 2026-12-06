@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useEditorState, type Editor, type JSONContent } from "@tiptap/react";
 import type { EditorView } from "@tiptap/pm/view";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { VignetteCampagne, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { positionsTransitionsAuto } from "@/components/admin/transitions-auto";
 import {
@@ -592,84 +592,6 @@ export function PanneauPublicites({
         )}
         {campagnes.length === 0 && <p className="text-xs text-texte-doux">Aucune campagne de transition (ART-02) en cours.</p>}
       </div>
-    </div>
-  );
-}
-
-/** Onglet « Structure » : plan de l'article (blocs de premier niveau), clic = aller au bloc. */
-export function PanneauStructure({ editor, minimum, campagnes }: { editor: Editor; minimum: number; campagnes: CampagneTransition[] }) {
-  const plan = useEditorState({
-    editor,
-    selector: ({ editor: ed }) => {
-      const { from } = ed.state.selection;
-      const autos = new Set(positionsTransitionsAuto(ed.state.doc, minimum));
-      const lignes: { pos: number; nom: string; texte: string; niveau: number; actif: boolean; auto?: number; type: string }[] = [];
-      let rangAuto = 0;
-      ed.state.doc.descendants((n, pos, parent) => {
-        const type = n.type.name;
-        const dansSection = parent?.type.name === "section";
-        let texte = n.textContent.trim().slice(0, 70);
-        if (type === "section") texte = String(n.attrs.nom || "");
-        if (type === "image") texte = String(n.attrs.title || n.attrs.alt || "");
-        if (type === "encartPub") {
-          const c = campagnes.find((x) => x.id === n.attrs.publicite);
-          texte = c ? `${c.annonceur} : ${c.nom}` : "Automatique";
-        }
-        lignes.push({
-          pos,
-          type,
-          nom: type === "heading" && n.attrs.level === 3 ? "Sous-intertitre" : (NOMS_BLOCS[type] ?? "Bloc"),
-          texte,
-          niveau: (type === "heading" || type === "section" ? 0 : 1) + (dansSection ? 1 : 0),
-          actif: type !== "section" && from >= pos && from <= pos + n.nodeSize,
-        });
-        if (autos.has(pos + n.nodeSize))
-          lignes.push({ pos: pos + n.nodeSize, type: "auto", nom: "Publicité automatique", texte: "Ajoutée par le site", niveau: dansSection ? 2 : 1, actif: false, auto: rangAuto++ });
-        return type === "section";
-      });
-      return lignes;
-    },
-  });
-  const aller = (pos: number, type: string, rangAuto = 0) => {
-    const noeud = editor.state.doc.nodeAt(pos);
-    if (type !== "auto" && noeud) {
-      // Section : curseur au début de son contenu (ses réglages s'affichent alors).
-      const selection = noeud.isTextblock
-        ? TextSelection.create(editor.state.doc, pos + 1)
-        : noeud.type.name === "section"
-          ? TextSelection.near(editor.state.doc.resolve(pos + 1))
-          : NodeSelection.create(editor.state.doc, pos);
-      const tr = editor.state.tr.setSelection(selection);
-      editor.view.dispatch(tr);
-      editor.view.focus();
-    }
-    const dom = type === "auto" ? editor.view.dom.querySelectorAll("[data-transition-auto]")[rangAuto] : editor.view.nodeDOM(pos);
-    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "center", behavior: "smooth" });
-  };
-  return (
-    <div className="p-4">
-      <p className="font-titre text-sm uppercase tracking-[0.14em]">Structure</p>
-      <p className="mb-3 mt-1 text-xs text-texte-doux">Le plan de l&apos;article. Cliquez sur un bloc pour y aller.</p>
-      <ol className="space-y-0.5">
-        {plan.map((l, k) => (
-          <li key={`${l.pos}-${k}`}>
-            <button
-              type="button"
-              onClick={() => aller(l.pos, l.type, l.auto)}
-              className={cn(
-                "flex w-full items-baseline gap-2 border-l-2 py-1 pr-2 text-left text-xs transition-colors hover:bg-or-clair",
-                ["pl-2", "pl-4", "pl-7"][l.niveau] ?? "pl-7",
-                l.actif ? "border-or bg-or-clair/60" : "border-transparent",
-                l.auto !== undefined && "italic text-texte-doux",
-                (l.type === "heading" || l.type === "section") && "font-semibold text-encre",
-              )}
-            >
-              <span className={cn("shrink-0 uppercase tracking-[0.08em] text-[0.625rem]", l.type === "encartPub" || l.auto !== undefined ? "text-or-fonce" : "text-texte-doux")}>{l.nom}</span>
-              <span className="min-w-0 truncate">{l.texte}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
