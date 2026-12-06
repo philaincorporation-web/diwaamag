@@ -150,3 +150,19 @@ Les blocs image du corps de l'article gardent leurs réglages actuels (centre, h
   original est enregistré dans la médiathèque au premier enregistrement (fichier inchangé).
 - **Production** : les fichiers du dossier `public` ne sont pas sur le disque des fonctions Vercel ; l'original est alors
   lu par HTTP sur le site lui-même (`NEXT_PUBLIC_SITE_URL`, redirections refusées).
+
+## 9. Phase 3 : préréglages, zones masquées, filigrane (6 décembre 2026)
+
+| Outil | Fonctionnement |
+|---|---|
+| **Préréglages** (Naturel, Lumineux, Contrasté, Chaleureux, Froid, Portrait doux, Noir et blanc) | Ne font que positionner les curseurs, sur clic explicite ; ajustables et annulables (Ctrl+Z). |
+| **Zones masquées** (onglet Protéger) | Rectangles tracés sur le résultat du cadrage (20 au plus), en **flou** (gaussien fort, σ = 12 % du petit côté, deux passes) ou **pixellisation** (10 blocs au plus sur le petit côté). Appliquées par le serveur, en pleine définition, **dans le fichier** : irréversible, rien ne subsiste sous la zone. |
+| **Filigrane DIWA MAG** | Logo blanc ou couleur, 4 coins, 3 tailles (14, 20 ou 28 % de la largeur), opacité 20 à 100 %, marge de 3 %. Posé en dernier, sur l'image finale ; même calcul de position pour l'aperçu et le serveur (`cadreFiligrane`). |
+
+La recette reste en version 1 : `zones` et `filigrane` sont facultatifs, les recettes déjà enregistrées restent valides.
+Les zones sont recopiées et le logo fondu directement dans les pixels bruts (la composition sharp sur pixels bruts ignore
+la position demandée). Tests : `tests/image-studio/proteger.test.ts` (détail détruit dans la zone, reste intact, zones
+liées au cadrage, logo au bon endroit).
+
+**Non réalisé :** les annotations (flèches, textes, formes avec Konva), que le cahier des charges soumet à validation
+préalable.

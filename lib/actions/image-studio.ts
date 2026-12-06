@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { exigerAdmin, journaliser } from "@/lib/admin";
-import { RecetteSchema, type Recette } from "@/lib/image-studio/recette";
+import { LOGOS_FILIGRANE, RecetteSchema, type Recette } from "@/lib/image-studio/recette";
 import { appliquerRecette, ErreurImage, verifierImage, vignetteApercu } from "@/lib/image-studio/traitement";
 import { lireOriginal } from "@/lib/image-studio/source";
 import { publicIdDepuisUrl, sourceAutorisee, urlTravail } from "@/lib/image-studio/adresses";
@@ -17,6 +17,9 @@ const point = (v: string | null) => {
   const p = lirePointFocal(v);
   return p ? ecrirePointFocal(p) : null;
 };
+
+/** Logo du filigrane : fichier du site (disque, ou HTTP en production). */
+const ressources = { logo: (v: "blanc" | "couleur") => lireOriginal(LOGOS_FILIGRANE[v]) };
 
 type Resultat<T> = ({ ok: true } & T) | { ok: false; message: string };
 
@@ -79,7 +82,7 @@ export async function apercuExact(ref: RefImage, recette: unknown): Promise<Resu
     const { url } = await charger(ref);
     return await limiter(async () => {
       const original = await lireOriginal(url);
-      const rendu = await appliquerRecette(original, rec);
+      const rendu = await appliquerRecette(original, rec, ressources);
       return { ok: true, src: await vignetteApercu(rendu), largeur: rendu.largeur, hauteur: rendu.hauteur, poids: rendu.poids, format: rendu.format, poidsOriginal: original.length };
     });
   } catch (e) {
@@ -105,7 +108,7 @@ export async function enregistrerVersion(ref: RefImage, recette: unknown, meta: 
     const rec = recetteValide(recette);
     const charge = await charger(ref);
     const original = await lireOriginal(charge.url);
-    const rendu = await limiter(async () => appliquerRecette(original, rec));
+    const rendu = await limiter(async () => appliquerRecette(original, rec, ressources));
     const media = charge.media ?? (await enregistrerOriginal(charge.url, original, m.data.alt, admin.id));
     const { url, publicId } = await stockerImage(rendu.buffer, rendu.format);
     // Une version d'une version reste rattachée à l'original d'origine.

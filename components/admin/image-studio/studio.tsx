@@ -4,16 +4,18 @@
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, Check, Eye, FlipHorizontal2, FlipVertical2, Loader2, Redo2, RotateCcw, RotateCw, Undo2, ZoomIn, ZoomOut,
+  ArrowLeft, Check, Eye, FlipHorizontal2, FlipVertical2, Loader2, Redo2, RotateCcw, RotateCw, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { apercuExact, enregistrerPointFocal, enregistrerVersion, type MetaVersion } from "@/lib/actions/image-studio";
 import { ApercusCadres, ChoixPointFocal } from "@/components/admin/point-focal";
 import {
-  FORMATS_EXPORT, LARGEURS_MAX, RATIOS, RECETTE_VIDE, normaliserRotation, valeursFeColorMatrix, couleursNeutres,
+  FORMATS_EXPORT, LARGEURS_MAX, POSITIONS_FILIGRANE, PREREGLAGES, RATIOS, RECETTE_VIDE, ZONES_MAX, normaliserRotation, valeursFeColorMatrix, couleursNeutres,
+  type Filigrane, type Zone,
   type Recette, type Reglages,
 } from "@/lib/image-studio/recette";
 import { classesBouton, classesChamp } from "@/components/admin/styles";
 import { Recadreur, type CommandesRecadreur, type Geometrie } from "@/components/admin/image-studio/recadreur";
+import { EditeurZones } from "@/components/admin/image-studio/zones";
 
 export type MediaStudio = {
   /** null : image du site pas encore dans la médiathèque (elle y sera enregistrée comme original). */
@@ -80,10 +82,12 @@ function useHistorique(initiale: Recette) {
   };
 }
 
+const FILIGRANE_DEFAUT: Filigrane = { logo: "blanc", position: "bas-droite", taille: "petit", opacite: 80 };
+
 const octets = (n: number | null | undefined) =>
   n == null ? "—" : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`;
 
-type Onglet = "recadrer" | "couleurs" | "ecrans" | "export" | "infos";
+type Onglet = "recadrer" | "couleurs" | "proteger" | "ecrans" | "export" | "infos";
 type Exact = { src: string; largeur: number; hauteur: number; poids: number; format: string; poidsOriginal: number; pour: string };
 
 /** Résultat rendu à l'éditeur quand le studio est ouvert depuis un bloc image ou l'image de Une. */
@@ -114,6 +118,9 @@ export function Studio({ media, integre }: { media: MediaStudio; integre?: Studi
   const [meta, setMeta] = useState<MetaVersion>({ alt: media.alt, legende: media.legende, credit: media.credit, source: media.source, droits: media.droits, pointFocal: media.pointFocal });
   // Onglet Écrans : résultat du cadrage calculé dans le navigateur (adresse blob), régénéré quand la géométrie change.
   const [resultat, setResultat] = useState<string | null>(null);
+  // Onglet Protéger : zone sélectionnée et mode des nouvelles zones.
+  const [zoneChoisie, setZoneChoisie] = useState<number | null>(null);
+  const [modeZone, setModeZone] = useState<Zone["mode"]>("flou");
   const [pointEnregistre, setPointEnregistre] = useState(media.pointFocal);
   const [pointEnCours, demarrerPoint] = useTransition();
   const filtreId = `filtre-studio-${useId().replace(/[^a-zA-Z0-9-]/g, "")}`;
@@ -155,6 +162,8 @@ export function Studio({ media, integre }: { media: MediaStudio; integre?: Studi
   }, [modifie]);
 
   const reglage = (cle: keyof Reglages, v: number) => h.definir((r) => ({ ...r, reglages: { ...r.reglages, [cle]: v } }));
+  const zones = recette.zones ?? [];
+  const filigrane = (p: Partial<Filigrane>) => h.definir((r) => (r.filigrane ? { ...r, filigrane: { ...r.filigrane, ...p } } : r));
   const exporter = (p: Partial<Recette["export"]>) => h.definir((r) => ({ ...r, export: { ...r.export, ...p } }));
 
   const choisirRatio = (v: string) => {
@@ -195,7 +204,7 @@ export function Studio({ media, integre }: { media: MediaStudio; integre?: Studi
   const fin = Math.round((recette.rotation - quart) * 10) / 10;
   const cleGeometrie = JSON.stringify([recette.rotation, recette.retournementH, recette.retournementV, recette.recadrage]);
   useEffect(() => {
-    if (onglet !== "ecrans" || !pret) return;
+    if ((onglet !== "ecrans" && onglet !== "proteger") || !pret) return;
     let annule = false;
     const minuteur = setTimeout(async () => {
       const blob = await commandes.current?.rendu();
@@ -276,12 +285,24 @@ export function Studio({ media, integre }: { media: MediaStudio; integre?: Studi
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Zone de travail */}
         <section className="relative h-[55vh] min-h-72 flex-1 bg-[#1b1b1b] lg:h-auto" aria-label="Image">
-          <div className={`absolute inset-3 ${voirExact && exact ? "invisible" : ""}`}>
+          <div className={`absolute inset-3 ${(voirExact && exact) || (onglet === "proteger" && resultat) ? "invisible" : ""}`}>
             <Recadreur src={media.apercuUrl} alt={media.alt} filtre={filtreActif ? filtreId : null} commandes={commandes} onChange={surGeometrie} onPret={() => setPret(true)} />
           </div>
           {avant && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={media.apercuUrl} alt="Original" className="absolute inset-3 z-10 m-auto max-h-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] object-contain" />
+          )}
+          {onglet === "proteger" && resultat && !(voirExact && exact) && !avant && (
+            <EditeurZones
+              src={resultat}
+              zones={zones}
+              onChange={(z) => h.definir((r) => ({ ...r, zones: z }))}
+              modeNouvelle={modeZone}
+              selection={zoneChoisie}
+              onSelection={setZoneChoisie}
+              filigrane={recette.filigrane ?? null}
+              filtre={filtreActif ? `url(#${filtreId})` : undefined}
+            />
           )}
           {voirExact && exact && !avant && (
             <div className="absolute inset-3 grid place-items-center bg-[#1b1b1b]">
@@ -307,11 +328,12 @@ export function Studio({ media, integre }: { media: MediaStudio; integre?: Studi
 
         {/* Panneau de réglages */}
         <aside className="flex w-full flex-col border-white/10 bg-noir lg:w-[22rem] lg:border-l">
-          <div role="tablist" className="grid grid-cols-5 border-b border-white/10 text-[11px] font-semibold uppercase tracking-wide">
+          <div role="tablist" className="grid grid-cols-3 border-b border-white/10 text-[11px] font-semibold sm:grid-cols-6">
             {(
               [
                 ["recadrer", "Cadrage"],
                 ["couleurs", "Réglages"],
+                ["proteger", "Protéger"],
                 ["ecrans", "Écrans"],
                 ["export", "Export"],
                 ["infos", "Infos"],
@@ -362,6 +384,22 @@ export function Studio({ media, integre }: { media: MediaStudio; integre?: Studi
             )}
 
             {onglet === "couleurs" && (
+              <>
+              <Groupe titre="Préréglages">
+                <div className="flex flex-wrap gap-1.5">
+                  {PREREGLAGES.map((p) => (
+                    <button
+                      key={p.valeur}
+                      type="button"
+                      className="h-8 border border-white/15 px-2.5 text-xs hover:border-or"
+                      onClick={() => h.definir((r) => ({ ...r, reglages: { ...p.reglages } }))}
+                    >
+                      {p.libelle}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-white/50">Un préréglage règle seulement les curseurs ci-dessous : ajustez-les ensuite, ou annulez (Ctrl+Z).</p>
+              </Groupe>
               <Groupe titre="Lumière et couleur">
                 <Curseur libelle="Luminosité" min={-100} max={100} valeur={recette.reglages.luminosite} onChange={(v) => reglage("luminosite", v)} />
                 <Curseur libelle="Contraste" min={-100} max={100} valeur={recette.reglages.contraste} onChange={(v) => reglage("contraste", v)} />
@@ -370,6 +408,99 @@ export function Studio({ media, integre }: { media: MediaStudio; integre?: Studi
                 <Curseur libelle="Netteté" min={0} max={100} valeur={recette.reglages.nettete} onChange={(v) => reglage("nettete", v)} />
                 {recette.reglages.nettete > 0 && <p className="text-xs text-white/50">La netteté n&apos;est visible que dans l&apos;aperçu exact (onglet Export).</p>}
               </Groupe>
+              </>
+            )}
+
+            {onglet === "proteger" && (
+              <>
+                <Groupe titre="Masquer des zones">
+                  <p className="text-xs leading-relaxed text-white/60">
+                    Tracez un rectangle sur l&apos;image (visage, plaque, document) : il sera flouté ou pixellisé <strong>dans le fichier</strong>,
+                    de façon irréversible. Faites le cadrage avant : les zones suivent le cadre.
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Effet des nouvelles zones">
+                    {(
+                      [
+                        ["flou", "Flou"],
+                        ["pixels", "Pixellisation"],
+                      ] as const
+                    ).map(([v, l]) => (
+                      <button key={v} type="button" role="radio" aria-checked={modeZone === v} onClick={() => setModeZone(v)} className="h-9 border border-white/15 text-xs hover:border-or aria-checked:border-or aria-checked:bg-or aria-checked:text-noir">
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                  {zones.length > 0 ? (
+                    <ul className="space-y-1.5">
+                      {zones.map((z, i) => (
+                        <li key={i} className={`flex items-center gap-2 border px-2 py-1.5 text-xs ${i === zoneChoisie ? "border-or" : "border-white/15"}`}>
+                          <button type="button" className="mr-auto text-left hover:text-or" onClick={() => setZoneChoisie(i)}>
+                            Zone {i + 1} · {z.mode === "flou" ? "flou" : "pixellisation"}
+                          </button>
+                          <button
+                            type="button"
+                            className="underline hover:text-or"
+                            onClick={() => h.definir((r) => ({ ...r, zones: (r.zones ?? []).map((x, j) => (j === i ? { ...x, mode: x.mode === "flou" ? "pixels" : "flou" } : x)) }))}
+                          >
+                            {z.mode === "flou" ? "Pixelliser" : "Flouter"}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Retirer la zone ${i + 1}`}
+                            className="text-red-300 hover:text-red-200"
+                            onClick={() => {
+                              h.definir((r) => ({ ...r, zones: (r.zones ?? []).filter((_, j) => j !== i) }));
+                              setZoneChoisie(null);
+                            }}
+                          >
+                            <X className="size-4" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-white/40">Aucune zone masquée.</p>
+                  )}
+                  {zones.length >= ZONES_MAX && <p className="text-xs text-or">{ZONES_MAX} zones au maximum.</p>}
+                </Groupe>
+                <Groupe titre="Filigrane DIWA MAG">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--color-or)]"
+                      checked={Boolean(recette.filigrane)}
+                      onChange={(e) => h.definir((r) => ({ ...r, filigrane: e.target.checked ? FILIGRANE_DEFAUT : null }))}
+                    />
+                    Ajouter le logo sur l&apos;image
+                  </label>
+                  {recette.filigrane && (
+                    <>
+                      <label className="block">
+                        <span className="mb-1 block text-xs text-white/60">Logo</span>
+                        <select className={`${classesChamp} border-white/20 bg-noir text-white`} value={recette.filigrane.logo} onChange={(e) => filigrane({ logo: e.target.value as Filigrane["logo"] })}>
+                          <option value="blanc">Blanc (photos sombres)</option>
+                          <option value="couleur">Couleur (photos claires)</option>
+                        </select>
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-xs text-white/60">Position</span>
+                        <select className={`${classesChamp} border-white/20 bg-noir text-white`} value={recette.filigrane.position} onChange={(e) => filigrane({ position: e.target.value as Filigrane["position"] })}>
+                          {POSITIONS_FILIGRANE.map((p) => <option key={p.valeur} value={p.valeur}>{p.libelle}</option>)}
+                        </select>
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-xs text-white/60">Taille</span>
+                        <select className={`${classesChamp} border-white/20 bg-noir text-white`} value={recette.filigrane.taille} onChange={(e) => filigrane({ taille: e.target.value as Filigrane["taille"] })}>
+                          <option value="petit">Petit</option>
+                          <option value="moyen">Moyen</option>
+                          <option value="grand">Grand</option>
+                        </select>
+                      </label>
+                      <Curseur libelle="Opacité" unite=" %" min={20} max={100} valeur={recette.filigrane.opacite} onChange={(v) => filigrane({ opacite: v })} />
+                    </>
+                  )}
+                </Groupe>
+              </>
             )}
 
             {onglet === "ecrans" && (
