@@ -454,8 +454,25 @@ svg.lucide {
 .corps-article [data-align-texte="justifie"] { text-align: justify; text-justify: inter-word; hyphens: auto; }
 .corps-article [data-couleur-texte="or"] { color: var(--or-fonce); }
 .corps-article [data-couleur-texte="doux"] { color: var(--texte-doux); }
+.corps-article [data-interligne="serre"] { line-height: 1.45; }
+.corps-article [data-interligne="aere"] { line-height: 2; }
+.corps-article [data-graisse="semi"] { font-weight: 600; }
+.corps-article [data-graisse="gras"] { font-weight: 700; }
+.corps-article [data-largeur-texte="etroite"] { max-width: 34em; margin-inline: auto; }
+.corps-article [data-cesure="non"] { -webkit-hyphens: manual; hyphens: manual; }
+.corps-article [data-retrait="oui"] { text-indent: 1.5em; }
+/* Espace après : porté par le bloc suivant (les marges verticales fusionnent). L'espace avant du bloc suivant,
+   déclaré ensuite, l'emporte s'il est réglé lui aussi. */
+.corps-article [data-espace-apres="aucun"] + * { margin-top: 0; }
+.corps-article [data-espace-apres="s"] + * { margin-top: 0.5em; }
+.corps-article [data-espace-apres="m"] + * { margin-top: 1.25em; }
+.corps-article [data-espace-apres="l"] + * { margin-top: 2.5em; }
+.corps-article [data-espace-avant="aucun"] { margin-top: 0; }
+.corps-article [data-espace-avant="s"] { margin-top: 0.5em; }
+.corps-article [data-espace-avant="m"] { margin-top: 1.25em; }
+.corps-article [data-espace-avant="l"] { margin-top: 2.5em; }
 
-.corps-article:not(.sans-lettrine) > p:first-of-type:not([data-style-texte], [data-taille-texte], [data-align-texte])::first-letter {
+.corps-article:not(.sans-lettrine) > p:first-of-type:not([data-style-texte], [data-taille-texte], [data-align-texte], [data-retrait])::first-letter {
   float: left;
   font-family: var(--font-titre);
   font-weight: 700;
@@ -488,7 +505,7 @@ svg.lucide {
     padding: 1em 1.1em 1em 1.25em;
     margin: 1.6em 0;
   }
-  .corps-article:not(.sans-lettrine) > p:first-of-type:not([data-style-texte], [data-taille-texte], [data-align-texte])::first-letter {
+  .corps-article:not(.sans-lettrine) > p:first-of-type:not([data-style-texte], [data-taille-texte], [data-align-texte], [data-retrait])::first-letter {
     font-size: 3.4em;
   }
 }

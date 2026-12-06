@@ -1,0 +1,396 @@
+"use client";
+
+// Panneau « Propriétés » de la mise en page plein écran : réglages du bloc sélectionné, rangés en onglets
+// (Contenu, Style, Avancé). Un fil d'Ariane remonte aux blocs parents (colonnes, encadré, section) pour les régler.
+
+import { useState } from "react";
+import { useEditorState, type Editor } from "@tiptap/react";
+import { ChevronRight, Copy, CornerDownLeft, Eraser, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { NodeSelection, type EditorState } from "@tiptap/pm/state";
+import { cn } from "@/lib/cn";
+import { Champ, Choix, Reglage, Segments, classesBoutonPanneau, classesChampPanneau } from "@/components/admin/controles-panneau";
+import { changerRepartition, retirerSection } from "@/components/admin/blocs-editeur";
+import {
+  ALIGNEMENTS_IMAGE,
+  ESPACEMENTS_SECTION,
+  FONDS_SECTION,
+  FORMATS_IMAGE,
+  HAUTEURS_ESPACEUR,
+  LARGEURS_SECTION,
+  POINTS_IMAGE,
+  REGLAGES_TEXTE,
+  REPARTITIONS_COLONNES,
+  STYLES_ENCADRE,
+  TAILLES_IMAGE,
+  ancreSection,
+  lireAlignement,
+  lireEspacementSection,
+  lireFondSection,
+  lireFormat,
+  lireHauteurEspaceur,
+  lireLargeurSection,
+  lirePoint,
+  lireReglageTexte,
+  lireRepartition,
+  lireStyleEncadre,
+  lireTaille,
+  type RepartitionColonnes,
+} from "@/lib/blocs";
+
+type TypeNiveau = "section" | "colonnes" | "encadre" | "texte" | "image" | "espaceur" | "autre";
+type Niveau = { cle: string; type: TypeNiveau; pos: number; nom: string; noeud: string; attrs: Record<string, unknown> };
+
+const NOMS: Record<string, string> = {
+  blockquote: "Citation",
+  bulletList: "Liste à puces",
+  orderedList: "Liste numérotée",
+  horizontalRule: "Séparateur",
+  youtube: "Vidéo",
+  encartPub: "Publicité",
+};
+
+function niveau(noeud: PmNode, pos: number): Niveau | null {
+  const n = noeud.type.name;
+  const base = { pos, noeud: n, attrs: noeud.attrs as Record<string, unknown>, cle: `${n}@${pos}` };
+  if (n === "section") return { ...base, type: "section", nom: noeud.attrs.nom ? `Section · ${noeud.attrs.nom}` : "Section" };
+  if (n === "colonnes") return { ...base, type: "colonnes", nom: "Colonnes" };
+  if (n === "encadre") return { ...base, type: "encadre", nom: "Encadré" };
+  if (n === "image") return { ...base, type: "image", nom: "Image" };
+  if (n === "espaceur") return { ...base, type: "espaceur", nom: "Espaceur" };
+  if (n === "paragraph") return { ...base, type: "texte", nom: "Paragraphe" };
+  if (n === "heading") return { ...base, type: "texte", nom: noeud.attrs.level === 3 ? "Sous-intertitre" : "Intertitre" };
+  if (NOMS[n]) return { ...base, type: "autre", nom: NOMS[n] };
+  return null;
+}
+
+/** Blocs qui contiennent la sélection, du plus extérieur (section) au plus intérieur (paragraphe, image…). */
+function niveaux(state: EditorState): Niveau[] {
+  const sel = state.selection;
+  const $f = sel.$from;
+  const liste: Niveau[] = [];
+  for (let d = 1; d <= $f.depth; d++) {
+    const n = niveau($f.node(d), $f.before(d));
+    if (n) liste.push(n);
+  }
+  if (sel instanceof NodeSelection) {
+    const n = niveau(sel.node, sel.from);
+    if (n) liste.push(n);
+  }
+  return liste;
+}
+
+type Onglet = "contenu" | "style" | "avance";
+
+export function PanneauProprietes({ editor }: { editor: Editor }) {
+  const liste = useEditorState({ editor, selector: ({ editor: ed }) => niveaux(ed.state) });
+  const [choisi, setChoisi] = useState<string | null>(null);
+  const [onglet, setOnglet] = useState<Onglet>("style");
+  const actif = liste.find((n) => n.cle === choisi) ?? liste[liste.length - 1];
+
+  return (
+    <div>
+      <p className="border-b border-ligne px-4 py-3 font-titre text-sm uppercase tracking-[0.14em]">Propriétés</p>
+      {liste.length > 0 && (
+        <nav aria-label="Bloc sélectionné et ses parents" className="flex flex-wrap items-center gap-0.5 border-b border-ligne bg-fond-2/60 px-3 py-2 text-xs">
+          <span className="text-texte-doux">Article</span>
+          {liste.map((n) => (
+            <span key={n.cle} className="flex items-center gap-0.5">
+              <ChevronRight className="size-3 text-texte-doux" aria-hidden />
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setChoisi(n.cle)}
+                aria-current={n === actif ? "true" : undefined}
+                className={cn("max-w-40 truncate px-1 py-0.5 hover:bg-or-clair", n === actif ? "font-bold text-encre underline decoration-or decoration-2 underline-offset-4" : "text-texte-doux")}
+              >
+                {n.nom}
+              </button>
+            </span>
+          ))}
+        </nav>
+      )}
+      {!actif ? (
+        <div className="p-4 text-sm text-texte-doux">
+          <SlidersHorizontal className="mb-2 size-5 text-or-fonce" aria-hidden />
+          Cliquez dans un paragraphe, sur une image ou dans une section : ses réglages s&apos;affichent ici. Le fil d&apos;Ariane permet ensuite de régler les colonnes ou la section qui le contiennent.
+        </div>
+      ) : (
+        <>
+          <div role="tablist" className="grid grid-cols-3 border-b border-ligne text-xs font-semibold">
+            {(
+              [
+                ["contenu", "Contenu"],
+                ["style", "Style"],
+                ["avance", "Avancé"],
+              ] as const
+            ).map(([id, libelle]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={onglet === id}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setOnglet(id)}
+                className={cn("py-2.5", onglet === id ? "border-b-2 border-or text-encre" : "text-texte-doux hover:text-encre")}
+              >
+                {libelle}
+              </button>
+            ))}
+          </div>
+          <div className="space-y-4 p-4">
+            {onglet === "contenu" && <OngletContenu editor={editor} n={actif} />}
+            {onglet === "style" && <OngletStyle editor={editor} n={actif} />}
+            {onglet === "avance" && <OngletAvance editor={editor} n={actif} />}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Modifie les attributs du bloc à `pos`, sans déplacer la sélection ni le focus (la saisie reste dans le champ). */
+function majBloc(editor: Editor, pos: number, attrs: Record<string, unknown>) {
+  const noeud = editor.state.doc.nodeAt(pos);
+  if (!noeud) return;
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...noeud.attrs, ...attrs }));
+}
+
+/** Réglage de texte : appliqué à tous les paragraphes / intertitres de la sélection, comme le bandeau classique. */
+function majTexte(editor: Editor, n: Niveau, attribut: string, valeur: string | null) {
+  editor.chain().updateAttributes(n.noeud, { [attribut]: valeur }).run();
+}
+
+function Rien({ texte }: { texte: string }) {
+  return <p className="text-sm text-texte-doux">{texte}</p>;
+}
+
+const TYPES_TEXTE = [
+  { valeur: "p", libelle: "Paragraphe" },
+  { valeur: "h2", libelle: "Intertitre" },
+  { valeur: "h3", libelle: "Sous-intertitre" },
+];
+
+function OngletContenu({ editor, n }: { editor: Editor; n: Niveau }) {
+  const a = n.attrs;
+  if (n.type === "texte") {
+    const actuel = n.noeud === "heading" ? (a.level === 3 ? "h3" : "h2") : "p";
+    return (
+      <>
+        <Champ label="Type de bloc">
+          <Segments
+            label="Type de bloc"
+            valeur={actuel}
+            options={TYPES_TEXTE}
+            onChange={(v) => {
+              const c = editor.chain();
+              (v === "p" ? c.setParagraph() : c.setHeading({ level: v === "h3" ? 3 : 2 })).run();
+            }}
+          />
+        </Champ>
+        <Rien texte="Le texte se modifie directement dans l'article ; gras, italique et liens sont dans la barre d'outils." />
+      </>
+    );
+  }
+  if (n.type === "image") {
+    return (
+      <>
+        <Reglage label="Légende (sous l'image)">
+          <input className={classesChampPanneau} value={String(a.title ?? "")} maxLength={300} placeholder="Ex. : Remise des prix à Libreville" onChange={(e) => majBloc(editor, n.pos, { title: e.target.value || null })} />
+        </Reglage>
+        <Reglage label="Crédit photo">
+          <input className={classesChampPanneau} value={String(a.credit ?? "")} maxLength={120} placeholder="Ex. : Studio Akanda" onChange={(e) => majBloc(editor, n.pos, { credit: e.target.value || null })} />
+        </Reglage>
+        <Reglage label="Texte alternatif (lecteurs d'écran)">
+          <input className={classesChampPanneau} value={String(a.alt ?? "")} maxLength={300} placeholder="Ce que montre l'image" onChange={(e) => majBloc(editor, n.pos, { alt: e.target.value })} />
+        </Reglage>
+      </>
+    );
+  }
+  if (n.type === "section") {
+    return (
+      <Reglage label="Nom (plan de l'article)">
+        <input
+          className={classesChampPanneau}
+          value={String(a.nom ?? "")}
+          maxLength={60}
+          placeholder="Ex. : Témoignages"
+          onChange={(e) => majBloc(editor, n.pos, { nom: e.target.value || null })}
+          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+        />
+      </Reglage>
+    );
+  }
+  return <Rien texte="Le contenu de ce bloc se modifie directement dans l'article." />;
+}
+
+function OngletStyle({ editor, n }: { editor: Editor; n: Niveau }) {
+  const a = n.attrs;
+  if (n.type === "texte") {
+    const groupes = [
+      ["typo", "Typographie"],
+      ["paragraphe", "Paragraphe"],
+      ["espaces", "Espacements"],
+    ] as const;
+    return (
+      <>
+        {groupes.map(([g, titre]) => (
+          <fieldset key={g} className="space-y-3 border-t border-ligne pt-3 first:border-t-0 first:pt-0">
+            <legend className="font-titre text-xs uppercase tracking-[0.14em] text-or-fonce">{titre}</legend>
+            <div className={cn("grid gap-3", g === "espaces" && "grid-cols-1")}>
+              {REGLAGES_TEXTE.filter((r) => r.groupe === g).map((r) => (
+                <Champ key={r.attribut} label={r.libelle}>
+                  <Segments
+                    label={r.libelle}
+                    valeur={lireReglageTexte(r.options, a[r.attribut]) ?? r.options[0].valeur}
+                    options={r.options}
+                    onChange={(v) => majTexte(editor, n, r.attribut, v === r.options[0].valeur ? null : v)}
+                  />
+                </Champ>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        <p className="text-xs text-texte-doux">Sur téléphone, un paragraphe justifié reste lisible grâce à la césure automatique.</p>
+      </>
+    );
+  }
+  if (n.type === "image") {
+    return (
+      <>
+        <Reglage label="Taille">
+          <Choix valeur={lireTaille(a.taille)} options={TAILLES_IMAGE} onChange={(v) => majBloc(editor, n.pos, { taille: v })} />
+        </Reglage>
+        <Reglage label="Placement">
+          <Choix
+            valeur={lireAlignement(a.alignement)}
+            options={ALIGNEMENTS_IMAGE}
+            onChange={(v) => majBloc(editor, n.pos, { alignement: v, ...(v !== "centre" && lireTaille(a.taille) === "pleine" ? { taille: "petite" } : {}) })}
+          />
+        </Reglage>
+        <Reglage label="Cadrage">
+          <Choix valeur={lireFormat(a.format)} options={FORMATS_IMAGE} onChange={(v) => majBloc(editor, n.pos, { format: v })} />
+        </Reglage>
+        <Reglage label="Partie gardée au recadrage">
+          <Choix valeur={lirePoint(a.point)} options={POINTS_IMAGE} onChange={(v) => majBloc(editor, n.pos, { point: v })} />
+        </Reglage>
+      </>
+    );
+  }
+  if (n.type === "section") {
+    return (
+      <>
+        <Champ label="Fond">
+          <Segments label="Fond" valeur={lireFondSection(a.fond)} options={FONDS_SECTION} onChange={(v) => majBloc(editor, n.pos, { fond: v })} />
+        </Champ>
+        <Reglage label="Largeur du contenu">
+          <Choix valeur={lireLargeurSection(a.largeur)} options={LARGEURS_SECTION} onChange={(v) => majBloc(editor, n.pos, { largeur: v })} />
+        </Reglage>
+        <Champ label="Espacement">
+          <Segments label="Espacement" valeur={lireEspacementSection(a.espacement)} options={ESPACEMENTS_SECTION} onChange={(v) => majBloc(editor, n.pos, { espacement: v })} />
+        </Champ>
+      </>
+    );
+  }
+  if (n.type === "colonnes") {
+    return (
+      <Reglage label="Répartition (empilées sur téléphone)">
+        <Choix
+          valeur={lireRepartition(a.repartition)}
+          options={REPARTITIONS_COLONNES}
+          onChange={(v) => {
+            const noeud = editor.state.doc.nodeAt(n.pos);
+            if (noeud) changerRepartition(editor, v as RepartitionColonnes, { pos: n.pos, node: noeud });
+          }}
+        />
+      </Reglage>
+    );
+  }
+  if (n.type === "encadre") {
+    return (
+      <Reglage label="Style de l'encadré">
+        <Choix valeur={lireStyleEncadre(a.style)} options={STYLES_ENCADRE} onChange={(v) => majBloc(editor, n.pos, { style: v })} />
+      </Reglage>
+    );
+  }
+  if (n.type === "espaceur") {
+    return (
+      <Champ label="Hauteur">
+        <Segments label="Hauteur" valeur={lireHauteurEspaceur(a.hauteur)} options={HAUTEURS_ESPACEUR} onChange={(v) => majBloc(editor, n.pos, { hauteur: v })} />
+      </Champ>
+    );
+  }
+  return <Rien texte="Ce bloc n'a pas de réglage de style." />;
+}
+
+function OngletAvance({ editor, n }: { editor: Editor; n: Niveau }) {
+  const noeud = () => editor.state.doc.nodeAt(n.pos);
+  const dupliquer = () => {
+    const b = noeud();
+    if (b) editor.chain().focus().insertContentAt(n.pos + b.nodeSize, b.toJSON()).run();
+  };
+  const supprimer = () => {
+    const b = noeud();
+    if (!b) return;
+    const parent = editor.state.doc.resolve(n.pos).parent;
+    const tr = editor.state.tr;
+    // Le conteneur (article, section, colonne) garde toujours au moins un paragraphe.
+    if (parent.childCount === 1) tr.replaceWith(n.pos, n.pos + b.nodeSize, editor.schema.nodes.paragraph.create());
+    else tr.delete(n.pos, n.pos + b.nodeSize);
+    editor.view.dispatch(tr);
+    editor.view.focus();
+  };
+  const paragrapheApres = () => {
+    const b = noeud();
+    if (!b) return;
+    const apres = n.pos + b.nodeSize;
+    editor.chain().focus().insertContentAt(apres, { type: "paragraph" }).setTextSelection(apres + 1).run();
+  };
+  const reinitialiser = () => editor.chain().updateAttributes(n.noeud, Object.fromEntries(REGLAGES_TEXTE.map((r) => [r.attribut, null]))).run();
+  const ancre = n.type === "section" ? ancreSection(n.attrs.ancre) : null;
+
+  return (
+    <>
+      {n.type === "section" && (
+        <Reglage label="Ancre (lien vers la section)">
+          <input
+            className={classesChampPanneau}
+            value={String(n.attrs.ancre ?? "")}
+            maxLength={60}
+            placeholder="Ex. : temoignages"
+            onChange={(e) => majBloc(editor, n.pos, { ancre: e.target.value || null })}
+            onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+          />
+          <span className="mt-1 block text-xs font-normal text-texte-doux">{ancre ? `Lien : #${ancre}` : "Facultatif : pour un sommaire ou un lien direct."}</span>
+        </Reglage>
+      )}
+      <div className="flex flex-col gap-2">
+        {n.type === "texte" && (
+          <button type="button" onClick={reinitialiser} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
+            <Eraser className="size-4" aria-hidden /> Réinitialiser le style
+          </button>
+        )}
+        <button type="button" onClick={paragrapheApres} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
+          <CornerDownLeft className="size-4" aria-hidden /> Paragraphe après le bloc
+        </button>
+        <button type="button" onClick={dupliquer} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
+          <Copy className="size-4" aria-hidden /> Dupliquer
+        </button>
+        {n.type === "section" && (
+          <button
+            type="button"
+            onClick={() => {
+              const b = noeud();
+              if (b) retirerSection(editor, { pos: n.pos, node: b });
+            }}
+            className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")} title="Le contenu reste à sa place">
+            <Ungroup className="size-4" aria-hidden /> Retirer la section (garder le contenu)
+          </button>
+        )}
+        <button type="button" onClick={supprimer} className={cn(classesBoutonPanneau, "border-danger/30 bg-fond text-danger hover:bg-danger hover:text-white")}>
+          <Trash2 className="size-4" aria-hidden /> Supprimer {n.type === "section" ? "la section et son contenu" : "le bloc"}
+        </button>
+      </div>
+    </>
+  );
+}

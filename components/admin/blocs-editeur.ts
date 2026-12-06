@@ -119,6 +119,7 @@ export const Section = Node.create({
   addAttributes() {
     return {
       nom: attribut("nom", null),
+      ancre: attribut("ancre", null),
       fond: { ...attribut("fond", "aucun", lireFondSection), renderHTML: (a: Record<string, unknown>) => (lireFondSection(a.fond) === "aucun" ? {} : { "data-fond": lireFondSection(a.fond) }) },
       largeur: { ...attribut("largeur", "normale", lireLargeurSection), renderHTML: (a: Record<string, unknown>) => (lireLargeurSection(a.largeur) === "normale" ? {} : { "data-largeur": lireLargeurSection(a.largeur) }) },
       espacement: { ...attribut("espacement", "m", lireEspacementSection), renderHTML: (a: Record<string, unknown>) => (lireEspacementSection(a.espacement) === "m" ? {} : { "data-espacement": lireEspacementSection(a.espacement) }) },
@@ -219,8 +220,7 @@ export function insererEncadre(editor: Editor, style: StyleEncadre) {
  * Change la répartition des colonnes. Passer de 3 à 2 colonnes verse le contenu de la troisième à la fin de
  * la deuxième : rien n'est perdu.
  */
-export function changerRepartition(editor: Editor, repartition: RepartitionColonnes) {
-  const bloc = blocParent(editor, "colonnes");
+export function changerRepartition(editor: Editor, repartition: RepartitionColonnes, bloc = blocParent(editor, "colonnes")) {
   if (!bloc) return;
   const { schema } = editor.state;
   const colonnes: PmNode[] = [];
@@ -244,8 +244,7 @@ export function changerSection(editor: Editor, attrs: Record<string, string | nu
 }
 
 /** Retire la section qui contient le curseur en gardant son contenu à la même place. */
-export function retirerSection(editor: Editor) {
-  const bloc = blocParent(editor, "section");
+export function retirerSection(editor: Editor, bloc = blocParent(editor, "section")) {
   if (!bloc) return;
   editor.view.dispatch(editor.state.tr.replaceWith(bloc.pos, bloc.pos + bloc.node.nodeSize, bloc.node.content));
   editor.view.focus();

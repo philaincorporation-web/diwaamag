@@ -46,6 +46,8 @@ import type { TiptapDoc } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { cn } from "@/lib/cn";
+import { Choix, Reglage, classesBoutonPanneau, classesChampPanneau } from "@/components/admin/controles-panneau";
+import { PanneauProprietes } from "@/components/admin/panneau-proprietes";
 import {
   BLOCS_MISE_EN_PAGE,
   DeplacementBlocs,
@@ -226,30 +228,6 @@ function MenuBloc({ label, icone, options, onChoisir }: { label: string; icone: 
   );
 }
 
-const classesChampPanneau = "h-9 w-full border border-ligne bg-fond px-2 text-sm outline-none focus:border-or";
-
-function Reglage({ label, children, large }: { label: string; children: React.ReactNode; large?: boolean }) {
-  return (
-    <label className={cn("block text-sm", large && "sm:col-span-2")}>
-      <span className="mb-1 block font-semibold">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Choix({ valeur, options, onChange }: { valeur: string; options: readonly { valeur: string; libelle: string }[]; onChange: (v: string) => void }) {
-  return (
-    <select className={classesChampPanneau} value={valeur} onChange={(e) => onChange(e.target.value)}>
-      {options.map((o) => (
-        <option key={o.valeur} value={o.valeur}>
-          {o.libelle}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-const classesBoutonPanneau = "inline-flex h-9 items-center gap-1 border px-3 text-sm font-semibold";
 
 /**
  * Réglages du bloc sélectionné : image (clic sur l'image), sinon colonnes ou encadré (curseur à l'intérieur).
@@ -433,12 +411,6 @@ function ReglagesSection({ editor, vertical }: { editor: Editor; vertical?: bool
   );
 }
 
-const LIBELLES_REGLAGES_TEXTE: Record<(typeof REGLAGES_TEXTE)[number]["attribut"], string> = {
-  tailleTexte: "Taille",
-  alignTexte: "Alignement",
-  styleTexte: "Style",
-  couleurTexte: "Couleur",
-};
 
 /**
  * Taille, alignement, style et couleur du paragraphe ou de l'intertitre où se trouve le curseur
@@ -464,7 +436,7 @@ function ReglagesTexte({ editor, vertical }: { editor: Editor; vertical?: boolea
     <div className={cn("grid gap-3", vertical ? "border-t border-ligne p-4" : "border-b border-ligne bg-fond-2/60 px-3 py-2 sm:grid-cols-2 lg:grid-cols-4")}>
       {vertical && <p className="font-titre text-xs uppercase tracking-[0.14em] text-or-fonce">Texte · {etat.nom}</p>}
       {REGLAGES_TEXTE.map((x) => (
-        <Reglage key={x.attribut} label={vertical ? LIBELLES_REGLAGES_TEXTE[x.attribut] : `${LIBELLES_REGLAGES_TEXTE[x.attribut]} du texte`}>
+        <Reglage key={x.attribut} label={x.libelle}>
           <Choix
             valeur={etat.valeurs[x.attribut]}
             options={x.options}
@@ -801,11 +773,8 @@ export function EditeurRiche({
           {editor && pubs && <BilanPubs editor={editor} />}
         </div>
         {pleinEcran && editor && (
-          <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-ligne bg-fond lg:block" aria-label="Réglages du bloc">
-            <p className="border-b border-ligne px-4 py-3 font-titre text-sm uppercase tracking-[0.14em]">Réglages du bloc</p>
-            <PanneauReglages editor={editor} vertical />
-            <ReglagesSection editor={editor} vertical />
-            <ReglagesTexte editor={editor} vertical />
+          <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-ligne bg-fond lg:block" aria-label="Propriétés du bloc">
+            <PanneauProprietes editor={editor} />
           </aside>
         )}
       </div>

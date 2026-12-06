@@ -111,6 +111,19 @@ export const lireLargeurSection = (v: unknown): LargeurSection => lire(LARGEURS_
 export const lireEspacementSection = (v: unknown): EspacementSection => lire(ESPACEMENTS_SECTION, v);
 export const lireHauteurEspaceur = (v: unknown): HauteurEspaceur => lire(HAUTEURS_ESPACEUR, v);
 
+/** Ancre d'une section (lien « #ancre ») : minuscules, chiffres et tirets seulement. */
+export function ancreSection(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const a = v
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return a || null;
+}
+
 /**
  * Attributs data-* d'une section (site et éditeur). Les valeurs par défaut ne sont pas écrites : une section
  * « sans fond, toute la colonne, espacement moyen » est un simple regroupement, sans effet visible.
@@ -123,6 +136,8 @@ export function attributsSection(attrs: Record<string, unknown> | undefined): Re
   if (fond !== "aucun") res["data-fond"] = fond;
   if (largeur !== "normale") res["data-largeur"] = largeur;
   if (espacement !== "m") res["data-espacement"] = espacement;
+  const ancre = ancreSection(attrs?.ancre);
+  if (ancre) res.id = ancre;
   return res;
 }
 
@@ -169,13 +184,61 @@ export const COULEURS_TEXTE = [
   { valeur: "doux", libelle: "Gris doux" },
 ] as const satisfies readonly Option<string>[];
 
-/** Attributs du contenu (paragraphe, intertitre) → attribut HTML data-* correspondant. */
+export const INTERLIGNES_TEXTE = [
+  { valeur: "normal", libelle: "Normal" },
+  { valeur: "serre", libelle: "Serré" },
+  { valeur: "aere", libelle: "Aéré" },
+] as const satisfies readonly Option<string>[];
+
+export const GRAISSES_TEXTE = [
+  { valeur: "normale", libelle: "Normale" },
+  { valeur: "semi", libelle: "Demi-gras" },
+  { valeur: "gras", libelle: "Gras" },
+] as const satisfies readonly Option<string>[];
+
+/** Espace avant ou après un bloc (paliers ; « Par défaut » = rythme normal de l'article). */
+export const ESPACES_TEXTE = [
+  { valeur: "defaut", libelle: "Défaut" },
+  { valeur: "aucun", libelle: "Aucun" },
+  { valeur: "s", libelle: "S" },
+  { valeur: "m", libelle: "M" },
+  { valeur: "l", libelle: "L" },
+] as const satisfies readonly Option<string>[];
+
+/** Largeur de lecture : un bloc resserré garde des lignes courtes, centré dans la colonne. */
+export const LARGEURS_TEXTE = [
+  { valeur: "pleine", libelle: "Normale" },
+  { valeur: "etroite", libelle: "Étroite" },
+] as const satisfies readonly Option<string>[];
+
+export const CESURES_TEXTE = [
+  { valeur: "auto", libelle: "Automatique" },
+  { valeur: "non", libelle: "Désactivée" },
+] as const satisfies readonly Option<string>[];
+
+export const RETRAITS_TEXTE = [
+  { valeur: "non", libelle: "Sans" },
+  { valeur: "oui", libelle: "1re ligne" },
+] as const satisfies readonly Option<string>[];
+
+/**
+ * Attributs du contenu (paragraphe, intertitre) → attribut HTML data-* correspondant.
+ * `groupe` range le réglage dans le panneau Propriétés.
+ */
 export const REGLAGES_TEXTE = [
-  { attribut: "tailleTexte", data: "data-taille-texte", options: TAILLES_TEXTE },
-  { attribut: "alignTexte", data: "data-align-texte", options: ALIGNEMENTS_TEXTE },
-  { attribut: "styleTexte", data: "data-style-texte", options: STYLES_TEXTE },
-  { attribut: "couleurTexte", data: "data-couleur-texte", options: COULEURS_TEXTE },
+  { attribut: "tailleTexte", data: "data-taille-texte", options: TAILLES_TEXTE, libelle: "Taille", groupe: "typo" },
+  { attribut: "interligne", data: "data-interligne", options: INTERLIGNES_TEXTE, libelle: "Interligne", groupe: "typo" },
+  { attribut: "graisse", data: "data-graisse", options: GRAISSES_TEXTE, libelle: "Graisse", groupe: "typo" },
+  { attribut: "styleTexte", data: "data-style-texte", options: STYLES_TEXTE, libelle: "Style", groupe: "typo" },
+  { attribut: "couleurTexte", data: "data-couleur-texte", options: COULEURS_TEXTE, libelle: "Couleur", groupe: "typo" },
+  { attribut: "alignTexte", data: "data-align-texte", options: ALIGNEMENTS_TEXTE, libelle: "Alignement", groupe: "paragraphe" },
+  { attribut: "largeurTexte", data: "data-largeur-texte", options: LARGEURS_TEXTE, libelle: "Largeur de lecture", groupe: "paragraphe" },
+  { attribut: "cesure", data: "data-cesure", options: CESURES_TEXTE, libelle: "Césure", groupe: "paragraphe" },
+  { attribut: "retrait", data: "data-retrait", options: RETRAITS_TEXTE, libelle: "Retrait", groupe: "paragraphe" },
+  { attribut: "espaceAvant", data: "data-espace-avant", options: ESPACES_TEXTE, libelle: "Espace avant", groupe: "espaces" },
+  { attribut: "espaceApres", data: "data-espace-apres", options: ESPACES_TEXTE, libelle: "Espace après", groupe: "espaces" },
 ] as const;
+export type ReglageTexte = (typeof REGLAGES_TEXTE)[number];
 
 /** Valeur reconnue et différente du défaut (première option), sinon null. */
 export function lireReglageTexte(options: readonly Option<string>[], v: unknown): string | null {
