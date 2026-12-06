@@ -11,10 +11,22 @@ import { NodeSelection, type EditorState } from "@tiptap/pm/state";
 import { cn } from "@/lib/cn";
 import { Champ, Choix, Reglage, Segments, classesBoutonPanneau, classesChampPanneau } from "@/components/admin/controles-panneau";
 import { changerRepartition, retirerSection } from "@/components/admin/blocs-editeur";
+import {
+  APPAREILS,
+  REGLAGES_APPAREIL,
+  lireAppareils,
+  lireCacher,
+  type Appareil,
+  type AppareilAdapte,
+  type ReglageAppareil,
+  type ValeursAppareils,
+} from "@/lib/appareils";
 import { basculer, dupliquerBloc, estVerrouille, paragrapheApresA, supprimerBlocA } from "@/components/admin/actions-blocs";
 import {
   ALIGNEMENTS_IMAGE,
   ESPACEMENTS_SECTION,
+  EMPILEMENTS_COLONNES,
+  lireEmpilement,
   FONDS_SECTION,
   FORMATS_IMAGE,
   HAUTEURS_ESPACEUR,
@@ -81,9 +93,9 @@ function niveaux(state: EditorState): Niveau[] {
   return liste;
 }
 
-type Onglet = "contenu" | "style" | "avance";
+type Onglet = "contenu" | "style" | "responsive" | "avance";
 
-export function PanneauProprietes({ editor }: { editor: Editor }) {
+export function PanneauProprietes({ editor, apercu, onApercu }: { editor: Editor; apercu: Appareil; onApercu: (a: Appareil) => void }) {
   const liste = useEditorState({ editor, selector: ({ editor: ed }) => niveaux(ed.state) });
   const [choisi, setChoisi] = useState<string | null>(null);
   const [onglet, setOnglet] = useState<Onglet>("style");
@@ -118,11 +130,12 @@ export function PanneauProprietes({ editor }: { editor: Editor }) {
         </div>
       ) : (
         <>
-          <div role="tablist" className="grid grid-cols-3 border-b border-ligne text-xs font-semibold">
+          <div role="tablist" className="grid grid-cols-4 border-b border-ligne text-xs font-semibold">
             {(
               [
                 ["contenu", "Contenu"],
                 ["style", "Style"],
+                ["responsive", "Responsive"],
                 ["avance", "Avancé"],
               ] as const
             ).map(([id, libelle]) => (
@@ -157,7 +170,18 @@ export function PanneauProprietes({ editor }: { editor: Editor }) {
           })()}
           <div className="space-y-4 p-4">
             {onglet === "contenu" && <OngletContenu editor={editor} n={actif} />}
+            {onglet === "style" && apercu !== "ordinateur" && (
+              <p className="border-l-4 border-or bg-fond-2 px-3 py-2 text-xs">
+                Aperçu {apercu === "tablette" ? "tablette" : "téléphone"} : l&apos;onglet Style règle le bloc sur tous les appareils. Pour ne changer que{" "}
+                {apercu === "tablette" ? "la tablette" : "le téléphone"}, passez par{" "}
+                <button type="button" onClick={() => setOnglet("responsive")} className="font-semibold underline underline-offset-2 hover:text-or-fonce">
+                  l&apos;onglet Responsive
+                </button>
+                .
+              </p>
+            )}
             {onglet === "style" && <OngletStyle editor={editor} n={actif} />}
+            {onglet === "responsive" && <OngletResponsive editor={editor} n={actif} apercu={apercu} onApercu={onApercu} />}
             {onglet === "avance" && <OngletAvance editor={editor} n={actif} />}
           </div>
         </>
@@ -338,6 +362,91 @@ function OngletStyle({ editor, n }: { editor: Editor; n: Niveau }) {
     );
   }
   return <Rien texte="Ce bloc n'a pas de réglage de style." />;
+}
+
+const LIBELLES_APPAREIL: Record<Appareil, string> = { ordinateur: "l'ordinateur", tablette: "la tablette", telephone: "le téléphone" };
+
+/** Valeur de l'onglet Style (ordinateur) d'un réglage par appareil, pour afficher ce dont hérite la tablette. */
+function valeurDeBase(n: Niveau, r: ReglageAppareil): string {
+  const v = n.attrs[r.cle];
+  if (r.cle === "alignTexte") return typeof v === "string" && v !== "defaut" ? v : "defaut";
+  return typeof v === "string" && r.options.some((o) => o.valeur === v) ? v : r.options[0].valeur;
+}
+
+function libelleValeur(r: ReglageAppareil, v: string) {
+  if (v === "defaut") return "par défaut";
+  return (r.options.find((o) => o.valeur === v)?.libelle ?? v).toLowerCase();
+}
+
+function OngletResponsive({ editor, n, apercu, onApercu }: { editor: Editor; n: Niveau; apercu: Appareil; onApercu: (a: Appareil) => void }) {
+  const cacher = lireCacher(n.attrs.cacher);
+  const valeurs = lireAppareils(n.attrs.appareils);
+  const reglages = REGLAGES_APPAREIL.filter((r) => r.types.includes(n.noeud));
+  const basculerCacher = (a: Appareil) => {
+    const liste = cacher.includes(a) ? cacher.filter((x) => x !== a) : [...cacher, a];
+    majBloc(editor, n.pos, { cacher: lireCacher(liste.join(" ")).join(" ") || null });
+  };
+  const changer = (a: AppareilAdapte, cle: string, v: string) => {
+    const suite: ValeursAppareils = { ...valeurs, [a]: { ...valeurs[a] } };
+    if (v) suite[a]![cle] = v;
+    else delete suite[a]![cle];
+    if (!Object.keys(suite[a]!).length) delete suite[a];
+    majBloc(editor, n.pos, { appareils: Object.keys(suite).length ? suite : null });
+  };
+  const adaptes = Object.keys(valeurs).length > 0;
+
+  return (
+    <>
+      <Champ label="Appareil (aperçu de l'article)">
+        <Segments label="Appareil" valeur={apercu} options={APPAREILS} onChange={(v) => onApercu(v as Appareil)} />
+      </Champ>
+      <Champ label="Afficher le bloc sur">
+        <div className="flex flex-col gap-1.5 text-sm">
+          {APPAREILS.map((a) => (
+            <label key={a.valeur} className="flex items-center gap-2">
+              <input type="checkbox" checked={!cacher.includes(a.valeur)} onChange={() => basculerCacher(a.valeur)} className="accent-or" />
+              {a.libelle}
+            </label>
+          ))}
+          {cacher.length === APPAREILS.length && (
+            <span className="text-xs text-danger">Caché partout : pour retirer le bloc du site, préférez « Masquer sur le site » (onglet Avancé).</span>
+          )}
+        </div>
+      </Champ>
+      {n.type === "colonnes" && (
+        <Champ label="Colonnes empilées (téléphone)">
+          <Segments label="Ordre des colonnes empilées" valeur={lireEmpilement(n.attrs.empilement)} options={EMPILEMENTS_COLONNES} onChange={(v) => majBloc(editor, n.pos, { empilement: v === "normal" ? null : v })} />
+          <span className="mt-1 block text-xs text-texte-doux">Sur petit écran, les colonnes passent l&apos;une sous l&apos;autre. « Ordre inversé » met la dernière en premier (ex. : l&apos;image avant le texte).</span>
+        </Champ>
+      )}
+      {reglages.length > 0 &&
+        (apercu === "ordinateur" ? (
+          <p className="text-xs text-texte-doux">
+            Sur ordinateur, le bloc suit l&apos;onglet Style. Choisissez Tablette ou Téléphone ci-dessus pour adapter {reglages.map((r) => r.libelle.toLowerCase()).join(" et ")} à cet appareil.
+          </p>
+        ) : (
+          reglages.map((r) => {
+            const a = apercu as AppareilAdapte;
+            const herite = a === "telephone" ? (valeurs.tablette?.[r.cle] ?? valeurDeBase(n, r)) : valeurDeBase(n, r);
+            return (
+              <Reglage key={r.cle} label={`${r.libelle} sur ${a === "tablette" ? "tablette" : "téléphone"}`}>
+                <Choix
+                  valeur={valeurs[a]?.[r.cle] ?? ""}
+                  options={[{ valeur: "", libelle: `Comme ${a === "telephone" ? LIBELLES_APPAREIL.tablette : LIBELLES_APPAREIL.ordinateur} (${libelleValeur(r, herite)})` }, ...r.options]}
+                  onChange={(v) => changer(a, r.cle, v)}
+                />
+              </Reglage>
+            );
+          })
+        ))}
+      {reglages.length === 0 && n.type !== "colonnes" && <Rien texte="Ce bloc n'a pas d'autre réglage par appareil que son affichage." />}
+      {adaptes && (
+        <button type="button" onClick={() => majBloc(editor, n.pos, { appareils: null })} className={cn(classesBoutonPanneau, "border-ligne bg-fond hover:border-or")}>
+          <Eraser className="size-4" aria-hidden /> Effacer les réglages tablette et téléphone
+        </button>
+      )}
+    </>
+  );
 }
 
 function OngletAvance({ editor, n }: { editor: Editor; n: Niveau }) {

@@ -25,6 +25,7 @@ import {
   lireLargeurSection,
   lireEspacementSection,
   lireHauteurEspaceur,
+  lireEmpilement,
 } from "@/lib/blocs";
 
 /** Attribut enregistré dans le JSON et reporté en data-* dans le HTML de l'éditeur. */
@@ -73,7 +74,10 @@ export const Colonnes = Node.create({
   isolating: true,
   defining: true,
   addAttributes() {
-    return { repartition: attribut("repartition", "1-1", lireRepartition) };
+    return {
+      repartition: attribut("repartition", "1-1", lireRepartition),
+      empilement: { ...attribut("empilement", "normal", lireEmpilement), renderHTML: (a: Record<string, unknown>) => (lireEmpilement(a.empilement) === "inverse" ? { "data-empilement": "inverse" } : {}) },
+    };
   },
   parseHTML() {
     return [{ tag: "div[data-colonnes]" }];

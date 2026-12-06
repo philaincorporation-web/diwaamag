@@ -32,6 +32,7 @@ import {
   LockOpen,
   Megaphone,
   Minus,
+  MonitorOff,
   MoveVertical,
   Paintbrush,
   PaintRoller,
@@ -39,7 +40,9 @@ import {
   Pilcrow,
   Quote,
   RectangleVertical,
+  Smartphone,
   SquareDashed,
+  TabletSmartphone,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -47,6 +50,7 @@ import { cn } from "@/lib/cn";
 import type { CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { positionsTransitionsAuto } from "@/components/admin/transitions-auto";
 import { TYPES_STRUCTURE } from "@/components/admin/structure-blocs";
+import { lireCacher } from "@/lib/appareils";
 import {
   aDuStyle,
   allerAuBloc,
@@ -100,6 +104,9 @@ const ICONES: Record<string, LucideIcon> = {
   espaceur: MoveVertical,
   encartPub: Megaphone,
 };
+
+const ICONES_APPAREILS: Record<string, LucideIcon> = { ordinateur: MonitorOff, tablette: TabletSmartphone, telephone: Smartphone };
+const NOMS_APPAREILS: Record<string, string> = { ordinateur: "ordinateur", tablette: "tablette", telephone: "téléphone" };
 
 /** Blocs dont le plan montre le contenu (repliables). */
 const CONTENEURS = ["section", "colonnes", "colonne", "encadre"];
@@ -281,6 +288,8 @@ type Ligne = {
   conteneur: boolean;
   masque: boolean;
   verrouille: boolean;
+  /** Appareils sur lesquels le bloc est caché (onglet Responsive). */
+  cacher: string[];
   /** Masqué ou verrouillé par un bloc parent. */
   masqueParent: boolean;
   verrouParent: boolean;
@@ -315,6 +324,7 @@ function lignesDuPlan(doc: PmNode, from: number, autos: Set<number>, campagnes: 
         conteneur,
         masque: Boolean(n.attrs.masque),
         verrouille: Boolean(n.attrs.verrouille),
+        cacher: lireCacher(n.attrs.cacher),
         masqueParent,
         verrouParent,
         actif: !conteneur && from >= pos && from <= pos + n.nodeSize,
@@ -332,6 +342,7 @@ function lignesDuPlan(doc: PmNode, from: number, autos: Set<number>, campagnes: 
           conteneur: false,
           masque: false,
           verrouille: false,
+          cacher: [],
           masqueParent,
           verrouParent,
           actif: false,
@@ -473,6 +484,15 @@ export function PanneauStructure({ editor, minimum, campagnes }: { editor: Edito
                   <Icone className={cn("size-3.5 shrink-0", l.type === "encartPub" || l.auto !== undefined ? "text-or-fonce" : "text-texte-doux")} aria-hidden />
                   <span className="shrink-0">{l.nom}</span>
                   {l.texte && <span className="min-w-0 truncate font-normal text-texte-doux">{l.texte}</span>}
+                  {l.cacher.length > 0 && (
+                    <span className="ml-auto flex shrink-0 gap-0.5 text-texte-doux" title={`Caché sur : ${l.cacher.map((a) => NOMS_APPAREILS[a]).join(", ")}`}>
+                      {l.cacher.map((a) => {
+                        const I = ICONES_APPAREILS[a];
+                        return I ? <I key={a} className="size-3 opacity-70" aria-hidden /> : null;
+                      })}
+                      <span className="sr-only">Caché sur : {l.cacher.map((a) => NOMS_APPAREILS[a]).join(", ")}</span>
+                    </span>
+                  )}
                 </button>
                 {l.type !== "auto" && (
                   <span className="flex shrink-0 items-center">

@@ -298,6 +298,13 @@ svg.lucide {
   display: grid;
   gap: 1.5rem;
 }
+/* Colonnes empilées dans l'ordre inverse (réglage « Responsive ») : la dernière colonne passe en premier. */
+@container article (max-width: 559px) {
+  .corps-article .bloc-colonnes[data-empilement="inverse"] > :nth-child(1) { order: 4; }
+  .corps-article .bloc-colonnes[data-empilement="inverse"] > :nth-child(2) { order: 3; }
+  .corps-article .bloc-colonnes[data-empilement="inverse"] > :nth-child(3) { order: 2; }
+  .corps-article .bloc-colonnes[data-empilement="inverse"] > :nth-child(4) { order: 1; }
+}
 @container article (min-width: 560px) {
   .corps-article .bloc-colonnes { gap: 2rem; }
   .corps-article .bloc-colonnes[data-repartition="1-1"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

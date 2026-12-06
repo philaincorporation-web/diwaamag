@@ -9,6 +9,7 @@ import { Extension } from "@tiptap/react";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { ReplaceAroundStep } from "@tiptap/pm/transform";
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { appareilsDepuisHtml, attributsAppareils, lireCacher } from "@/lib/appareils";
 
 /** Blocs qui reçoivent un identifiant et peuvent être masqués ou verrouillés. */
 export const TYPES_STRUCTURE = [
@@ -115,6 +116,21 @@ export const StructureBlocs = Extension.create({
           },
           masque: drapeau("masque"),
           verrouille: drapeau("verrouille"),
+          // Réglages par appareil (onglet Responsive) : appareils où le bloc est caché, valeurs tablette / téléphone.
+          cacher: {
+            default: null,
+            parseHTML: (el: HTMLElement) => lireCacher(el.getAttribute("data-cacher")).join(" ") || null,
+            renderHTML: (attrs: Record<string, unknown>) => {
+              const v = lireCacher(attrs.cacher);
+              return v.length ? { "data-cacher": v.join(" ") } : {};
+            },
+          },
+          appareils: {
+            default: null,
+            parseHTML: (el: HTMLElement) => appareilsDepuisHtml(el),
+            // Sans « cacher » transmis, seuls les attributs tablette / téléphone sont produits.
+            renderHTML: (attrs: Record<string, unknown>) => attributsAppareils({ appareils: attrs.appareils }),
+          },
         },
       },
     ];

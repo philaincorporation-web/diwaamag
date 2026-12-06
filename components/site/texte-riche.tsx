@@ -1,10 +1,11 @@
 // Rendu serveur sécurisé du contenu Tiptap (JSON) en éléments React — aucun HTML brut n'est injecté.
 import Image from "next/image";
-import { Fragment } from "react";
+import { Fragment, cloneElement, isValidElement } from "react";
 import type { TiptapDoc, TiptapMark, TiptapNode } from "@/lib/content";
 import { sansMasques, slugify, texteBrut } from "@/lib/content";
 import { imageOptimisable } from "@/lib/images";
-import { attributsSection, attributsTexte, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
+import { attributsAppareils, cssAppareils, utiliseAppareils } from "@/lib/appareils";
+import { attributsSection, attributsTexte, lireEmpilement, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
 
 function lienSur(href: unknown): string | null {
   if (typeof href !== "string") return null;
@@ -71,7 +72,16 @@ export function LecteurVideo({ url, titre }: { url: string; titre: string }) {
   return null;
 }
 
+/** Rendu d'un bloc, avec ses réglages par appareil (caché sur téléphone, taille propre à la tablette…). */
 function Noeud({ n }: { n: TiptapNode }): React.ReactNode {
+  const rendu = rendre(n);
+  const appareils = attributsAppareils(n.attrs);
+  if (!Object.keys(appareils).length || rendu === null) return rendu;
+  if (isValidElement(rendu) && typeof rendu.type === "string") return cloneElement(rendu, appareils);
+  return <div {...appareils}>{rendu}</div>;
+}
+
+function rendre(n: TiptapNode): React.ReactNode {
   const enfants = n.content?.map((c, i) => <Noeud key={i} n={c} />);
   switch (n.type) {
     case "doc":
@@ -136,7 +146,11 @@ function Noeud({ n }: { n: TiptapNode }): React.ReactNode {
     }
     case "colonnes":
       return (
-        <div className="bloc-colonnes" data-repartition={lireRepartition(n.attrs?.repartition)}>
+        <div
+          className="bloc-colonnes"
+          data-repartition={lireRepartition(n.attrs?.repartition)}
+          data-empilement={lireEmpilement(n.attrs?.empilement) === "inverse" ? "inverse" : undefined}
+        >
           {enfants}
         </div>
       );
@@ -197,9 +211,16 @@ export function TexteRiche({
   // Les blocs masqués dans l'éditeur ne sont jamais publiés.
   const racine = sansMasques(doc as unknown as TiptapNode);
   const blocs = racine.content ?? [];
+  // Feuille des réglages par appareil, envoyée une seule fois par page et seulement si l'article en a.
+  const styles = utiliseAppareils(racine) ? (
+    <style href="diwa-reglages-appareils" precedence="medium">
+      {cssAppareils("site")}
+    </style>
+  ) : null;
   if (!encart || !blocs.length) {
     return (
       <div className="corps-article">
+        {styles}
         <Noeud n={racine} />
       </div>
     );
@@ -239,9 +260,10 @@ export function TexteRiche({
 
   return (
     <div className="corps-article">
+      {styles}
       {blocs.map((b, j) =>
         b.type === "section" ? (
-          <section key={`section-${j}`} className="bloc-section" {...attributsSection(b.attrs)}>
+          <section key={`section-${j}`} className="bloc-section" {...attributsSection(b.attrs)} {...attributsAppareils(b.attrs)}>
             {(b.content ?? []).map((c, k) => bloc(c, premiers[j] + k))}
           </section>
         ) : (

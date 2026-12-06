@@ -111,6 +111,14 @@ export const lireLargeurSection = (v: unknown): LargeurSection => lire(LARGEURS_
 export const lireEspacementSection = (v: unknown): EspacementSection => lire(ESPACEMENTS_SECTION, v);
 export const lireHauteurEspaceur = (v: unknown): HauteurEspaceur => lire(HAUTEURS_ESPACEUR, v);
 
+/** Ordre des colonnes une fois empilées (téléphone) : normal, ou inversé (la dernière colonne en premier). */
+export const EMPILEMENTS_COLONNES = [
+  { valeur: "normal", libelle: "Ordre normal" },
+  { valeur: "inverse", libelle: "Ordre inversé" },
+] as const satisfies readonly Option<string>[];
+export type EmpilementColonnes = (typeof EMPILEMENTS_COLONNES)[number]["valeur"];
+export const lireEmpilement = (v: unknown): EmpilementColonnes => lire(EMPILEMENTS_COLONNES, v);
+
 /** Ancre d'une section (lien « #ancre ») : minuscules, chiffres et tirets seulement. */
 export function ancreSection(v: unknown): string | null {
   if (typeof v !== "string") return null;

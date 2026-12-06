@@ -50,6 +50,7 @@ import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pu
 import { cn } from "@/lib/cn";
 import { Choix, Reglage, classesBoutonPanneau, classesChampPanneau } from "@/components/admin/controles-panneau";
 import { PanneauProprietes } from "@/components/admin/panneau-proprietes";
+import { cssAppareils } from "@/lib/appareils";
 import {
   BLOCS_MISE_EN_PAGE,
   DeplacementBlocs,
@@ -479,6 +480,8 @@ function BilanPubs({ editor }: { editor: Editor }) {
 }
 
 /** Largeur d'aperçu : celle de l'écran (marges de l'éditeur = marges du site, px-6). */
+const CSS_APPAREILS_EDITEUR = cssAppareils("editeur");
+
 const APERCUS = [
   { valeur: "ordinateur", libelle: "Ordinateur", largeur: null, Icone: Monitor },
   { valeur: "tablette", libelle: "Tablette", largeur: 768, Icone: Tablet },
@@ -713,7 +716,11 @@ export function EditeurRiche({
   }, [pleinEcran]);
 
   return (
-    <div className={cn("editeur bg-fond", pleinEcran ? "fixed inset-0 z-50 flex flex-col" : "border border-ligne focus-within:border-or")}>
+    <div data-apercu={apercu} className={cn("editeur bg-fond", pleinEcran ? "fixed inset-0 z-50 flex flex-col" : "border border-ligne focus-within:border-or")}>
+      {/* Réglages par appareil : l'aperçu Tablette / Téléphone les applique (sans attendre un vrai petit écran). */}
+      <style href="diwa-reglages-appareils-editeur" precedence="medium">
+        {CSS_APPAREILS_EDITEUR}
+      </style>
       {pleinEcran && (
         <div className="flex flex-wrap items-center gap-2 border-b border-ligne bg-fond px-3 py-2">
           <div className="mr-auto min-w-0">
@@ -795,7 +802,7 @@ export function EditeurRiche({
         </div>
         {pleinEcran && editor && (
           <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-ligne bg-fond lg:block" aria-label="Propriétés du bloc">
-            <PanneauProprietes editor={editor} />
+            <PanneauProprietes editor={editor} apercu={apercu} onApercu={setApercu} />
           </aside>
         )}
       </div>
