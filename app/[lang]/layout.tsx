@@ -12,6 +12,7 @@ import { EcranChargement } from "@/components/site/animations";
 import { ClientPwa } from "@/components/pwa/client-pwa";
 import { AdSlot } from "@/components/ads/ad-slot";
 import { Analytics } from "@vercel/analytics/next";
+import { StylesGlobaux } from "@/components/site/styles-globaux";
 
 export function generateStaticParams() {
   return LANGUES.map((lang) => ({ lang }));
@@ -49,6 +50,7 @@ export default async function RacineSite({ children, params }: LayoutProps<"/[la
         <a href="#contenu" className="sr-only z-[60] bg-or px-4 py-2 font-semibold text-noir focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
           {t.allerAuContenu}
         </a>
+        <StylesGlobaux />
         <EcranChargement />
         <Suspense fallback={<EnTete rubriques={nav} numeroCourant={numero} />}>
           <EnTeteNavigation rubriques={nav} numeroCourant={numero} />

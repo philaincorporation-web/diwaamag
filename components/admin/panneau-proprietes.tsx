@@ -6,7 +6,8 @@
 import { useEffect, useState } from "react";
 import { chercherArticlesPublies, type ArticleLie } from "@/lib/actions/articles-lies";
 import { useEditorState, type Editor } from "@tiptap/react";
-import { ChevronRight, Copy, CornerDownLeft, Eraser, EyeOff, Lock, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
+import { ChevronRight, Copy, CornerDownLeft, Eraser, EyeOff, Lock, Palette, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
+import { familleDuBloc } from "@/lib/styles-globaux";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, type EditorState } from "@tiptap/pm/state";
 import { cn } from "@/lib/cn";
@@ -189,6 +190,7 @@ export function PanneauProprietes({ editor, apercu, onApercu }: { editor: Editor
                 .
               </p>
             )}
+            {onglet === "style" && <StyleGlobal editor={editor} n={actif} />}
             {onglet === "style" && <OngletStyle editor={editor} n={actif} />}
             {onglet === "responsive" && <OngletResponsive editor={editor} n={actif} apercu={apercu} onApercu={onApercu} />}
             {onglet === "avance" && <OngletAvance editor={editor} n={actif} />}
@@ -336,6 +338,34 @@ function ChoixArticleLie({ editor, n }: { editor: Editor; n: Niveau }) {
         {resultats?.length === 0 && <li className="text-xs text-texte-doux">Aucun article publié ne correspond.</li>}
       </ul>
     </>
+  );
+}
+
+/**
+ * Style global suivi par le bloc (page « Styles du texte ») : un réglage posé ici le détache pour ce bloc seulement ;
+ * « Revenir au style global » efface ces réglages (le style chapô / question du paragraphe est conservé).
+ */
+function StyleGlobal({ editor, n }: { editor: Editor; n: Niveau }) {
+  const famille = familleDuBloc(n.noeud, n.attrs);
+  if (!famille) return null;
+  const locaux = n.type === "texte" ? REGLAGES_TEXTE.filter((r) => r.attribut !== "styleTexte" && lireReglageTexte(r.options, n.attrs[r.attribut])) : [];
+  const rattacher = () => editor.chain().updateAttributes(n.noeud, Object.fromEntries(locaux.map((r) => [r.attribut, null]))).run();
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-l-4 border-or bg-fond-2 px-3 py-2 text-xs">
+      <Palette className="size-3.5 shrink-0 text-or-fonce" aria-hidden />
+      <span className="min-w-0 flex-1">
+        Style global : <strong>{famille.libelle}</strong>
+        {locaux.length > 0 ? ` · détaché (${locaux.length} réglage${locaux.length > 1 ? "s" : ""} propre${locaux.length > 1 ? "s" : ""} à ce bloc)` : " · suivi"}
+      </span>
+      {locaux.length > 0 && (
+        <button type="button" disabled={estVerrouille(editor, n.pos)} onMouseDown={(e) => e.preventDefault()} onClick={rattacher} className="font-semibold underline underline-offset-2 hover:text-or-fonce disabled:opacity-40">
+          Revenir au style global
+        </button>
+      )}
+      <a href="/admin/styles" target="_blank" rel="noopener" title="Réservé au super administrateur" className="text-texte-doux underline underline-offset-2 hover:text-or-fonce">
+        Modifier pour tout le site
+      </a>
+    </div>
   );
 }
 

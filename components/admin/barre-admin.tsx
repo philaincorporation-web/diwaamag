@@ -26,6 +26,7 @@ import {
   Megaphone,
   Radar,
   Inbox,
+  Type,
 } from "lucide-react";
 import { deconnexion } from "@/lib/actions/session";
 import { cn } from "@/lib/cn";
@@ -47,6 +48,7 @@ const LIENS = [
 ];
 const LIENS_SUPER = [
   { href: "/admin/utilisateurs", libelle: "Utilisateurs", icone: Users },
+  { href: "/admin/styles", libelle: "Styles du texte", icone: Type },
   { href: "/admin/journal", libelle: "Journal d'activité", icone: ScrollText },
 ];
 

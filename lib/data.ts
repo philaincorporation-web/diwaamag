@@ -10,6 +10,7 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { TiptapDoc } from "@/lib/content";
 import type { Langue } from "@/lib/i18n";
+import { CLE_PARAMETRE_STYLES, cssStylesGlobaux, lireStyles } from "@/lib/styles-globaux";
 
 export const TAGS = {
   articles: "articles",
@@ -20,6 +21,7 @@ export const TAGS = {
   commentaires: (articleId: string) => `commentaires:${articleId}`,
   parametres: "parametres",
   publicites: "publicites",
+  stylesGlobaux: "styles-globaux",
 } as const;
 
 const PUBLIE = { statut: "PUBLIE" } satisfies Prisma.ArticleWhereInput;
@@ -69,6 +71,15 @@ export type CarteArticle = ReturnType<typeof localiser>;
 async function cartes(lang: Langue, args: Omit<Prisma.ArticleFindManyArgs, "select">) {
   const liste = await prisma.article.findMany({ ...args, select: selection(lang) });
   return liste.map((a) => localiser(a, lang));
+}
+
+/** CSS des styles globaux du texte (variables --sg-…), vide tant que la charte n'a pas été modifiée. */
+export async function getCssStylesGlobaux() {
+  "use cache";
+  cacheTag(TAGS.stylesGlobaux);
+  cacheLife("days");
+  const p = await prisma.parametre.findUnique({ where: { cle: CLE_PARAMETRE_STYLES } });
+  return cssStylesGlobaux(lireStyles(p?.valeur));
 }
 
 export async function getRubriques(lang: Langue) {

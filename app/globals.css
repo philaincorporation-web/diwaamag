@@ -117,11 +117,13 @@ svg.lucide {
   opacity: 0.12;
 }
 
-/* Corps d'article : Montserrat 17 px, interligne aéré (charte digiewomenawards.com, adaptée à la lecture longue). */
+/* Corps d'article : Montserrat 17 px, interligne aéré (charte digiewomenawards.com, adaptée à la lecture longue).
+   Les variables --sg-… sont les styles globaux (lib/styles-globaux.ts, réglables par un super administrateur) :
+   leur valeur de repli est la charte ; un réglage posé sur un bloc (data-…) l'emporte toujours. */
 .corps-article {
   font-family: var(--font-sans);
-  font-size: 1.0625rem;
-  line-height: 1.8;
+  font-size: var(--sg-p-taille, 1.0625rem);
+  line-height: var(--sg-p-interligne, 1.8);
   color: var(--texte);
   min-width: 0;
   overflow-wrap: break-word;
@@ -134,7 +136,7 @@ svg.lucide {
    citations, listes, légendes et encarts gardent leur alignement. Dernière ligne alignée à gauche. */
 .corps-article > p,
 .corps-article :where(.bloc-section) > p {
-  text-align: justify;
+  text-align: var(--sg-p-align, justify);
   text-justify: inter-word;
   -webkit-hyphens: auto;
   hyphens: auto;
@@ -146,21 +148,23 @@ svg.lucide {
   text-wrap: balance;
 }
 .corps-article h2 {
-  font-family: var(--font-titre);
+  font-family: var(--sg-h2-police, var(--font-titre));
   font-weight: 700;
-  font-size: 1.625rem;
+  font-size: var(--sg-h2-taille, 1.625rem);
   line-height: 1.25;
   letter-spacing: -0.025em;
-  margin-top: 2em;
-  color: var(--encre);
+  text-transform: var(--sg-h2-casse, inherit);
+  margin-top: var(--sg-h2-avant, 2em);
+  color: var(--sg-h2-couleur, var(--encre));
 }
 .corps-article h3 {
   font-family: var(--font-sans);
   font-weight: 600;
-  font-size: 1.25rem;
+  font-size: var(--sg-h3-taille, 1.25rem);
   line-height: 1.3;
   letter-spacing: -0.015em;
   margin-top: 1.75em;
+  color: var(--sg-h3-couleur, inherit);
 }
 .corps-article a {
   color: var(--or-fonce);
@@ -171,10 +175,10 @@ svg.lucide {
   position: relative;
   margin: 2em 0;
   padding: 1.25em 1.5em 1.25em 1.75em;
-  border-left: 4px solid var(--or);
-  background: var(--fond-2);
-  font-style: italic;
-  font-size: 1.1875rem;
+  border-left: 4px solid var(--sg-cit-filet, var(--or));
+  background: var(--sg-cit-fond, var(--fond-2));
+  font-style: var(--sg-cit-style, italic);
+  font-size: var(--sg-cit-taille, 1.1875rem);
   line-height: 1.65;
 }
 .corps-article ul {
@@ -228,9 +232,10 @@ svg.lucide {
 }
 .corps-article .bloc-image figcaption {
   margin-top: 0.5rem;
-  text-align: center;
+  text-align: var(--sg-leg-align, center);
   font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-style: var(--sg-leg-style, inherit);
+  font-size: var(--sg-leg-taille, 0.875rem);
   line-height: 1.5;
   color: var(--texte-doux);
 }
@@ -363,9 +368,9 @@ svg.lucide {
 .corps-article .bloc-encadre {
   margin-block: 2em;
   padding: 1.25em 1.5em;
-  border-left: 4px solid var(--or);
-  background: var(--or-clair);
-  font-size: 0.97em;
+  border-left: 4px solid var(--sg-ar-filet, var(--or));
+  background: var(--sg-ar-fond, var(--or-clair));
+  font-size: var(--sg-enc-taille, 0.97em);
 }
 .corps-article .bloc-encadre > h2:first-child,
 .corps-article .bloc-encadre > h3:first-child {
@@ -373,7 +378,7 @@ svg.lucide {
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
+  text-transform: var(--sg-enc-titre-casse, uppercase);
   color: var(--or-fonce);
 }
 .corps-article .bloc-encadre[data-style="doux"] {
@@ -651,8 +656,9 @@ svg.lucide {
 /* Réglages de texte de l'éditeur (paragraphes, intertitres) : paliers fixes, adaptés à la largeur de la colonne.
    Ordre voulu : le style d'abord, la taille ensuite (une taille choisie l'emporte). */
 .corps-article [data-style-texte="accroche"] {
-  font-weight: 600;
-  color: var(--encre);
+  font-weight: var(--sg-chapo-graisse, 600);
+  font-style: var(--sg-chapo-style, inherit);
+  color: var(--sg-chapo-couleur, var(--encre));
 }
 .corps-article [data-style-texte="majuscules"] {
   text-transform: uppercase;
