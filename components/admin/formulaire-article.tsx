@@ -2,12 +2,13 @@
 
 import { TAILLES_TITRE } from "@/lib/blocs";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormulaire, useMonte, useRaccourciEnregistrer } from "@/lib/hooks";
 import { CalendarClock, Eye, Loader2, Save, Send, Star } from "lucide-react";
 import { enregistrerArticle } from "@/lib/actions/articles";
 import { slugify, type TiptapDoc } from "@/lib/content";
 import { EditeurRiche } from "@/components/admin/editeur-riche";
+import { BandeauCopieLocale, effacerCopieLocale, useCopieLocale } from "@/components/admin/sauvegarde-locale";
 import type { CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { classesBouton, classesChamp, Message } from "@/components/admin/ui";
@@ -88,7 +89,13 @@ export function FormulaireArticle({
   campagnes: CampagneTransition[];
 }) {
   const [modifie, setModifie] = useState(false);
-  const { etat, onSubmit, enCours } = useFormulaire(enregistrerArticle, { apresSucces: () => setModifie(false) });
+  const cleCopie = `article:${article.id ?? "nouveau"}`;
+  const { etat, onSubmit, enCours } = useFormulaire(enregistrerArticle, {
+    apresSucces: () => {
+      effacerCopieLocale(cleCopie);
+      setModifie(false);
+    },
+  });
   const formulaire = useRef<HTMLFormElement>(null);
   useRaccourciEnregistrer(formulaire);
   const [contenu, setContenu] = useState<TiptapDoc>(article.contenu);
@@ -100,6 +107,29 @@ export function FormulaireArticle({
   const [chapeau, setChapeau] = useState(article.chapeau);
   const [type, setType] = useState(article.type);
   const e = etat?.erreurs ?? {};
+  const [versionEditeur, setVersionEditeur] = useState(0);
+
+  // Copie de secours dans le navigateur (titre, chapeau, contenu) tant que rien n'est enregistré.
+  const saisie = useMemo(() => ({ titre, chapeau, contenu }), [titre, chapeau, contenu]);
+  const copie = useCopieLocale(
+    cleCopie,
+    saisie,
+    { titre: article.titre, chapeau: article.chapeau, contenu: article.contenu },
+    modifie,
+  );
+  const restaurerCopie = () => {
+    const c = copie.restaurer();
+    if (!c) return;
+    setTitre(c.titre);
+    setChapeau(c.chapeau);
+    setContenu(c.contenu);
+    setVersionEditeur((v) => v + 1); // recharge l'éditeur avec le contenu restauré
+    setModifie(true);
+  };
+  // Un nouvel article vient d'être créé : sa copie « nouveau » n'a plus lieu d'être.
+  useEffect(() => {
+    if (article.id && new URLSearchParams(window.location.search).has("cree")) effacerCopieLocale("article:nouveau");
+  }, [article.id]);
 
   // Avertit avant de quitter la page avec des modifications non enregistrées.
   useEffect(() => {
@@ -119,6 +149,7 @@ export function FormulaireArticle({
 
       <div className="min-w-0 space-y-5">
         <Message etat={etat} />
+        {copie.retrouvee && <BandeauCopieLocale date={copie.retrouvee.date} onRestaurer={restaurerCopie} onIgnorer={copie.ignorer} />}
         <div>
           <Libelle htmlFor="titre" requis>Titre</Libelle>
           <input
@@ -169,7 +200,8 @@ export function FormulaireArticle({
         <div>
           <p className="mb-1 text-sm font-semibold">Contenu <span className="text-danger" aria-hidden>*</span></p>
           <EditeurRiche
-            initial={article.contenu}
+            key={versionEditeur}
+            initial={contenu}
             medias={medias}
             campagnes={campagnes}
             titre={titre}

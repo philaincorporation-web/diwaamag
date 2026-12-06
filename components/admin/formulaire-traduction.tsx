@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { Languages, Loader2, Save, Sparkles } from "lucide-react";
 import { enregistrerTraduction, proposerTraductionAuto } from "@/lib/actions/traductions";
 import { useFormulaire, useRaccourciEnregistrer } from "@/lib/hooks";
 import type { TiptapDoc } from "@/lib/content";
 import { EditeurRiche } from "@/components/admin/editeur-riche";
+import { BandeauCopieLocale, effacerCopieLocale, useCopieLocale } from "@/components/admin/sauvegarde-locale";
 import type { MediaLeger } from "@/components/admin/mediatheque";
 import type { CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { classesBouton, classesChamp } from "@/components/admin/styles";
@@ -33,7 +34,26 @@ export function FormulaireTraduction({
   const [versionEditeur, setVersionEditeur] = useState(0);
   const [infoAuto, setInfoAuto] = useState<{ ok: boolean; message: string } | null>(null);
   const [traductionEnCours, demarrer] = useTransition();
-  const { etat, onSubmit, enCours } = useFormulaire(enregistrerTraduction);
+  const [modifie, setModifie] = useState(false);
+  const cleCopie = `traduction:${articleId}`;
+  const { etat, onSubmit, enCours } = useFormulaire(enregistrerTraduction, {
+    apresSucces: () => {
+      effacerCopieLocale(cleCopie);
+      setModifie(false);
+    },
+  });
+  // Copie de secours dans le navigateur tant que la traduction n'est pas enregistrée.
+  const saisie = useMemo(() => ({ titre, chapeau, contenu }), [titre, chapeau, contenu]);
+  const copie = useCopieLocale(cleCopie, saisie, { titre: initial.titre, chapeau: initial.chapeau, contenu: initial.contenu }, modifie);
+  const restaurerCopie = () => {
+    const c = copie.restaurer();
+    if (!c) return;
+    setTitre(c.titre);
+    setChapeau(c.chapeau);
+    setContenu(c.contenu);
+    setVersionEditeur((v) => v + 1);
+    setModifie(true);
+  };
   const formulaire = useRef<HTMLFormElement>(null);
   useRaccourciEnregistrer(formulaire);
   const e = etat?.erreurs ?? {};
@@ -47,16 +67,18 @@ export function FormulaireTraduction({
         setChapeau(r.chapeau);
         setContenu(r.contenu);
         setRelue(false);
+        setModifie(true);
         setVersionEditeur((v) => v + 1); // recharge l'éditeur avec le texte traduit
       }
     });
 
   return (
-    <form ref={formulaire} onSubmit={onSubmit} className="space-y-5">
+    <form ref={formulaire} onSubmit={onSubmit} onChange={() => setModifie(true)} className="space-y-5">
       <input type="hidden" name="articleId" value={articleId} />
       <input type="hidden" name="contenu" value={JSON.stringify(contenu)} />
       <Message etat={etat} />
       <Message etat={infoAuto} />
+      {copie.retrouvee && <BandeauCopieLocale date={copie.retrouvee.date} onRestaurer={restaurerCopie} onIgnorer={copie.ignorer} />}
 
       <div className="flex flex-wrap items-center gap-3 border border-ligne bg-fond p-4">
         <Languages className="size-5 text-or-fonce" aria-hidden />
@@ -88,7 +110,10 @@ export function FormulaireTraduction({
           initial={contenu}
           medias={medias}
           campagnes={campagnes}
-          onChange={setContenu}
+          onChange={(doc) => {
+            setContenu(doc);
+            setModifie(true);
+          }}
           titre={titre}
           retour={<Message etat={etat} />}
           actions={
