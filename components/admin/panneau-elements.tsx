@@ -39,6 +39,7 @@ import {
   BookMarked,
   Link2,
   Star,
+  LayoutTemplate,
   MoreHorizontal,
   BookmarkPlus,
   type LucideIcon,
@@ -358,6 +359,7 @@ export function PanneauElements({
   onFavori,
   onGerer,
   onEnregistrerArticle,
+  onAppliquerModele,
 }: {
   elements: ElementBloc[];
   favoris?: string[];
@@ -367,6 +369,7 @@ export function PanneauElements({
   onFavori?: (cle: string) => void;
   onGerer?: (e: ElementBloc, action: ActionModele) => void;
   onEnregistrerArticle?: () => void;
+  onAppliquerModele?: () => void;
 }) {
   const [recherche, setRecherche] = useState("");
   const [archives, setArchives] = useState(false);
@@ -394,6 +397,11 @@ export function PanneauElements({
         <p className="font-titre text-sm uppercase tracking-[0.14em]">Ajouter un élément</p>
         <p className="mt-1 text-xs text-texte-doux">Cliquez pour l&apos;insérer au curseur, ou glissez-le à sa place dans l&apos;article. L&apos;étoile l&apos;ajoute à vos favoris.</p>
       </div>
+      {onAppliquerModele && (
+        <button type="button" onClick={onAppliquerModele} className="flex w-full items-center justify-center gap-2 bg-noir px-3 py-2 text-xs font-semibold text-or hover:bg-noir/85">
+          <LayoutTemplate className="size-4" aria-hidden /> Appliquer un modèle d&apos;article
+        </button>
+      )}
       <ChampRecherche valeur={recherche} onChange={setRecherche} />
       {erreur && (
         <p role="alert" className="text-xs text-danger">

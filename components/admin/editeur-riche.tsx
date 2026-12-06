@@ -33,6 +33,7 @@ import {
   Tablet,
   Smartphone,
   Maximize2,
+  LayoutTemplate,
   Minimize2,
   SlidersHorizontal,
   SquareDashed,
@@ -41,6 +42,7 @@ import {
 import { TRANSITIONS_MINIMUM } from "@/lib/plan-encarts";
 import { TransitionsAuto } from "@/components/admin/transitions-auto";
 import { ConsignesModele } from "@/components/admin/consignes-modele";
+import { AppliquerModele } from "@/components/admin/appliquer-modele";
 import { DialogueModele, useBibliotheque, type DemandeEnregistrement } from "@/components/admin/bibliotheque-modeles";
 import { MenuBloc as MenuActionsBloc, PanneauStructure, niveauxAuPoint, type EtatMenu } from "@/components/admin/navigateur-structure";
 import { META_IDS, StructureBlocs } from "@/components/admin/structure-blocs";
@@ -511,15 +513,18 @@ function ChoixApercu({ apercu, onChange }: { apercu: Apercu; onChange: (a: Aperc
   );
 }
 
-function BarreApercu({ apercu, onChange, onPleinEcran }: { apercu: Apercu; onChange: (a: Apercu) => void; onPleinEcran: () => void }) {
+function BarreApercu({ apercu, onChange, onPleinEcran, onModele }: { apercu: Apercu; onChange: (a: Apercu) => void; onPleinEcran: () => void; onModele: () => void }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-1 border-b border-ligne bg-fond-2/60 px-2 py-1 text-xs text-texte-doux">
       <button
         type="button"
         onClick={onPleinEcran}
-        className="mr-auto inline-flex h-7 items-center gap-1.5 bg-noir px-2.5 font-semibold text-or hover:bg-noir/85"
+        className="inline-flex h-7 items-center gap-1.5 bg-noir px-2.5 font-semibold text-or hover:bg-noir/85"
       >
         <Maximize2 className="size-3.5" aria-hidden /> Mise en page plein écran
+      </button>
+      <button type="button" onClick={onModele} className="mr-auto inline-flex h-7 items-center gap-1.5 border border-ligne bg-fond px-2.5 font-semibold text-encre hover:border-or">
+        <LayoutTemplate className="size-3.5 text-or-fonce" aria-hidden /> Appliquer un modèle
       </button>
       <span className="mr-1">Aperçu :</span>
       <ChoixApercu apercu={apercu} onChange={onChange} />
@@ -563,6 +568,9 @@ export function EditeurRiche({
   const elements = useMemo(() => tousElements.filter((e) => !e.modele?.archive), [tousElements]);
   // « Enregistrer comme modèle » en cours (bloc, section ou article entier).
   const [demandeModele, setDemandeModele] = useState<DemandeEnregistrement | null>(null);
+  // Fenêtre « Appliquer un modèle » ouverte.
+  const [appliquer, setAppliquer] = useState(false);
+  const modelesArticle = useMemo(() => bibliotheque.modeles.filter((m) => m.categorie === "ARTICLE" && !m.archive), [bibliotheque.modeles]);
   const zone = useRef<HTMLDivElement>(null);
   const depot = useRef<((id: string, view: Parameters<typeof positionDepot>[0], pos: number, y: number) => void) | null>(null);
   const largeur = APERCUS.find((a) => a.valeur === apercu)?.largeur ?? (pleinEcran ? 760 : null);
@@ -776,6 +784,7 @@ export function EditeurRiche({
       )}
       {pleinEcran && retour}
       {menu && editor && <MenuActionsBloc key={`${menu.x}-${menu.y}`} editor={editor} menu={menu} onFermer={() => setMenu(null)} onEnregistrer={enregistrerBloc} />}
+      {appliquer && editor && <AppliquerModele editor={editor} enregistres={modelesArticle} onFermer={() => setAppliquer(false)} />}
       {demandeModele && <DialogueModele demande={demandeModele} onFermer={() => setDemandeModele(null)} onEnregistre={bibliotheque.ajouter} />}
       <div className={cn(pleinEcran && "flex min-h-0 flex-1")}>
         {pleinEcran && editor && (
@@ -812,6 +821,7 @@ export function EditeurRiche({
                 onFavori={bibliotheque.favori}
                 onGerer={(el, action) => el.modele && void bibliotheque.gerer(el.modele, action)}
                 onEnregistrerArticle={enregistrerArticle}
+                onAppliquerModele={() => setAppliquer(true)}
               />
             )}
             {onglet === "pubs" && pubs && (
@@ -827,7 +837,7 @@ export function EditeurRiche({
               {!pleinEcran && <PanneauReglages editor={editor} />}
               {!pleinEcran && <ReglagesSection editor={editor} />}
               {!pleinEcran && <ReglagesTexte editor={editor} />}
-              {!pleinEcran && <BarreApercu apercu={apercu} onChange={setApercu} onPleinEcran={() => setPleinEcran(true)} />}
+              {!pleinEcran && <BarreApercu apercu={apercu} onChange={setApercu} onPleinEcran={() => setPleinEcran(true)} onModele={() => setAppliquer(true)} />}
             </>
           ) : (
             <div className="h-11 border-b border-ligne" />

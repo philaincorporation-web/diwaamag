@@ -232,7 +232,7 @@ export function DialogueModele({ demande, onFermer, onEnregistre }: { demande: D
         <button type="button" onClick={onFermer} className="h-10 px-4 text-sm font-semibold hover:text-or-fonce">
           Annuler
         </button>
-        <button type="button" disabled={envoi || nom.trim().length < 2} onClick={() => void valider()} className="h-10 bg-noir px-4 text-sm font-semibold text-white hover:bg-or hover:text-noir disabled:opacity-40">
+        <button type="button" disabled={envoi || nom.trim().length < 2} onClick={() => void valider()} className="h-10 bg-or px-4 text-sm font-semibold text-noir hover:bg-or-fonce disabled:opacity-40">
           {envoi ? "Enregistrement…" : "Enregistrer"}
         </button>
       </div>
@@ -244,7 +244,7 @@ export function DialogueModele({ demande, onFermer, onEnregistre }: { demande: D
 /** Rendu réduit d'un contenu, tel qu'il paraîtra sur le site (vignette et aperçu des modèles). */
 export function Vignette({ blocs, className }: { blocs: TiptapNode[]; className?: string }) {
   return (
-    <div className={cn("relative overflow-hidden border border-ligne bg-white", className)} aria-hidden>
+    <div className={cn("relative overflow-hidden border border-ligne bg-fond", className)} aria-hidden>
       <div className="pointer-events-none absolute left-0 top-0 w-[200%] origin-top-left scale-50 p-4 [container-type:inline-size] [container-name:article]">
         <TexteRiche doc={{ type: "doc", content: blocs }} />
       </div>
