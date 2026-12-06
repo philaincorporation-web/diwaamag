@@ -10,7 +10,7 @@ import { exigerAdmin, journaliser } from "@/lib/admin";
 import { slugify, tempsDeLecture } from "@/lib/content";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { BlocSchema, ResultatImportSchema } from "@/lib/import-pdf/schema";
-import { blocsVersTiptap, texteLegende, type ImageResolue } from "@/lib/import-pdf/conversion";
+import { blocsVersTiptap, optionsPourType, rolesImages, texteLegende, type ImageResolue } from "@/lib/import-pdf/conversion";
 import { supprimerImage } from "@/lib/import-pdf/stockage";
 
 export type EtatValidation = { ok: boolean; message: string; erreurs?: Record<string, string> } | null;
@@ -70,12 +70,13 @@ export async function creerBrouillonDepuisImport(importId: string, donnees: Revu
   // Images retenues : seules celles réellement extraites de CET import sont acceptées.
   const stockees = new Map(resultat.data.images.map((i) => [i.id, i]));
   const choix = new Map(d.images.map((i) => [i.id, i]));
+  const roles = rolesImages(resultat.data.analyse);
   const retenues = new Map<string, ImageResolue & { publicId: string; largeur: number; hauteur: number }>();
   for (const [id, img] of stockees) {
     const c = choix.get(id);
     if (!c?.conserver) continue;
     if (c.alt.length < 3) return { ok: false, message: "Chaque image conservée doit avoir un texte alternatif.", erreurs: { images: `Texte alternatif manquant (${id}).` } };
-    retenues.set(id, { url: img.url, publicId: img.publicId, largeur: img.largeur, hauteur: img.hauteur, alt: c.alt, legende: c.legende || null, credit: c.credit || null });
+    retenues.set(id, { url: img.url, publicId: img.publicId, largeur: img.largeur, hauteur: img.hauteur, alt: c.alt, legende: c.legende || null, credit: c.credit || null, role: roles.get(id) ?? null });
   }
   const une = d.imageUne ? retenues.get(d.imageUne) : undefined;
   if (d.imageUne && !une) return { ok: false, message: "L'image à la une doit faire partie des images conservées.", erreurs: { imageUne: "Image non conservée." } };
@@ -84,6 +85,7 @@ export async function creerBrouillonDepuisImport(importId: string, donnees: Revu
   const doc = blocsVersTiptap(
     d.blocs.filter((b) => !(b.type === "image" && b.imageId === d.imageUne)),
     retenues,
+    optionsPourType(d.type),
   );
   const slug = await slugUnique(slugify(d.slug || d.titre));
   const noms = [...new Set(d.motsCles)].slice(0, 15);

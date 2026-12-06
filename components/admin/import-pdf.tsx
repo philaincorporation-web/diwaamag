@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { slugify as slugifier } from "@/lib/content";
 import { classesBouton, classesChamp } from "@/components/admin/styles";
 import { TexteRiche } from "@/components/site/texte-riche";
-import { blocsVersTiptap, type ImageResolue } from "@/lib/import-pdf/conversion";
+import { blocsVersTiptap, optionsPourType, rolesImages, type ImageResolue } from "@/lib/import-pdf/conversion";
 import type { Bloc, ResultatImport } from "@/lib/import-pdf/schema";
 import { creerBrouillonDepuisImport, type Revue } from "@/lib/actions/imports";
 import { imageOptimisable } from "@/lib/images";
@@ -272,6 +272,7 @@ const LIBELLES_BLOC: Record<Bloc["type"], string> = {
   citation: "Citation",
   liste: "Liste",
   encadre: "Encadré",
+  chiffre: "Chiffre clé",
   image: "Image",
 };
 const LIBELLES_ROLE: Record<string, string> = {
@@ -330,12 +331,13 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
 
   const imagesResolues = useMemo(() => {
     const m = new Map<string, ImageResolue>();
+    const roles = rolesImages(resultat.analyse);
     for (const img of resultat.images) {
       const c = choix[img.id];
-      if (c?.conserver) m.set(img.id, { url: img.url, alt: c.alt, legende: c.legende || null, credit: c.credit || null });
+      if (c?.conserver) m.set(img.id, { url: img.url, alt: c.alt, legende: c.legende || null, credit: c.credit || null, role: roles.get(img.id) ?? null });
     }
     return m;
-  }, [choix, resultat.images]);
+  }, [choix, resultat.images, resultat.analyse]);
   const placees = new Set(blocs.filter((b) => b.type === "image").map((b) => b.imageId));
 
   const modifierBloc = (i: number, maj: Partial<Bloc>) => setBlocs((bs) => bs.map((b, j) => (j === i ? { ...b, ...maj } : b)));
@@ -379,7 +381,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
           ordonnee: type === "liste" ? false : null,
           niveau: type === "intertitre" ? 2 : null,
           attribution: type === "citation" ? b.attribution : null,
-          titre: type === "encadre" ? b.titre : null,
+          titre: type === "encadre" || type === "chiffre" ? b.titre : null,
         };
       }),
     );
@@ -533,7 +535,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
                   </div>
                 )}
                 <div className="mt-8">
-                  <TexteRiche doc={blocsVersTiptap(blocs.filter((b) => !(b.type === "image" && b.imageId === imageUne)), imagesResolues)} />
+                  <TexteRiche doc={blocsVersTiptap(blocs.filter((b) => !(b.type === "image" && b.imageId === imageUne)), imagesResolues, optionsPourType(type))} />
                 </div>
               </article>
             ) : (
@@ -550,7 +552,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
                           onChange={(e) => changerType(i, e.target.value as Bloc["type"])}
                           className="h-8 border border-ligne bg-fond px-1.5 font-titre text-xs uppercase tracking-[0.1em] text-or-fonce outline-none focus:border-or"
                         >
-                          {(["paragraphe", "intertitre", "citation", "liste", "encadre"] as const).map((t) => (
+                          {(["paragraphe", "intertitre", "citation", "liste", "encadre", "chiffre"] as const).map((t) => (
                             <option key={t} value={t}>
                               {LIBELLES_BLOC[t]}
                             </option>
@@ -611,6 +613,9 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
                       <>
                         {b.type === "encadre" && (
                           <input aria-label="Titre de l'encadré" placeholder="Titre de l'encadré (facultatif)" className={classesChamp} value={b.titre ?? ""} onChange={(e) => modifierBloc(i, { titre: e.target.value || null })} />
+                        )}
+                        {b.type === "chiffre" && (
+                          <input aria-label="Valeur du chiffre clé" placeholder="Valeur (ex. 42 %, 3 millions)" className={cn(classesChamp, "font-semibold")} value={b.titre ?? ""} onChange={(e) => modifierBloc(i, { titre: e.target.value || null })} />
                         )}
                         <textarea
                           id={`bloc-${i}`}

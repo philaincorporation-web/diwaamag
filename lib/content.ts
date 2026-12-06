@@ -58,7 +58,8 @@ export function tempsDeLecture(doc: TiptapDoc | TiptapNode | null | undefined): 
 /** Liste des intertitres (h2/h3) pour un sommaire d'article. */
 export function intertitres(doc: TiptapDoc | null | undefined) {
   return (doc?.content ?? [])
-    .filter((n) => n.type === "heading")
+    .flatMap((n) => (n.type === "section" ? (n.content ?? []) : [n]))
+    .filter((n) => n.type === "heading" && !estMasque(n))
     .map((n) => ({ niveau: Number(n.attrs?.level ?? 2), texte: texteBrut(n) }));
 }
 

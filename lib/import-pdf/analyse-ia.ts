@@ -26,7 +26,8 @@ Structure attendue :
 - rubrique : le slug de la rubrique du site qui correspond le mieux (liste fournie), ou null si aucune ne convient.
 - type : INTERVIEW pour un entretien en questions/réponses, DOSSIER pour un long sujet en plusieurs parties, sinon ACTUALITE.
 - blocs : le corps de l'article dans l'ordre de lecture, sans le titre ni le chapeau.
-  · intertitre (niveau 2, ou 3 pour une sous-partie) ; paragraphe ; citation (citation mise en exergue, avec attribution si indiquée) ; liste (elements, ordonnee) ; encadre (titre éventuel + texte) ; image (imageId).
+  · intertitre (niveau 2, ou 3 pour une sous-partie) ; paragraphe ; citation (citation mise en exergue, avec attribution si indiquée) ; liste (elements, ordonnee) ; encadre (titre éventuel + texte) ; chiffre (chiffre clé mis en valeur dans la maquette : titre = la valeur telle qu'écrite, « 42 % », « 3 millions » ; texte = sa légende) ; image (imageId).
+  · N'utilise chiffre que pour un chiffre isolé et mis en avant visuellement, jamais pour un nombre cité dans un paragraphe.
   · Dans un entretien, mets chaque question en gras (**…**) au début de son paragraphe.
   · Pour les champs qui ne s'appliquent pas à un type de bloc, mets null. page : numéro de page d'origine.
   · Ne répète pas en citation un passage déjà présent dans un paragraphe (les citations en exergue reprennent souvent le texte) : dans ce cas, garde la citation et signale-le si tu as un doute.

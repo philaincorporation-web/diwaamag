@@ -2,7 +2,7 @@
 // Validé côté serveur avant toute persistance ; partagé avec l'interface de vérification.
 import { z } from "zod";
 
-export const TYPES_BLOC = ["intertitre", "paragraphe", "citation", "liste", "encadre", "image"] as const;
+export const TYPES_BLOC = ["intertitre", "paragraphe", "citation", "liste", "encadre", "chiffre", "image"] as const;
 export const ROLES_IMAGE = ["principale", "illustration", "portrait", "infographie", "decoration"] as const;
 export const CONFIANCES = ["haute", "moyenne", "faible"] as const;
 
@@ -21,7 +21,7 @@ export const BlocSchema = z.object({
   ordonnee: z.boolean().nullable(),
   /** Citation : auteur de la citation s'il est indiqué dans le PDF. */
   attribution: z.string().nullable(),
-  /** Encadré : titre éventuel. */
+  /** Encadré : titre éventuel. Chiffre clé : la valeur (« 42 % », « 3 millions »), le texte en est la légende. */
   titre: z.string().nullable(),
   /** Image : identifiant d'une image extraite (ex. « p2-i1 »). */
   imageId: z.string().nullable(),
