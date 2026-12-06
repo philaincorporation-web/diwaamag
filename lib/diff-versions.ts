@@ -15,6 +15,7 @@ const NOMS: Record<string, string> = {
   youtube: "Vidéo",
   encartPub: "Publicité",
   espaceur: "Espaceur",
+  lireAussi: "Lire aussi",
 };
 
 function nomBloc(n: TiptapNode) {
@@ -37,6 +38,7 @@ export function lignesBlocs(doc: TiptapDoc | null | undefined, prefixe = ""): Li
       if (n.type === "image") texte = String(n.attrs?.title || n.attrs?.alt || n.attrs?.src || "");
       if (n.type === "youtube") texte = String(n.attrs?.src ?? "");
       if (n.type === "encartPub") texte = n.attrs?.publicite ? "Campagne imposée" : "Automatique";
+      if (n.type === "lireAussi") texte = String(n.attrs?.titre ?? "");
       lignes.push({ nom: prefixe + nomBloc(n), texte });
     }
   }

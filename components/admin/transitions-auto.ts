@@ -23,12 +23,12 @@ export function positionsTransitionsAuto(doc: PmNode, minimum: number) {
     if (n.type.name === "section") {
       n.forEach((c, d) => {
         if (c.attrs.masque) return;
-        blocs.push({ type: c.type.name });
+        blocs.push({ type: c.type.name, attrs: { styleTexte: c.attrs.styleTexte } });
         fins.push(decalage + 1 + d + c.nodeSize);
       });
       return;
     }
-    blocs.push({ type: n.type.name });
+    blocs.push({ type: n.type.name, attrs: { styleTexte: n.attrs.styleTexte } });
     fins.push(decalage + n.nodeSize);
   });
   return planEncarts(blocs, minimum)

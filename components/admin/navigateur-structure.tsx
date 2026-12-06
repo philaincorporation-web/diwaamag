@@ -28,6 +28,7 @@ import {
   Image as IconeImage,
   List,
   ListOrdered,
+  Link2,
   Lock,
   LockOpen,
   Megaphone,
@@ -86,6 +87,7 @@ const NOMS: Record<string, string> = {
   encadre: "Encadré",
   espaceur: "Espaceur",
   encartPub: "Publicité",
+  lireAussi: "Lire aussi",
 };
 
 const ICONES: Record<string, LucideIcon> = {
@@ -103,6 +105,7 @@ const ICONES: Record<string, LucideIcon> = {
   encadre: PanelTop,
   espaceur: MoveVertical,
   encartPub: Megaphone,
+  lireAussi: Link2,
 };
 
 const ICONES_APPAREILS: Record<string, LucideIcon> = { ordinateur: MonitorOff, tablette: TabletSmartphone, telephone: Smartphone };
@@ -308,6 +311,7 @@ function lignesDuPlan(doc: PmNode, from: number, autos: Set<number>, campagnes: 
       let texte = n.textContent.trim().slice(0, 70);
       if (type === "section" || type === "colonnes" || type === "colonne") texte = "";
       if (type === "image") texte = String(n.attrs.title || n.attrs.alt || "");
+      if (type === "lireAussi") texte = String(n.attrs.titre || "à choisir");
       if (type === "encartPub") {
         const c = campagnes.find((x) => x.id === n.attrs.publicite);
         texte = c ? `${c.annonceur} : ${c.nom}` : "Automatique";

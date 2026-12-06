@@ -123,6 +123,7 @@ const fr = {
   laNewsletter: "La newsletter DIWA",
   texteNewsletter: "Chaque mois, l'essentiel du numérique au féminin, directement dans votre boîte de réception.",
   motsCles: "Mots-clés",
+  lireAussi: "Lire aussi",
   meteo: "Météo",
   // Article
   filAriane: "Fil d'Ariane",
@@ -359,6 +360,7 @@ const en: Dictionnaire = {
   laNewsletter: "The DIWA newsletter",
   texteNewsletter: "Every month, the best of women in tech, straight to your inbox.",
   motsCles: "Tags",
+  lireAussi: "Read also",
   meteo: "Weather",
   filAriane: "Breadcrumb",
   publieLe: "Published on",

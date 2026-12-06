@@ -183,6 +183,7 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
                 COL-01 — sur téléphone et tablette, les pavés de la colonne publicitaire entre les transitions. */}
             <TexteRiche
               doc={a.contenu}
+              lang={lang}
               encart={
                 a.partenaire
                   ? undefined

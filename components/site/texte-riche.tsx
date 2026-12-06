@@ -5,7 +5,8 @@ import type { TiptapDoc, TiptapMark, TiptapNode } from "@/lib/content";
 import { sansMasques, slugify, texteBrut } from "@/lib/content";
 import { imageOptimisable } from "@/lib/images";
 import { attributsAppareils, cssAppareils, utiliseAppareils } from "@/lib/appareils";
-import { attributsSection, attributsTexte, lireEmpilement, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
+import { dico, lien, type Langue } from "@/lib/i18n";
+import { attributVariante, attributsSection, attributsTexte, lireEmpilement, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
 
 function lienSur(href: unknown): string | null {
   if (typeof href !== "string") return null;
@@ -73,16 +74,16 @@ export function LecteurVideo({ url, titre }: { url: string; titre: string }) {
 }
 
 /** Rendu d'un bloc, avec ses réglages par appareil (caché sur téléphone, taille propre à la tablette…). */
-function Noeud({ n }: { n: TiptapNode }): React.ReactNode {
-  const rendu = rendre(n);
+function Noeud({ n, lang }: { n: TiptapNode; lang: Langue }): React.ReactNode {
+  const rendu = rendre(n, lang);
   const appareils = attributsAppareils(n.attrs);
   if (!Object.keys(appareils).length || rendu === null) return rendu;
   if (isValidElement(rendu) && typeof rendu.type === "string") return cloneElement(rendu, appareils);
   return <div {...appareils}>{rendu}</div>;
 }
 
-function rendre(n: TiptapNode): React.ReactNode {
-  const enfants = n.content?.map((c, i) => <Noeud key={i} n={c} />);
+function rendre(n: TiptapNode, lang: Langue): React.ReactNode {
+  const enfants = n.content?.map((c, i) => <Noeud key={i} n={c} lang={lang} />);
   switch (n.type) {
     case "doc":
       return <>{enfants}</>;
@@ -96,11 +97,33 @@ function rendre(n: TiptapNode): React.ReactNode {
       return Number(n.attrs?.level) === 3 ? <h3 id={id} {...style}>{enfants}</h3> : <h2 id={id} {...style}>{enfants}</h2>;
     }
     case "blockquote":
-      return <blockquote>{enfants}</blockquote>;
+      return <blockquote {...attributVariante("blockquote", n.attrs?.variante)}>{enfants}</blockquote>;
     case "bulletList":
-      return <ul>{enfants}</ul>;
+      return <ul {...attributVariante("bulletList", n.attrs?.variante)}>{enfants}</ul>;
     case "orderedList":
-      return <ol start={Number(n.attrs?.start ?? 1)}>{enfants}</ol>;
+      return (
+        <ol start={Number(n.attrs?.start ?? 1)} {...attributVariante("orderedList", n.attrs?.variante)}>
+          {enfants}
+        </ol>
+      );
+    case "lireAussi": {
+      const slug = typeof n.attrs?.slug === "string" && /^[a-z0-9-]+$/.test(n.attrs.slug) ? n.attrs.slug : null;
+      const titre = typeof n.attrs?.titre === "string" ? n.attrs.titre : null;
+      if (!slug || !titre) return null;
+      const image = lienSur(n.attrs?.image);
+      const rubrique = typeof n.attrs?.rubrique === "string" ? n.attrs.rubrique : null;
+      return (
+        <aside className="bloc-lire-aussi">
+          {image && <Image src={image} unoptimized={!imageOptimisable(image)} alt="" width={240} height={160} sizes="160px" className="bloc-lire-aussi-image" />}
+          <span className="bloc-lire-aussi-texte">
+            <span className="bloc-lire-aussi-libelle">{dico(lang).lireAussi}{rubrique ? ` · ${rubrique}` : ""}</span>
+            <a href={lien(lang, `/article/${slug}`)} className="bloc-lire-aussi-titre">
+              {titre}
+            </a>
+          </span>
+        </aside>
+      );
+    }
     case "listItem":
       return <li>{enfants}</li>;
     case "hardBreak":
@@ -200,6 +223,7 @@ export function TexteRiche({
   encart,
   encartMobile,
   minimum = TRANSITIONS_MINIMUM,
+  lang = "fr",
 }: {
   doc: TiptapDoc;
   /** Transitions publicitaires (sans elle : blocs « Publicité » ignorés, aucune transition ajoutée). */
@@ -207,6 +231,8 @@ export function TexteRiche({
   /** Pavés de la colonne publicitaire répartis dans le texte, sur téléphone et tablette (rang 0, 1, 2…). */
   encartMobile?: (rang: number) => React.ReactNode;
   minimum?: number;
+  /** Langue des liens internes (« Lire aussi »). */
+  lang?: Langue;
 }) {
   // Les blocs masqués dans l'éditeur ne sont jamais publiés.
   const racine = sansMasques(doc as unknown as TiptapNode);
@@ -221,7 +247,7 @@ export function TexteRiche({
     return (
       <div className="corps-article">
         {styles}
-        <Noeud n={racine} />
+        <Noeud n={racine} lang={lang} />
       </div>
     );
   }
@@ -249,7 +275,7 @@ export function TexteRiche({
     const e = parBloc.get(i);
     return (
       <Fragment key={i}>
-        {b.type === "encartPub" ? (e ? encart(e) : null) : <Noeud n={b} />}
+        {b.type === "encartPub" ? (e ? encart(e) : null) : <Noeud n={b} lang={lang} />}
         {e && b.type !== "encartPub" && encart(e)}
         {encartMobile && mobiles.includes(i) && encartMobile(mobiles.indexOf(i))}
       </Fragment>

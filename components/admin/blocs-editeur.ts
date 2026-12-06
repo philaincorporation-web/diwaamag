@@ -8,6 +8,7 @@ import ImageExt from "@tiptap/extension-image";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import {
   CONTENU_INTERNE,
+  CONTENU_COLONNE,
   lireAlignement,
   lireFormat,
   lirePoint,
@@ -26,6 +27,7 @@ import {
   lireEspacementSection,
   lireHauteurEspaceur,
   lireEmpilement,
+  attributVariante,
 } from "@/lib/blocs";
 
 /** Attribut enregistré dans le JSON et reporté en data-* dans le HTML de l'éditeur. */
@@ -57,7 +59,7 @@ export const ImageMiseEnPage = ImageExt.extend({
 
 export const Colonne = Node.create({
   name: "colonne",
-  content: CONTENU_INTERNE,
+  content: CONTENU_COLONNE,
   isolating: true,
   parseHTML() {
     return [{ tag: "div[data-colonne]" }];
@@ -180,7 +182,62 @@ const StyleTexte = Extension.create({
   },
 });
 
-export const BLOCS_MISE_EN_PAGE = [DocumentArticle, Section, Espaceur, ImageMiseEnPage, Colonnes, Colonne, Encadre, StyleTexte];
+/** Variantes magazine : exergue (citation), chronologie et sources (listes). */
+const variante = (type: string) => ({
+  variante: {
+    default: null,
+    parseHTML: (el: HTMLElement) => el.getAttribute("data-variante"),
+    renderHTML: (attrs: Record<string, unknown>) => attributVariante(type, attrs.variante),
+  },
+});
+const Variantes = Extension.create({
+  name: "variantes",
+  addGlobalAttributes() {
+    return [
+      { types: ["blockquote"], attributes: variante("blockquote") },
+      { types: ["bulletList", "orderedList"], attributes: variante("bulletList") },
+    ];
+  },
+});
+
+/**
+ * « Lire aussi » : carte vers un autre article publié (choisi dans le panneau Propriétés). Le titre, l'image et la
+ * rubrique sont copiés au moment du choix : la carte s'affiche sans requête supplémentaire.
+ */
+export const LireAussi = Node.create({
+  name: "lireAussi",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      slug: attribut("slug", null),
+      titre: attribut("titre", null),
+      image: attribut("image", null),
+      rubrique: attribut("rubrique", null),
+    };
+  },
+  parseHTML() {
+    return [{ tag: "aside[data-lire-aussi]" }];
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const titre = node.attrs.titre ? String(node.attrs.titre) : "Choisissez l'article dans le panneau Propriétés (onglet Contenu)";
+    return [
+      "aside",
+      mergeAttributes(HTMLAttributes, { "data-lire-aussi": "", class: "bloc-lire-aussi" }),
+      ...(node.attrs.image ? [["img", { src: String(node.attrs.image), alt: "", class: "bloc-lire-aussi-image" }]] : []),
+      [
+        "span",
+        { class: "bloc-lire-aussi-texte" },
+        ["span", { class: "bloc-lire-aussi-libelle" }, node.attrs.rubrique ? `Lire aussi · ${node.attrs.rubrique}` : "Lire aussi"],
+        ["span", { class: "bloc-lire-aussi-titre" }, titre],
+      ],
+    ];
+  },
+});
+
+export const BLOCS_MISE_EN_PAGE = [DocumentArticle, Section, Espaceur, ImageMiseEnPage, Colonnes, Colonne, Encadre, StyleTexte, Variantes, LireAussi];
 // DeplacementBlocs est défini plus bas (raccourcis clavier) et ajouté à la liste des extensions par l'éditeur.
 
 // ——— Commandes ———

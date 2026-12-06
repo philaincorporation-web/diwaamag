@@ -462,6 +462,192 @@ svg.lucide {
   outline-offset: 6px;
 }
 
+/* ——— Éléments magazine ——— */
+/* Interview : la question en gras, détachée de la réponse précédente. */
+.corps-article [data-style-texte="question"] {
+  font-weight: 700;
+  color: var(--encre);
+}
+.corps-article * + [data-style-texte="question"] { margin-top: 1.6em; }
+/* Signature : l'auteur d'une citation ou d'un exergue. */
+.corps-article [data-style-texte="signature"] {
+  font-style: normal;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-doux);
+}
+.corps-article [data-style-texte="signature"]::before { content: "— "; }
+
+/* Exergue : une phrase forte, centrée entre deux filets dorés. */
+.corps-article blockquote[data-variante="exergue"] {
+  margin: 2.25em auto;
+  max-width: 34em;
+  padding: 1.1em 0.5em;
+  border: 0;
+  border-block: 2px solid var(--or);
+  background: none;
+  text-align: center;
+  font-family: var(--font-titre);
+  font-style: normal;
+  font-size: clamp(1.25rem, 4.2cqi, 1.625rem);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--encre);
+}
+.corps-article blockquote[data-variante="exergue"] > * + * { margin-top: 0.6em; }
+
+/* Chiffre clé : un grand nombre doré, puis sa légende. */
+.corps-article .bloc-encadre[data-style="chiffre"] {
+  border-left: 0;
+  border-top: 3px solid var(--or);
+  background: var(--fond-2);
+  text-align: center;
+}
+.corps-article .bloc-encadre[data-style="chiffre"] > :first-child {
+  font-family: var(--font-titre);
+  font-size: clamp(2.5rem, 10cqi, 3.75rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: var(--or-fonce);
+}
+.corps-article .bloc-encadre[data-style="chiffre"] > :not(:first-child) { font-size: 0.95em; color: var(--texte); }
+
+/* Fiche bio : photo ronde, nom, fonction en accroche, quelques lignes de parcours. */
+.corps-article .bloc-encadre[data-style="fiche"] {
+  display: flow-root;
+  border-left: 0;
+  border: 1px solid var(--ligne);
+  border-top: 3px solid var(--or);
+  background: var(--fond);
+}
+.corps-article .bloc-encadre[data-style="fiche"] :is(.bloc-image, img):first-child {
+  float: left;
+  width: 6rem;
+  height: 6rem;
+  margin: 0 1.1em 0.5em 0;
+}
+.corps-article .bloc-encadre[data-style="fiche"] .bloc-image img,
+.corps-article .bloc-encadre[data-style="fiche"] > img:first-child {
+  width: 6rem;
+  height: 6rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.corps-article .bloc-encadre[data-style="fiche"] .bloc-image figcaption { display: none; }
+.corps-article .bloc-encadre[data-style="fiche"] > :is(h2, h3) {
+  font-family: var(--font-titre);
+  font-size: 1.25rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--encre);
+}
+.corps-article .bloc-encadre[data-style="fiche"] > :is(.bloc-image, img):first-child + :is(h2, h3) { margin-top: 0.2em; }
+
+/* Chronologie : un fil doré, la date (premier mot en gras) au-dessus du fait. */
+.corps-article ul[data-variante="chronologie"] {
+  list-style: none;
+  padding-left: 1.5em;
+  border-left: 2px solid var(--or);
+  margin-left: 0.4em;
+}
+.corps-article ul[data-variante="chronologie"] > li { position: relative; }
+.corps-article ul[data-variante="chronologie"] > li + li { margin-top: 1em; }
+.corps-article ul[data-variante="chronologie"] > li::before {
+  content: "";
+  position: absolute;
+  left: calc(-1.5em - 7px);
+  top: 0.55em;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--or);
+  box-shadow: 0 0 0 3px var(--fond);
+}
+.corps-article ul[data-variante="chronologie"] > li > p:first-child > strong:first-child {
+  display: block;
+  font-family: var(--font-titre);
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--or-fonce);
+}
+
+/* Sources : liste numérotée discrète, sous un filet. */
+.corps-article :is(ol, ul)[data-variante="sources"] {
+  padding-top: 0.8em;
+  border-top: 1px solid var(--ligne);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--texte-doux);
+}
+.corps-article :is(ol, ul)[data-variante="sources"]::before {
+  content: "Sources";
+  display: block;
+  margin: 0 0 0.4em -1.4em;
+  font-family: var(--font-titre);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--texte-doux);
+}
+.corps-article :is(ol, ul)[data-variante="sources"] li + li { margin-top: 0.2em; }
+
+/* Lire aussi : carte vers un autre article. */
+.corps-article .bloc-lire-aussi {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin-block: 1.75em;
+  padding: 0.9em 1em;
+  border-left: 4px solid var(--or);
+  background: var(--fond-2);
+}
+.corps-article .bloc-lire-aussi-image {
+  width: 6.5rem;
+  height: 4.5rem;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 2px;
+}
+.corps-article .bloc-lire-aussi-texte { display: flex; min-width: 0; flex-direction: column; gap: 0.2em; }
+.corps-article .bloc-lire-aussi-libelle {
+  font-family: var(--font-titre);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--or-fonce);
+}
+.corps-article .bloc-lire-aussi-titre {
+  font-family: var(--font-titre);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--encre);
+  text-decoration: none;
+}
+.corps-article a.bloc-lire-aussi-titre:hover { color: var(--or-fonce); }
+@container article (max-width: 419px) {
+  .corps-article .bloc-lire-aussi-image { width: 4.5rem; height: 3.5rem; }
+}
+.editeur .ProseMirror .bloc-lire-aussi.ProseMirror-selectednode { outline: 2px solid var(--or); }
+/* Éditeur : les règles générales des images (taille, cadrage) ne s'appliquent pas à ces petites images. */
+.editeur .ProseMirror .bloc-lire-aussi img.bloc-lire-aussi-image { object-fit: cover; max-height: none; }
+.editeur .ProseMirror .bloc-encadre[data-style="fiche"] > img:first-child {
+  float: left;
+  width: 6rem;
+  height: 6rem;
+  max-height: none;
+  margin: 0 1.1em 0.5em 0;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
 /* Réglages de texte de l'éditeur (paragraphes, intertitres) : paliers fixes, adaptés à la largeur de la colonne.
    Ordre voulu : le style d'abord, la taille ensuite (une taille choisie l'emporte). */
 .corps-article [data-style-texte="accroche"] {

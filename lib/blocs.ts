@@ -87,7 +87,27 @@ export const STYLES_ENCADRE = [
   { valeur: "doux", libelle: "Fond clair (repère, définition)" },
   { valeur: "sombre", libelle: "Fond sombre (alerte, chiffre fort)" },
   { valeur: "filet", libelle: "Simple filet (note, sources)" },
+  { valeur: "chiffre", libelle: "Chiffre clé (grand nombre et légende)" },
+  { valeur: "fiche", libelle: "Fiche bio (photo, nom, fonction)" },
 ] as const satisfies readonly Option<string>[];
+
+/** Variantes magazine d'une citation et des listes (attribut « variante »). */
+export const VARIANTES_CITATION = [
+  { valeur: "normale", libelle: "Citation" },
+  { valeur: "exergue", libelle: "Exergue (phrase mise en avant)" },
+] as const satisfies readonly Option<string>[];
+export const VARIANTES_LISTE = [
+  { valeur: "normale", libelle: "Liste" },
+  { valeur: "chronologie", libelle: "Chronologie (date en gras, puis le fait)" },
+  { valeur: "sources", libelle: "Sources et références" },
+] as const satisfies readonly Option<string>[];
+export const lireVarianteCitation = (v: unknown) => lire(VARIANTES_CITATION, v);
+export const lireVarianteListe = (v: unknown) => lire(VARIANTES_LISTE, v);
+/** Attribut data-variante à poser (rien pour la variante normale). */
+export function attributVariante(type: string, v: unknown): { "data-variante"?: string } {
+  const x = type === "blockquote" ? lireVarianteCitation(v) : type === "bulletList" || type === "orderedList" ? lireVarianteListe(v) : "normale";
+  return x === "normale" ? {} : { "data-variante": x };
+}
 
 export type TailleImage = (typeof TAILLES_IMAGE)[number]["valeur"];
 export type AlignementImage = (typeof ALIGNEMENTS_IMAGE)[number]["valeur"];
@@ -153,7 +173,9 @@ export function attributsSection(attrs: Record<string, unknown> | undefined): Re
 export const nombreColonnes = (r: RepartitionColonnes) => r.split("-").length;
 
 /** Contenu admis dans une colonne ou un encadré : pas de colonnes ni d'encadré imbriqués. */
-export const CONTENU_INTERNE = "(paragraph | heading | bulletList | orderedList | blockquote | image | horizontalRule | espaceur)+";
+export const CONTENU_INTERNE = "(paragraph | heading | bulletList | orderedList | blockquote | image | horizontalRule | espaceur | lireAussi)+";
+/** Une colonne admet aussi un encadré (chiffres clés ou fiches côte à côte) ; un encadré n'en contient pas d'autre. */
+export const CONTENU_COLONNE = "(paragraph | heading | bulletList | orderedList | blockquote | image | horizontalRule | espaceur | lireAussi | encadre)+";
 
 /**
  * Hiérarchie de l'article : Section › Colonnes › Colonne › éléments. Une section regroupe des blocs ordinaires
@@ -184,6 +206,8 @@ export const STYLES_TEXTE = [
   { valeur: "normal", libelle: "Normal" },
   { valeur: "accroche", libelle: "Accroche (mis en avant)" },
   { valeur: "majuscules", libelle: "Majuscules espacées" },
+  { valeur: "question", libelle: "Question (interview)" },
+  { valeur: "signature", libelle: "Signature (auteur d'une citation)" },
 ] as const satisfies readonly Option<string>[];
 
 export const COULEURS_TEXTE = [

@@ -614,13 +614,21 @@ export function EditeurRiche({
    * dans l'élément inséré. Un bloc « racine » placé au curseur sort des colonnes ou de l'encadré.
    */
   const poser = useCallback(
-    (contenu: object, pos: number | null, racine?: boolean, section?: boolean) => {
+    (contenu: object, pos: number | null, racine?: boolean, section?: boolean, horsEncadre?: boolean) => {
       if (!editor) return;
       let debut: number;
       let fin: number;
       // Une section se place au premier niveau de l'article ; un bloc « racine » sort des colonnes ou de l'encadré.
       const parent =
-        pos !== null ? null : section ? blocParent(editor, "section") : racine ? (blocParent(editor, "colonnes") ?? blocParent(editor, "encadre")) : null;
+        pos !== null
+          ? null
+          : section
+            ? blocParent(editor, "section")
+            : racine
+              ? (blocParent(editor, "colonnes") ?? blocParent(editor, "encadre"))
+              : horsEncadre
+                ? blocParent(editor, "encadre")
+                : null;
       if (pos !== null) {
         // Une section demandée à l'intérieur d'une autre se place juste après celle-ci.
         const $p = editor.state.doc.resolve(pos);
@@ -679,7 +687,7 @@ export function EditeurRiche({
         }
         return poser({ type: "youtube", attrs: { src: url.trim() } }, pos, true);
       }
-      if (el.contenu) poser(el.contenu(), pos, el.racine, el.section);
+      if (el.contenu) poser(el.contenu(), pos, el.racine, el.section, el.horsEncadre);
     },
     [poser],
   );
@@ -696,7 +704,7 @@ export function EditeurRiche({
         return insererPub(publicite === "auto" ? null : publicite, positionDepot(view, pos, y, true));
       }
       const el = elements.find((e) => e.id === id);
-      if (el) inserer(el, positionDepot(view, pos, y, !!el.racine || el.id === "image", el.section));
+      if (el) inserer(el, positionDepot(view, pos, y, !!el.racine || el.id === "image", el.section, el.horsEncadre));
     };
   }, [elements, inserer, insererPub]);
 

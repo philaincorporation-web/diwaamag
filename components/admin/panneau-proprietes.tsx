@@ -3,7 +3,8 @@
 // Panneau « Propriétés » de la mise en page plein écran : réglages du bloc sélectionné, rangés en onglets
 // (Contenu, Style, Avancé). Un fil d'Ariane remonte aux blocs parents (colonnes, encadré, section) pour les régler.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { chercherArticlesPublies, type ArticleLie } from "@/lib/actions/articles-lies";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { ChevronRight, Copy, CornerDownLeft, Eraser, EyeOff, Lock, SlidersHorizontal, Trash2, Ungroup } from "lucide-react";
 import type { Node as PmNode } from "@tiptap/pm/model";
@@ -26,6 +27,10 @@ import {
   ALIGNEMENTS_IMAGE,
   ESPACEMENTS_SECTION,
   EMPILEMENTS_COLONNES,
+  VARIANTES_CITATION,
+  VARIANTES_LISTE,
+  lireVarianteCitation,
+  lireVarianteListe,
   lireEmpilement,
   FONDS_SECTION,
   FORMATS_IMAGE,
@@ -51,7 +56,7 @@ import {
   type RepartitionColonnes,
 } from "@/lib/blocs";
 
-type TypeNiveau = "section" | "colonnes" | "encadre" | "texte" | "image" | "espaceur" | "autre";
+type TypeNiveau = "section" | "colonnes" | "encadre" | "texte" | "image" | "espaceur" | "lireAussi" | "autre";
 type Niveau = { cle: string; type: TypeNiveau; pos: number; nom: string; noeud: string; attrs: Record<string, unknown> };
 
 const NOMS: Record<string, string> = {
@@ -71,6 +76,10 @@ function niveau(noeud: PmNode, pos: number): Niveau | null {
   if (n === "encadre") return { ...base, type: "encadre", nom: "Encadré" };
   if (n === "image") return { ...base, type: "image", nom: "Image" };
   if (n === "espaceur") return { ...base, type: "espaceur", nom: "Espaceur" };
+  if (n === "lireAussi") return { ...base, type: "lireAussi", nom: "Lire aussi" };
+  if (n === "blockquote" && noeud.attrs.variante === "exergue") return { ...base, type: "autre", nom: "Exergue" };
+  if ((n === "bulletList" || n === "orderedList") && noeud.attrs.variante === "chronologie") return { ...base, type: "autre", nom: "Chronologie" };
+  if ((n === "bulletList" || n === "orderedList") && noeud.attrs.variante === "sources") return { ...base, type: "autre", nom: "Sources" };
   if (n === "paragraph") return { ...base, type: "texte", nom: "Paragraphe" };
   if (n === "heading") return { ...base, type: "texte", nom: noeud.attrs.level === 3 ? "Sous-intertitre" : "Intertitre" };
   if (NOMS[n]) return { ...base, type: "autre", nom: NOMS[n] };
@@ -214,6 +223,7 @@ const TYPES_TEXTE = [
 
 function OngletContenu({ editor, n }: { editor: Editor; n: Niveau }) {
   const a = n.attrs;
+  if (n.type === "lireAussi") return <ChoixArticleLie editor={editor} n={n} />;
   if (n.type === "texte") {
     const actuel = n.noeud === "heading" ? (a.level === 3 ? "h3" : "h2") : "p";
     return (
@@ -263,6 +273,70 @@ function OngletContenu({ editor, n }: { editor: Editor; n: Niveau }) {
     );
   }
   return <Rien texte="Le contenu de ce bloc se modifie directement dans l'article." />;
+}
+
+/** « Lire aussi » : recherche d'un article publié, dont le titre, l'image et la rubrique sont copiés dans le bloc. */
+function ChoixArticleLie({ editor, n }: { editor: Editor; n: Niveau }) {
+  const [recherche, setRecherche] = useState("");
+  const [resultats, setResultats] = useState<ArticleLie[] | null>(null);
+  const [enCours, setEnCours] = useState(false);
+  useEffect(() => {
+    let actif = true;
+    const t = setTimeout(async () => {
+      setEnCours(true);
+      try {
+        const r = await chercherArticlesPublies(recherche);
+        if (actif) setResultats(r);
+      } catch {
+        if (actif) setResultats([]);
+      } finally {
+        if (actif) setEnCours(false);
+      }
+    }, 300);
+    return () => {
+      actif = false;
+      clearTimeout(t);
+    };
+  }, [recherche]);
+  return (
+    <>
+      {n.attrs.titre ? (
+        <p className="border-l-4 border-or bg-fond-2 px-3 py-2 text-sm">
+          <span className="block text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-texte-doux">Article lié</span>
+          {String(n.attrs.titre)}
+        </p>
+      ) : (
+        <Rien texte="Choisissez l'article à recommander : sa carte s'affiche dans le texte." />
+      )}
+      <Reglage label="Chercher un article publié">
+        <input className={classesChampPanneau} value={recherche} placeholder="Mots du titre" onChange={(e) => setRecherche(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />
+      </Reglage>
+      <ul className="space-y-1" aria-busy={enCours}>
+        {resultats?.map((r) => (
+          <li key={r.slug}>
+            <button
+              type="button"
+              onClick={() => majBloc(editor, n.pos, { slug: r.slug, titre: r.titre, image: r.image, rubrique: r.rubrique })}
+              aria-pressed={n.attrs.slug === r.slug}
+              className={cn("flex w-full items-center gap-2 border p-1.5 text-left text-xs hover:border-or", n.attrs.slug === r.slug ? "border-or bg-or-clair" : "border-ligne bg-fond")}
+            >
+              {r.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={r.image} alt="" className="h-9 w-14 shrink-0 object-cover" />
+              ) : (
+                <span className="h-9 w-14 shrink-0 bg-fond-2" />
+              )}
+              <span className="min-w-0">
+                <span className="block text-[0.625rem] uppercase tracking-[0.08em] text-texte-doux">{r.rubrique}</span>
+                <span className="line-clamp-2 font-semibold">{r.titre}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+        {resultats?.length === 0 && <li className="text-xs text-texte-doux">Aucun article publié ne correspond.</li>}
+      </ul>
+    </>
+  );
 }
 
 function OngletStyle({ editor, n }: { editor: Editor; n: Niveau }) {
@@ -359,6 +433,24 @@ function OngletStyle({ editor, n }: { editor: Editor; n: Niveau }) {
       <Champ label="Hauteur">
         <Segments label="Hauteur" valeur={lireHauteurEspaceur(a.hauteur)} options={HAUTEURS_ESPACEUR} onChange={(v) => majBloc(editor, n.pos, { hauteur: v })} />
       </Champ>
+    );
+  }
+  if (n.noeud === "blockquote") {
+    return (
+      <Champ label="Présentation">
+        <Segments label="Présentation de la citation" valeur={lireVarianteCitation(a.variante)} options={VARIANTES_CITATION} onChange={(v) => majBloc(editor, n.pos, { variante: v === "normale" ? null : v })} />
+        <span className="mt-1 block text-xs text-texte-doux">Pour l&apos;auteur, donnez au dernier paragraphe le style « Signature ».</span>
+      </Champ>
+    );
+  }
+  if (n.noeud === "bulletList" || n.noeud === "orderedList") {
+    return (
+      <Reglage label="Présentation de la liste">
+        <Choix valeur={lireVarianteListe(a.variante)} options={VARIANTES_LISTE} onChange={(v) => majBloc(editor, n.pos, { variante: v === "normale" ? null : v })} />
+        {lireVarianteListe(a.variante) === "chronologie" && (
+          <span className="mt-1 block text-xs font-normal text-texte-doux">Mettez la date en gras au début de chaque élément : elle s&apos;affiche au-dessus du fait.</span>
+        )}
+      </Reglage>
     );
   }
   return <Rien texte="Ce bloc n'a pas de réglage de style." />;

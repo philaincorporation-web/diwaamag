@@ -24,8 +24,9 @@ export function planEncarts(blocs: TiptapNode[], minimum: number) {
   const marqueurs = blocs.flatMap((b, i) => (b.type === "encartPub" ? [i] : []));
   const occupes = [...marqueurs];
   const libre = (i: number) => occupes.every((j) => Math.abs(j - i) >= 2);
-  // Insertion après un paragraphe, à partir du 2e bloc, jamais après le dernier.
-  const candidats = blocs.flatMap((b, i) => (b.type === "paragraph" && i >= 1 && i < blocs.length - 1 ? [i] : []));
+  // Insertion après un paragraphe, à partir du 2e bloc, jamais après le dernier, ni entre une question
+  // d'interview et sa réponse.
+  const candidats = blocs.flatMap((b, i) => (b.type === "paragraph" && b.attrs?.styleTexte !== "question" && i >= 1 && i < blocs.length - 1 ? [i] : []));
 
   const automatiques: number[] = [];
   const manque = Math.max(0, minimum - marqueurs.length);

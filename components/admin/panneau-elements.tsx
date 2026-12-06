@@ -31,6 +31,13 @@ import {
   Copy,
   GripVertical,
   Trash2,
+  TextQuote,
+  Percent,
+  MessagesSquare,
+  IdCard,
+  History,
+  BookMarked,
+  Link2,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -45,14 +52,17 @@ export type ElementBloc = {
   groupe: "Structure" | "Texte" | "Médias" | "Magazine" | "Publicité";
   Icone: LucideIcon;
   /** Contenu inséré ; absent pour l'image (bibliothèque) et la vidéo (lien demandé). */
-  contenu?: () => JSONContent;
+  contenu?: () => JSONContent | JSONContent[];
   /** Bloc qui ne se place pas dans des colonnes ni un encadré (mais peut aller dans une section). */
   racine?: boolean;
   /** Section : se place toujours au premier niveau de l'article. */
   section?: boolean;
+  /** Encadré : sort d'un encadré (pas d'encadré dans un encadré) mais peut aller dans une colonne. */
+  horsEncadre?: boolean;
 };
 
 const paragraphe = (): JSONContent => ({ type: "paragraph" });
+const texte = (t: string): JSONContent => ({ type: "paragraph", content: [{ type: "text", text: t }] });
 const liste = (type: string): JSONContent => ({ type, content: [{ type: "listItem", content: [paragraphe()] }] });
 
 function catalogue(pubs: boolean): ElementBloc[] {
@@ -90,13 +100,27 @@ function catalogue(pubs: boolean): ElementBloc[] {
     { id: "numeros", libelle: "Liste numérotée", groupe: "Texte", Icone: ListOrdered, contenu: () => liste("orderedList") },
     { id: "image", libelle: "Image", groupe: "Médias", Icone: IconeImage },
     { id: "video", libelle: "Vidéo YouTube", groupe: "Médias", Icone: Clapperboard, racine: true },
-    ...STYLES_ENCADRE.map(
+    {
+      id: "exergue",
+      libelle: "Exergue",
+      groupe: "Texte",
+      Icone: TextQuote,
+      contenu: () => ({
+        type: "blockquote",
+        attrs: { variante: "exergue" },
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "« Une phrase forte de l'article, mise en avant. »" }] },
+          { type: "paragraph", attrs: { styleTexte: "signature" }, content: [{ type: "text", text: "Prénom Nom, fonction" }] },
+        ],
+      }),
+    },
+    ...STYLES_ENCADRE.filter((s) => s.valeur !== "chiffre" && s.valeur !== "fiche").map(
       (s): ElementBloc => ({
         id: `encadre-${s.valeur}`,
         libelle: `Encadré ${s.libelle.split(" (")[0].toLowerCase()}`,
         groupe: "Magazine",
         Icone: NotebookText,
-        racine: true,
+        horsEncadre: true,
         contenu: () => ({
           type: "encadre",
           attrs: { style: s.valeur },
@@ -104,6 +128,67 @@ function catalogue(pubs: boolean): ElementBloc[] {
         }),
       }),
     ),
+    {
+      id: "chiffre-cle",
+      libelle: "Chiffre clé",
+      groupe: "Magazine",
+      Icone: Percent,
+      horsEncadre: true,
+      contenu: () => ({
+        type: "encadre",
+        attrs: { style: "chiffre" },
+        content: [texte("42 %"), texte("Ce que mesure ce chiffre, en une phrase (source).")],
+      }),
+    },
+    {
+      id: "interview",
+      libelle: "Interview (question / réponse)",
+      groupe: "Magazine",
+      Icone: MessagesSquare,
+      contenu: () => [{ type: "paragraph", attrs: { styleTexte: "question" }, content: [{ type: "text", text: "Votre question ?" }] }, paragraphe()],
+    },
+    {
+      id: "fiche-bio",
+      libelle: "Fiche bio",
+      groupe: "Magazine",
+      Icone: IdCard,
+      horsEncadre: true,
+      contenu: () => ({
+        type: "encadre",
+        attrs: { style: "fiche" },
+        content: [
+          { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Prénom Nom" }] },
+          { type: "paragraph", attrs: { styleTexte: "accroche" }, content: [{ type: "text", text: "Fonction, organisation" }] },
+          paragraphe(),
+        ],
+      }),
+    },
+    {
+      id: "chronologie",
+      libelle: "Chronologie",
+      groupe: "Magazine",
+      Icone: History,
+      contenu: () => ({
+        type: "bulletList",
+        attrs: { variante: "chronologie" },
+        content: ["2019", "2023"].map((annee) => ({
+          type: "listItem",
+          content: [{ type: "paragraph", content: [{ type: "text", text: annee, marks: [{ type: "bold" }] }, { type: "text", text: " Ce qui s'est passé." }] }],
+        })),
+      }),
+    },
+    {
+      id: "sources",
+      libelle: "Sources",
+      groupe: "Magazine",
+      Icone: BookMarked,
+      contenu: () => ({
+        type: "orderedList",
+        attrs: { variante: "sources" },
+        content: [{ type: "listItem", content: [texte("Auteur, « Titre », média, date.")] }],
+      }),
+    },
+    { id: "lire-aussi", libelle: "Lire aussi", groupe: "Magazine", Icone: Link2, contenu: () => ({ type: "lireAussi" }) },
   ];
   if (pubs) {
     elements.push({ id: "publicite", libelle: "Publicité (transition)", groupe: "Publicité", Icone: Megaphone, racine: true, contenu: () => ({ type: "encartPub", attrs: { publicite: null } }) });
@@ -195,12 +280,12 @@ export function PanneauElements({ elements, onInserer }: { elements: ElementBloc
  * Dans des colonnes ou un encadré, au même niveau que leurs blocs, sauf pour un élément « racine » qui reste au
  * niveau de la section ; une section se place toujours au premier niveau de l'article.
  */
-export function positionDepot(view: EditorView, pos: number, y: number, racine: boolean, section = false) {
+export function positionDepot(view: EditorView, pos: number, y: number, racine: boolean, section = false, horsEncadre = false) {
   const $p = view.state.doc.resolve(pos);
   let d = $p.depth;
   while (d > 0 && !section) {
     const nom = $p.node(d).type.name;
-    if (nom === "section" || (!racine && (nom === "colonne" || nom === "encadre"))) break;
+    if (nom === "section" || (!racine && (nom === "colonne" || (nom === "encadre" && !horsEncadre)))) break;
     d--;
   }
   const parent = $p.node(d);
@@ -227,6 +312,7 @@ const NOMS_BLOCS: Record<string, string> = {
   colonnes: "Colonnes",
   encadre: "Encadré",
   encartPub: "Publicité",
+  lireAussi: "Lire aussi",
   section: "Section",
   espaceur: "Espaceur",
 };
