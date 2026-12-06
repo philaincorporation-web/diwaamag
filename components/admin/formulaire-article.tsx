@@ -9,6 +9,8 @@ import { enregistrerArticle } from "@/lib/actions/articles";
 import { slugify, type TiptapDoc } from "@/lib/content";
 import { EditeurRiche } from "@/components/admin/editeur-riche";
 import { BandeauCopieLocale, effacerCopieLocale, useCopieLocale } from "@/components/admin/sauvegarde-locale";
+import { BandeauBrouillon, BandeauEdition, IndicateurBrouillon, PanneauConflit, supprimerBrouillon, useBrouillonServeur, type Saisie } from "@/components/admin/brouillon-serveur";
+import { derniereVersion } from "@/lib/actions/brouillons";
 import type { CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { classesBouton, classesChamp, Message } from "@/components/admin/ui";
@@ -80,6 +82,8 @@ export function FormulaireArticle({
   medias,
   motsClesExistants,
   campagnes,
+  versionBase,
+  brouillon,
 }: {
   article: ArticleFormulaire;
   rubriques: { id: string; nom: string; famille: string }[];
@@ -87,13 +91,22 @@ export function FormulaireArticle({
   motsClesExistants: string[];
   /** Campagnes de transition (ART-02) proposées dans les blocs « Publicité ». */
   campagnes: CampagneTransition[];
+  /** Dernière version enregistrée à l'ouverture (article existant) : base de la détection des conflits. */
+  versionBase?: string;
+  /** Brouillon automatique de ce rédacteur, différent de l'article enregistré. */
+  brouillon?: (Saisie & { majLe: string; versionBase: string | null }) | null;
 }) {
   const [modifie, setModifie] = useState(false);
   const cleCopie = `article:${article.id ?? "nouveau"}`;
+  const [base, setBase] = useState<string | null>(versionBase ?? null);
+  const champForcer = useRef<HTMLInputElement>(null);
   const { etat, onSubmit, enCours } = useFormulaire(enregistrerArticle, {
-    apresSucces: () => {
+    apresSucces: (r) => {
       effacerCopieLocale(cleCopie);
       setModifie(false);
+      setAlerte(false);
+      setComparaison(null);
+      if (r.versionBase) setBase(r.versionBase);
     },
   });
   const formulaire = useRef<HTMLFormElement>(null);
@@ -117,6 +130,64 @@ export function FormulaireArticle({
     { titre: article.titre, chapeau: article.chapeau, contenu: article.contenu },
     modifie,
   );
+  // Brouillon serveur : enregistrement automatique, brouillon retrouvé, autres rédacteurs, conflits.
+  const auto = useBrouillonServeur({ articleId: article.id, saisie, modifie, versionBase: base });
+  const [brouillonOffert, setBrouillonOffert] = useState(brouillon ?? null);
+  const [alerte, setAlerte] = useState(false);
+  const [comparaison, setComparaison] = useState<Parameters<typeof PanneauConflit>[0]["comparaison"]>(null);
+  const reprendreBrouillon = () => {
+    if (!brouillonOffert) return;
+    setTitre(brouillonOffert.titre);
+    setChapeau(brouillonOffert.chapeau);
+    setContenu(brouillonOffert.contenu);
+    // Le brouillon part de la version qu'il connaissait : un enregistrement plus récent sera signalé.
+    setBase(brouillonOffert.versionBase ?? "");
+    setVersionEditeur((v) => v + 1);
+    setModifie(true);
+    setBrouillonOffert(null);
+  };
+  const comparer = async () => {
+    if (!article.id) return;
+    const v = await derniereVersion(article.id);
+    if (v) setComparaison({ titre: v.titre, contenu: v.contenu, par: v.par, le: v.le, maSaisie: saisie });
+  };
+  const recharger = async () => {
+    if (article.id) await supprimerBrouillon(article.id);
+    effacerCopieLocale(cleCopie);
+    setModifie(false);
+    setTimeout(() => window.location.reload(), 50);
+  };
+  // « Enregistrer ma version » : renvoie le formulaire avec le même bouton, en acceptant d'écraser.
+  const conflit = etat?.conflit ?? (alerte && auto.edition.nouvelleVersion ? { par: auto.edition.nouvelleVersion.par, le: auto.edition.nouvelleVersion.le, intention: article.statut === "PUBLIE" ? "publier" : "brouillon" } : null);
+  const forcerEnregistrement = () => {
+    if (!conflit || !champForcer.current) return;
+    const bouton = formulaire.current?.querySelector<HTMLButtonElement>(`button[name="intention"][value="${conflit.intention}"]`);
+    // Le formulaire est lu au moment de l'envoi : le champ « forcer » ne vaut 1 que pour cet envoi-là.
+    champForcer.current.value = "1";
+    formulaire.current?.requestSubmit(bouton ?? undefined);
+    champForcer.current.value = "";
+  };
+  const panneauConflit = conflit && article.id && (
+    <PanneauConflit
+      message={etat?.conflit ? etat.message : `${conflit.par} a enregistré une nouvelle version depuis votre ouverture de l'article.`}
+      comparaison={comparaison}
+      onComparer={comparer}
+      onForcer={forcerEnregistrement}
+      onRecharger={recharger}
+      enCours={enCours}
+    />
+  );
+  const bandeauEdition = article.id && !conflit && (
+    <BandeauEdition
+      edition={auto.edition}
+      onComparer={() => {
+        setAlerte(true);
+        void comparer();
+      }}
+      onRecharger={recharger}
+    />
+  );
+
   const restaurerCopie = () => {
     const c = copie.restaurer();
     if (!c) return;
@@ -146,10 +217,25 @@ export function FormulaireArticle({
       <input type="hidden" name="id" value={article.id ?? ""} />
       <input type="hidden" name="contenu" value={JSON.stringify(contenu)} />
       <input type="hidden" name="imageUneUrl" value={image.url} />
+      {article.id && <input type="hidden" name="versionBase" value={base ?? ""} />}
+      <input ref={champForcer} type="hidden" name="forcer" defaultValue="" />
 
       <div className="min-w-0 space-y-5">
-        <Message etat={etat} />
-        {copie.retrouvee && <BandeauCopieLocale date={copie.retrouvee.date} onRestaurer={restaurerCopie} onIgnorer={copie.ignorer} />}
+        {!etat?.conflit && <Message etat={etat} />}
+        {panneauConflit}
+        {bandeauEdition}
+        {brouillonOffert && (
+          <BandeauBrouillon
+            date={brouillonOffert.majLe}
+            perime={(brouillonOffert.versionBase ?? "") !== (base ?? "")}
+            onReprendre={reprendreBrouillon}
+            onSupprimer={() => {
+              if (article.id) void supprimerBrouillon(article.id);
+              setBrouillonOffert(null);
+            }}
+          />
+        )}
+        {!brouillonOffert && copie.retrouvee && <BandeauCopieLocale date={copie.retrouvee.date} onRestaurer={restaurerCopie} onIgnorer={copie.ignorer} />}
         <div>
           <Libelle htmlFor="titre" requis>Titre</Libelle>
           <input
@@ -205,9 +291,16 @@ export function FormulaireArticle({
             medias={medias}
             campagnes={campagnes}
             titre={titre}
-            retour={<Message etat={etat} />}
+            retour={
+              <div className="space-y-2 empty:hidden">
+                {!etat?.conflit && <Message etat={etat} />}
+                {panneauConflit}
+                {bandeauEdition}
+              </div>
+            }
             actions={
               <>
+                <IndicateurBrouillon {...auto} className="mr-1" />
                 {!publie && (
                   <button name="intention" value="brouillon" disabled={enCours} className={classesBouton.secondaire} data-raccourci title="Ctrl+S">
                     <Save className="size-4" aria-hidden /> Enregistrer
@@ -256,6 +349,7 @@ export function FormulaireArticle({
                 <Save className="size-4" aria-hidden /> Enregistrer le brouillon
               </button>
             )}
+            <IndicateurBrouillon {...auto} />
             {article.id && (
               <a href={`/admin/articles/${article.id}/apercu`} target="_blank" className={classesBouton.secondaire}>
                 <Eye className="size-4" aria-hidden /> Aperçu (version enregistrée)

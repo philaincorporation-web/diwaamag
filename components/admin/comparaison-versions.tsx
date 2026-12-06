@@ -40,7 +40,20 @@ function Bloc({ c }: { c: Changement }) {
   );
 }
 
-export function ComparaisonVersions({ titreAvant, titreApres, avant, apres }: { titreAvant: string; titreApres: string; avant: TiptapDoc; apres: TiptapDoc }) {
+export function ComparaisonVersions({
+  titreAvant,
+  titreApres,
+  avant,
+  apres,
+  libelles = { avant: "Cette version", apres: "Actuel", resume: true },
+}: {
+  titreAvant: string;
+  titreApres: string;
+  avant: TiptapDoc;
+  apres: TiptapDoc;
+  /** Noms des deux côtés (historique : « Cette version » / « Actuel ») ; resume : explication de l'historique. */
+  libelles?: { avant: string; apres: string; resume: boolean };
+}) {
   const changements = comparer(avant, apres);
   const compte = (t: Changement["type"]) => changements.filter((c) => c.type === t).length;
   const [motsAvant, motsApres] = [nombreDeMots(avant), nombreDeMots(apres)];
@@ -73,9 +86,11 @@ export function ComparaisonVersions({ titreAvant, titreApres, avant, apres }: { 
           <li className="text-danger"><strong>{compte("retrait")}</strong> retiré{compte("retrait") > 1 ? "s" : ""} depuis</li>
           <li>{motsAvant} → <strong>{motsApres}</strong> mots</li>
         </ul>
-        <p className="mt-3 text-xs text-texte-doux">
-          En vert, ce qui a été ajouté depuis cette version ; en rouge barré, ce qui a été retiré. Restaurer remet le titre et le texte de cette version.
-        </p>
+        {libelles.resume && (
+          <p className="mt-3 text-xs text-texte-doux">
+            En vert, ce qui a été ajouté depuis cette version ; en rouge barré, ce qui a été retiré. Restaurer remet le titre et le texte de cette version.
+          </p>
+        )}
       </Carte>
 
       <Carte titre="Titre" className="mt-6">
@@ -83,15 +98,15 @@ export function ComparaisonVersions({ titreAvant, titreApres, avant, apres }: { 
           <p className="text-sm text-texte-doux">Inchangé : {titreApres}</p>
         ) : (
           <div className="space-y-1 text-sm">
-            <p><span className="text-xs uppercase tracking-[0.1em] text-texte-doux">Cette version · </span><del className="text-danger">{titreAvant}</del></p>
-            <p><span className="text-xs uppercase tracking-[0.1em] text-texte-doux">Actuel · </span><ins className="no-underline">{titreApres}</ins></p>
+            <p><span className="text-xs uppercase tracking-[0.1em] text-texte-doux">{libelles.avant} · </span><del className="text-danger">{titreAvant}</del></p>
+            <p><span className="text-xs uppercase tracking-[0.1em] text-texte-doux">{libelles.apres} · </span><ins className="no-underline">{titreApres}</ins></p>
           </div>
         )}
       </Carte>
 
       <Carte titre="Contenu" className="mt-6">
         {rien ? (
-          <p className="text-sm text-texte-doux">Aucune différence avec l&apos;article actuel.</p>
+          <p className="text-sm text-texte-doux">Aucune différence de contenu.</p>
         ) : (
           <div className="space-y-2 text-sm">
             {affichage.map((c, i) =>

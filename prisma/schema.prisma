@@ -75,6 +75,7 @@ model Admin {
   medias            Media[]
   journal           JournalActivite[]
   importsPdf        ImportPdf[]
+  brouillons        BrouillonArticle[]
   creeLe            DateTime          @default(now())
   modifieLe         DateTime          @updatedAt
 }
@@ -113,6 +114,7 @@ model Article {
   commentaires    Commentaire[]
   numeros         NumeroArticle[]
   importPdf       ImportPdf?
+  brouillons      BrouillonArticle[]
   creeLe          DateTime            @default(now())
   modifieLe       DateTime            @updatedAt
 
@@ -147,6 +149,25 @@ model ArticleVersion {
   creeLe       DateTime @default(now())
 
   @@index([articleId])
+}
+
+/// Brouillon de travail enregistré automatiquement pendant l'édition : un par article et par rédacteur.
+/// Jamais publié. Il permet de reprendre une saisie interrompue (sur n'importe quel appareil) et de savoir
+/// qu'un autre rédacteur est en train de modifier l'article. Supprimé quand le rédacteur enregistre l'article.
+model BrouillonArticle {
+  id          String   @id @default(cuid())
+  articleId   String
+  article     Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  adminId     String
+  admin       Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  titre       String
+  chapeau     String
+  contenu     Json
+  /// Dernière version de l'article quand le rédacteur l'a ouvert (détection des modifications concurrentes).
+  versionBase String?
+  majLe       DateTime @updatedAt
+
+  @@unique([articleId, adminId])
 }
 
 model Rubrique {

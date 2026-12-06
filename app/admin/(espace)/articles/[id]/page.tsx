@@ -19,9 +19,9 @@ export const instant = false;
 export const metadata: Metadata = { title: "Modifier l'article" };
 
 export default async function ModifierArticle({ params, searchParams }: PageProps<"/admin/articles/[id]">) {
-  await exigerAdmin(); // vérification d'accès (rend aussi la page dynamique)
+  const admin = await exigerAdmin(); // vérification d'accès (rend aussi la page dynamique)
   const [{ id }, { cree, restaure, import: importe }] = await Promise.all([params, searchParams]);
-  const [article, d, versions] = await Promise.all([
+  const [article, d, versions, brouillon] = await Promise.all([
     prisma.article.findUnique({
       where: { id },
       include: { motsCles: { include: { motCle: true } }, auteur: { select: { nom: true } }, traductions: { where: { langue: "en" }, select: { automatique: true } } },
@@ -33,8 +33,21 @@ export default async function ModifierArticle({ params, searchParams }: PageProp
       take: 20,
       select: { id: true, titre: true, creeLe: true, modifiePar: { select: { nom: true } } },
     }),
+    prisma.brouillonArticle.findUnique({ where: { articleId_adminId: { articleId: id, adminId: admin.id } } }),
   ]);
   if (!article) notFound();
+  // Brouillon automatique de ce rédacteur, proposé seulement s'il diffère de l'article enregistré.
+  const brouillonUtile =
+    brouillon &&
+    (brouillon.titre !== article.titre || brouillon.chapeau !== article.chapeau || JSON.stringify(brouillon.contenu) !== JSON.stringify(article.contenu))
+      ? {
+          titre: brouillon.titre,
+          chapeau: brouillon.chapeau,
+          contenu: brouillon.contenu as unknown as TiptapDoc,
+          majLe: brouillon.majLe.toISOString(),
+          versionBase: brouillon.versionBase,
+        }
+      : null;
 
   return (
     <>
@@ -93,6 +106,8 @@ export default async function ModifierArticle({ params, searchParams }: PageProp
           dateProgrammee: article.dateProgrammee?.toISOString() ?? "",
           statut: article.statut,
         }}
+        versionBase={versions[0]?.id ?? ""}
+        brouillon={brouillonUtile}
       />
       <Carte titre="Historique des versions" className="mt-8" actions={<History className="size-4 text-texte-doux" aria-hidden />}>
         <ul className="divide-y divide-ligne text-sm">
