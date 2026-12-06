@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useRef, useSyncExternalStore, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useRef, useSyncExternalStore, type FormEvent, type RefObject } from "react";
 
 const sansAbonnement = () => () => {};
 
@@ -40,4 +40,21 @@ export function useFormulaire<E extends EtatAction>(
     startTransition(() => executer(fd));
   };
   return { etat, onSubmit, enCours, ref };
+}
+
+/**
+ * Ctrl+S (Cmd+S sur Mac) envoie le formulaire avec son premier bouton marqué `data-raccourci`
+ * au lieu d'ouvrir la fenêtre « Enregistrer la page » du navigateur.
+ */
+export function useRaccourciEnregistrer(form: RefObject<HTMLFormElement | null>) {
+  useEffect(() => {
+    const clavier = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "s") return;
+      e.preventDefault();
+      const bouton = form.current?.querySelector<HTMLButtonElement>("button[data-raccourci]:not(:disabled)");
+      if (bouton) form.current?.requestSubmit(bouton);
+    };
+    document.addEventListener("keydown", clavier);
+    return () => document.removeEventListener("keydown", clavier);
+  }, [form]);
 }

@@ -2,8 +2,8 @@
 
 import { TAILLES_TITRE } from "@/lib/blocs";
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { useFormulaire, useMonte } from "@/lib/hooks";
+import { useEffect, useRef, useState } from "react";
+import { useFormulaire, useMonte, useRaccourciEnregistrer } from "@/lib/hooks";
 import { CalendarClock, Eye, Loader2, Save, Send, Star } from "lucide-react";
 import { enregistrerArticle } from "@/lib/actions/articles";
 import { slugify, type TiptapDoc } from "@/lib/content";
@@ -89,6 +89,8 @@ export function FormulaireArticle({
 }) {
   const [modifie, setModifie] = useState(false);
   const { etat, onSubmit, enCours } = useFormulaire(enregistrerArticle, { apresSucces: () => setModifie(false) });
+  const formulaire = useRef<HTMLFormElement>(null);
+  useRaccourciEnregistrer(formulaire);
   const [contenu, setContenu] = useState<TiptapDoc>(article.contenu);
   const [titre, setTitre] = useState(article.titre);
   // Le slug suit le titre tant qu'il n'a pas été modifié à la main (toujours figé pour un article existant).
@@ -110,7 +112,7 @@ export function FormulaireArticle({
   const publie = article.statut === "PUBLIE";
 
   return (
-    <form onSubmit={onSubmit} onChange={() => setModifie(true)} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <form ref={formulaire} onSubmit={onSubmit} onChange={() => setModifie(true)} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <input type="hidden" name="id" value={article.id ?? ""} />
       <input type="hidden" name="contenu" value={JSON.stringify(contenu)} />
       <input type="hidden" name="imageUneUrl" value={image.url} />
@@ -171,14 +173,15 @@ export function FormulaireArticle({
             medias={medias}
             campagnes={campagnes}
             titre={titre}
+            retour={<Message etat={etat} />}
             actions={
               <>
                 {!publie && (
-                  <button name="intention" value="brouillon" disabled={enCours} className={classesBouton.secondaire}>
+                  <button name="intention" value="brouillon" disabled={enCours} className={classesBouton.secondaire} data-raccourci title="Ctrl+S">
                     <Save className="size-4" aria-hidden /> Enregistrer
                   </button>
                 )}
-                <button name="intention" value="publier" disabled={enCours} className={classesBouton.or}>
+                <button name="intention" value="publier" disabled={enCours} className={classesBouton.or} {...(publie && { "data-raccourci": "", title: "Ctrl+S" })}>
                   {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
                   {publie ? "Mettre à jour en ligne" : "Publier"}
                 </button>
@@ -212,12 +215,12 @@ export function FormulaireArticle({
         <div className="space-y-3 border border-ligne bg-fond p-4">
           <p className="font-titre text-sm uppercase tracking-[0.14em]">Publication</p>
           <div className="grid gap-2">
-            <button name="intention" value="publier" disabled={enCours} className={classesBouton.or}>
+            <button name="intention" value="publier" disabled={enCours} className={classesBouton.or} {...(publie && { "data-raccourci": "", title: "Ctrl+S" })}>
               {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
               {publie ? "Mettre à jour en ligne" : "Publier maintenant"}
             </button>
             {!publie && (
-              <button name="intention" value="brouillon" disabled={enCours} className={classesBouton.secondaire}>
+              <button name="intention" value="brouillon" disabled={enCours} className={classesBouton.secondaire} data-raccourci title="Ctrl+S">
                 <Save className="size-4" aria-hidden /> Enregistrer le brouillon
               </button>
             )}

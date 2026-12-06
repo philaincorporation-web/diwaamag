@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Languages, Loader2, Save, Sparkles } from "lucide-react";
 import { enregistrerTraduction, proposerTraductionAuto } from "@/lib/actions/traductions";
-import { useFormulaire } from "@/lib/hooks";
+import { useFormulaire, useRaccourciEnregistrer } from "@/lib/hooks";
 import type { TiptapDoc } from "@/lib/content";
 import { EditeurRiche } from "@/components/admin/editeur-riche";
 import type { MediaLeger } from "@/components/admin/mediatheque";
@@ -34,6 +34,8 @@ export function FormulaireTraduction({
   const [infoAuto, setInfoAuto] = useState<{ ok: boolean; message: string } | null>(null);
   const [traductionEnCours, demarrer] = useTransition();
   const { etat, onSubmit, enCours } = useFormulaire(enregistrerTraduction);
+  const formulaire = useRef<HTMLFormElement>(null);
+  useRaccourciEnregistrer(formulaire);
   const e = etat?.erreurs ?? {};
 
   const traduireAuto = () =>
@@ -50,7 +52,7 @@ export function FormulaireTraduction({
     });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form ref={formulaire} onSubmit={onSubmit} className="space-y-5">
       <input type="hidden" name="articleId" value={articleId} />
       <input type="hidden" name="contenu" value={JSON.stringify(contenu)} />
       <Message etat={etat} />
@@ -88,8 +90,9 @@ export function FormulaireTraduction({
           campagnes={campagnes}
           onChange={setContenu}
           titre={titre}
+          retour={<Message etat={etat} />}
           actions={
-            <button disabled={enCours} className={classesBouton.or}>
+            <button disabled={enCours} className={classesBouton.or} data-raccourci title="Ctrl+S">
               {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} Enregistrer
             </button>
           }
@@ -99,7 +102,7 @@ export function FormulaireTraduction({
         <input type="checkbox" name="relue" checked={relue} onChange={(ev) => setRelue(ev.target.checked)} className="size-4 accent-[var(--or)]" />
         Traduction relue par la rédaction (sinon, le site indique aux lecteurs qu&apos;il s&apos;agit d&apos;une traduction automatique)
       </label>
-      <button disabled={enCours} className={classesBouton.or}>
+      <button disabled={enCours} className={classesBouton.or} data-raccourci title="Ctrl+S">
         {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} Enregistrer la version anglaise
       </button>
     </form>

@@ -469,6 +469,7 @@ export function EditeurRiche({
   campagnes,
   titre,
   actions,
+  retour,
 }: {
   initial: TiptapDoc;
   onChange: (doc: TiptapDoc) => void;
@@ -479,6 +480,8 @@ export function EditeurRiche({
   titre?: string;
   /** Boutons du formulaire (enregistrer, publier) repris dans la barre du plein écran. */
   actions?: React.ReactNode;
+  /** Message du dernier enregistrement, affiché sous la barre du plein écran (le formulaire est masqué derrière). */
+  retour?: React.ReactNode;
 }) {
   const pubs = campagnes !== undefined;
   const [apercu, setApercu] = useState<Apercu>("ordinateur");
@@ -642,6 +645,7 @@ export function EditeurRiche({
           </button>
         </div>
       )}
+      {pleinEcran && retour}
       <div className={cn(pleinEcran && "flex min-h-0 flex-1")}>
         {pleinEcran && editor && (
           <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-ligne bg-fond md:block" aria-label="Ajouter un élément">
