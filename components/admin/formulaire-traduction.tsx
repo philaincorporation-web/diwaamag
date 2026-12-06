@@ -81,7 +81,19 @@ export function FormulaireTraduction({
       </div>
       <div lang="en">
         <p className="mb-1 text-sm font-semibold">Body (English)</p>
-        <EditeurRiche key={versionEditeur} initial={contenu} medias={medias} campagnes={campagnes} onChange={setContenu} />
+        <EditeurRiche
+          key={versionEditeur}
+          initial={contenu}
+          medias={medias}
+          campagnes={campagnes}
+          onChange={setContenu}
+          titre={titre}
+          actions={
+            <button disabled={enCours} className={classesBouton.or}>
+              {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} Enregistrer
+            </button>
+          }
+        />
       </div>
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" name="relue" checked={relue} onChange={(ev) => setRelue(ev.target.checked)} className="size-4 accent-[var(--or)]" />
