@@ -21,7 +21,7 @@ export async function donneesEditeur() {
     prisma.media.findMany({
       orderBy: { creeLe: "desc" },
       take: 120,
-      select: { id: true, url: true, type: true, texteAlternatif: true, legende: true },
+      select: { id: true, url: true, type: true, texteAlternatif: true, legende: true, pointFocal: true },
     }),
     prisma.motCle.findMany({ orderBy: { nom: "asc" }, select: { nom: true } }),
     campagnesTransition(),

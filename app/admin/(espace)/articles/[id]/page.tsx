@@ -97,6 +97,7 @@ export default async function ModifierArticle({ params, searchParams }: PageProp
           motsCles: article.motsCles.map((m) => m.motCle.nom).join(", "),
           imageUneUrl: article.imageUneUrl ?? "",
           imageUneAlt: article.imageUneAlt ?? "",
+          imageUnePoint: article.imageUnePoint ?? "",
           videoUrl: article.videoUrl ?? "",
           partenaire: article.partenaire ?? "",
           tailleTitre: article.tailleTitre ?? "normale",

@@ -9,6 +9,12 @@ import { RecetteSchema, type Recette } from "@/lib/image-studio/recette";
 import { appliquerRecette, ErreurImage, vignetteApercu } from "@/lib/image-studio/traitement";
 import { lireOriginal } from "@/lib/image-studio/source";
 import { stockerImage } from "@/lib/image-studio/stockage";
+import { ecrirePointFocal, lirePointFocal } from "@/lib/point-focal";
+
+const point = (v: string | null) => {
+  const p = lirePointFocal(v);
+  return p ? ecrirePointFocal(p) : null;
+};
 
 type Resultat<T> = ({ ok: true } & T) | { ok: false; message: string };
 
@@ -59,6 +65,7 @@ const MetaSchema = z.object({
   credit: z.string().trim().max(300),
   source: z.string().trim().max(500),
   droits: z.string().trim().max(500),
+  pointFocal: z.string().nullable(),
 });
 export type MetaVersion = z.infer<typeof MetaSchema>;
 
@@ -89,6 +96,7 @@ export async function enregistrerVersion(mediaId: string, recette: unknown, meta
         format: rendu.format,
         parentId,
         recette: media.parentId ? { ...rec, depuis: media.id } : rec,
+        pointFocal: point(m.data.pointFocal),
         ajouteParId: admin.id,
       },
     });
@@ -97,4 +105,16 @@ export async function enregistrerVersion(mediaId: string, recette: unknown, meta
   } catch (e) {
     return echec(e);
   }
+}
+
+/** Point focal d'une image existante, sans nouvelle version (le fichier ne change pas). Les articles qui l'utilisent
+ *  déjà gardent leur propre réglage ; il sera repris par les prochains choix de cette image. */
+export async function enregistrerPointFocal(mediaId: string, valeur: string | null): Promise<{ ok: boolean; message: string }> {
+  const admin = await exigerAdmin();
+  const media = await prisma.media.findUnique({ where: { id: mediaId }, select: { type: true } });
+  if (!media || media.type !== "IMAGE") return { ok: false, message: "Image introuvable." };
+  const pointFocal = point(valeur);
+  await prisma.media.update({ where: { id: mediaId }, data: { pointFocal } });
+  await journaliser(admin.id, "MODIFICATION", "Media", mediaId, { pointFocal });
+  return { ok: true, message: pointFocal ? "Point focal enregistré." : "Point focal retiré." };
 }

@@ -7,7 +7,7 @@ import { classesBouton, classesChamp } from "@/components/admin/ui";
 import { cn } from "@/lib/cn";
 import { imageOptimisable } from "@/lib/images";
 
-export type MediaLeger = { id: string; url: string; type: "IMAGE" | "VIDEO" | "PDF"; texteAlternatif: string; legende: string | null };
+export type MediaLeger = { id: string; url: string; type: "IMAGE" | "VIDEO" | "PDF"; texteAlternatif: string; legende: string | null; pointFocal?: string | null };
 
 /** Formulaire de téléversement (texte alternatif obligatoire pour les images). */
 export function Televersement({ onTermine, accept = "image/*,video/mp4,video/webm,application/pdf" }: { onTermine: (m: MediaLeger) => void; accept?: string }) {

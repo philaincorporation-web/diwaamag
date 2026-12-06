@@ -18,6 +18,8 @@ export type CommandesRecadreur = {
   ratio: (r: number | null) => void;
   /** Ratio de l'image entière dans son orientation actuelle. */
   ratioOriginal: () => number | null;
+  /** Résultat du cadrage (rotation, miroirs, recadrage), réduit, pour les aperçus du navigateur. */
+  rendu: () => Promise<Blob | null>;
 };
 
 const arrondi = (n: number) => Math.round(n * 1e5) / 1e5;
@@ -145,6 +147,16 @@ export function Recadreur({
           cropper?.setAspectRatio(ratioCourant);
           signaler();
         },
+        rendu: () =>
+          new Promise<Blob | null>((ok) => {
+            try {
+              const c = cropper?.getCroppedCanvas({ maxWidth: 1200, maxHeight: 1200, imageSmoothingQuality: "high" });
+              if (!c) return ok(null);
+              c.toBlob((b) => ok(b), "image/webp", 0.85);
+            } catch {
+              ok(null); // image d'un autre domaine sans autorisation CORS : pas d'aperçu local
+            }
+          }),
         ratioOriginal: () => {
           if (!cropper) return null;
           const img = cropper.getImageData();
@@ -163,7 +175,7 @@ export function Recadreur({
   return (
     <div className="studio-zone h-full w-full" style={filtre ? ({ "--filtre-studio": `url(#${filtre})` } as React.CSSProperties) : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element -- Cropper.js travaille sur un <img> natif */}
-      <img ref={image} src={src} alt={alt} className="block max-w-full" />
+      <img ref={image} src={src} alt={alt} crossOrigin="anonymous" className="block max-w-full" />
     </div>
   );
 }

@@ -6,7 +6,8 @@ import Link from "next/link";
 import {
   ArrowLeft, Check, Eye, FlipHorizontal2, FlipVertical2, Loader2, Redo2, RotateCcw, RotateCw, Undo2, ZoomIn, ZoomOut,
 } from "lucide-react";
-import { apercuExact, enregistrerVersion, type MetaVersion } from "@/lib/actions/image-studio";
+import { apercuExact, enregistrerPointFocal, enregistrerVersion, type MetaVersion } from "@/lib/actions/image-studio";
+import { ApercusCadres, ChoixPointFocal } from "@/components/admin/point-focal";
 import {
   FORMATS_EXPORT, LARGEURS_MAX, RATIOS, RECETTE_VIDE, normaliserRotation, valeursFeColorMatrix, couleursNeutres,
   type Recette, type Reglages,
@@ -26,6 +27,7 @@ export type MediaStudio = {
   largeur: number | null;
   hauteur: number | null;
   poids: number | null;
+  pointFocal: string | null;
   original: { id: string; alt: string } | null;
 };
 
@@ -80,7 +82,7 @@ function useHistorique(initiale: Recette) {
 const octets = (n: number | null | undefined) =>
   n == null ? "—" : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`;
 
-type Onglet = "recadrer" | "couleurs" | "export" | "infos";
+type Onglet = "recadrer" | "couleurs" | "ecrans" | "export" | "infos";
 type Exact = { src: string; largeur: number; hauteur: number; poids: number; format: string; poidsOriginal: number; pour: string };
 
 export function Studio({ media }: { media: MediaStudio }) {
@@ -97,7 +99,11 @@ export function Studio({ media }: { media: MediaStudio }) {
   const [enregistre, setEnregistre] = useState<{ id: string; url: string } | null>(null);
   const [calcul, demarrerCalcul] = useTransition();
   const [sauvegarde, demarrerSauvegarde] = useTransition();
-  const [meta, setMeta] = useState<MetaVersion>({ alt: media.alt, legende: media.legende, credit: media.credit, source: media.source, droits: media.droits });
+  const [meta, setMeta] = useState<MetaVersion>({ alt: media.alt, legende: media.legende, credit: media.credit, source: media.source, droits: media.droits, pointFocal: media.pointFocal });
+  // Onglet Écrans : résultat du cadrage calculé dans le navigateur (adresse blob), régénéré quand la géométrie change.
+  const [resultat, setResultat] = useState<string | null>(null);
+  const [pointEnregistre, setPointEnregistre] = useState(media.pointFocal);
+  const [pointEnCours, demarrerPoint] = useTransition();
   const filtreId = `filtre-studio-${useId().replace(/[^a-zA-Z0-9-]/g, "")}`;
   const modifie = !egales(recette, RECETTE_VIDE) && !enregistre;
   const cleRecette = JSON.stringify(recette);
@@ -175,7 +181,27 @@ export function Studio({ media }: { media: MediaStudio }) {
 
   const quart = Math.round(recette.rotation / 90) * 90;
   const fin = Math.round((recette.rotation - quart) * 10) / 10;
+  const cleGeometrie = JSON.stringify([recette.rotation, recette.retournementH, recette.retournementV, recette.recadrage]);
+  useEffect(() => {
+    if (onglet !== "ecrans" || !pret) return;
+    let annule = false;
+    const minuteur = setTimeout(async () => {
+      const blob = await commandes.current?.rendu();
+      if (annule) return;
+      const url = blob ? URL.createObjectURL(blob) : null;
+      setResultat((precedent) => {
+        if (precedent) URL.revokeObjectURL(precedent);
+        return url;
+      });
+    }, 250);
+    return () => {
+      annule = true;
+      clearTimeout(minuteur);
+    };
+  }, [onglet, pret, cleGeometrie]);
+
   const filtreActif = !avant && !couleursNeutres(recette.reglages);
+  const sansRetouche = egales(recette, RECETTE_VIDE);
 
   return (
     <div className="flex min-h-dvh flex-col bg-noir text-white lg:h-dvh">
@@ -259,11 +285,12 @@ export function Studio({ media }: { media: MediaStudio }) {
 
         {/* Panneau de réglages */}
         <aside className="flex w-full flex-col border-white/10 bg-noir lg:w-[22rem] lg:border-l">
-          <div role="tablist" className="grid grid-cols-4 border-b border-white/10 text-xs font-semibold uppercase tracking-wider">
+          <div role="tablist" className="grid grid-cols-5 border-b border-white/10 text-[11px] font-semibold uppercase tracking-wide">
             {(
               [
                 ["recadrer", "Cadrage"],
                 ["couleurs", "Réglages"],
+                ["ecrans", "Écrans"],
                 ["export", "Export"],
                 ["infos", "Infos"],
               ] as const
@@ -321,6 +348,46 @@ export function Studio({ media }: { media: MediaStudio }) {
                 <Curseur libelle="Netteté" min={0} max={100} valeur={recette.reglages.nettete} onChange={(v) => reglage("nettete", v)} />
                 {recette.reglages.nettete > 0 && <p className="text-xs text-white/50">La netteté n&apos;est visible que dans l&apos;aperçu exact (onglet Export).</p>}
               </Groupe>
+            )}
+
+            {onglet === "ecrans" && (
+              <>
+                <Groupe titre="Point focal">
+                  <ChoixPointFocal
+                    sombre
+                    src={resultat ?? media.apercuUrl}
+                    alt="Résultat du cadrage"
+                    valeur={meta.pointFocal}
+                    filtre={filtreActif ? `url(#${filtreId})` : undefined}
+                    onChange={(v) => setMeta((m) => ({ ...m, pointFocal: v }))}
+                  />
+                  {sansRetouche ? (
+                    <button
+                      type="button"
+                      className={`${classesBouton.secondaire} w-full border-white/20 bg-transparent text-white hover:border-or`}
+                      disabled={pointEnCours || meta.pointFocal === pointEnregistre}
+                      onClick={() =>
+                        demarrerPoint(async () => {
+                          const r = await enregistrerPointFocal(media.id, meta.pointFocal);
+                          setMessage({ ok: r.ok, texte: r.message });
+                          if (r.ok) setPointEnregistre(meta.pointFocal);
+                        })
+                      }
+                    >
+                      {pointEnCours && <Loader2 className="size-4 animate-spin" aria-hidden />} Enregistrer le point focal sur cette image
+                    </button>
+                  ) : (
+                    <p className="text-xs text-white/50">Le point focal sera enregistré avec la nouvelle version. Choisissez-le après le cadrage.</p>
+                  )}
+                </Groupe>
+                <Groupe titre="Sur les écrans du site">
+                  <ApercusCadres sombre src={resultat ?? media.apercuUrl} point={meta.pointFocal} filtre={filtreActif ? `url(#${filtreId})` : undefined} />
+                  <p className="text-xs text-white/50">
+                    Chaque cadre recadre l&apos;image automatiquement en gardant le point focal visible. Les articles reprennent le point focal
+                    quand l&apos;image est choisie comme image de Une.
+                  </p>
+                </Groupe>
+              </>
             )}
 
             {onglet === "export" && (

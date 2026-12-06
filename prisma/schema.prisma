@@ -91,6 +91,8 @@ model Article {
   contenu         Json
   imageUneUrl     String?
   imageUneAlt     String?
+  /// Point focal de l'image de Une « x,y » (pourcentages), copié du média puis réglable dans l'article.
+  imageUnePoint   String?
   videoUrl        String?
   type            TypeContenu         @default(ACTUALITE)
   statut          StatutArticle       @default(BROUILLON)
@@ -253,6 +255,8 @@ model Media {
   parent          Media?    @relation("VersionsMedia", fields: [parentId], references: [id], onDelete: SetNull)
   versions        Media[]   @relation("VersionsMedia")
   recette         Json?
+  /// Point focal « x,y » (pourcentages) : partie gardée visible quand le site recadre l'image.
+  pointFocal      String?
   ajouteParId     String
   ajoutePar       Admin     @relation(fields: [ajouteParId], references: [id])
   creeLe          DateTime  @default(now())

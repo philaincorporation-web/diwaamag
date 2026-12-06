@@ -35,6 +35,7 @@ function selection(lang: Langue) {
     chapeau: true,
     imageUneUrl: true,
     imageUneAlt: true,
+    imageUnePoint: true,
     type: true,
     datePublication: true,
     dateMiseAJour: true,

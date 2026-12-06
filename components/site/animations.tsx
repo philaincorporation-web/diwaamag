@@ -10,6 +10,7 @@ import { useValeurNavigateur } from "@/lib/hooks";
 import { useLangue } from "@/components/i18n/contexte";
 import { lien } from "@/lib/i18n";
 import { imageOptimisable } from "@/lib/images";
+import { positionFocale } from "@/lib/point-focal";
 import logoBlanc from "@/public/images/DIWA_MAG_LOGO_Blanc.png";
 
 /**
@@ -111,6 +112,7 @@ type Diapo = {
   chapeau: string;
   imageUneUrl: string | null;
   imageUneAlt: string | null;
+  imageUnePoint: string | null;
   rubrique: { nom: string; slug: string };
   auteur: string;
   date: string;
@@ -154,7 +156,7 @@ export function CarrouselUne({ diapos }: { diapos: Diapo[] }) {
           transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
         >
           {d.imageUneUrl && (
-            <Image src={d.imageUneUrl} unoptimized={!imageOptimisable(d.imageUneUrl)} alt={d.imageUneAlt || d.titre} fill preload={index === 0} sizes="(min-width: 1024px) 66vw, 100vw" className="object-cover object-top" />
+            <Image src={d.imageUneUrl} unoptimized={!imageOptimisable(d.imageUneUrl)} alt={d.imageUneAlt || d.titre} fill preload={index === 0} sizes="(min-width: 1024px) 66vw, 100vw" className="object-cover" style={{ objectPosition: positionFocale(d.imageUnePoint) }} />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/5" />
         </motion.div>

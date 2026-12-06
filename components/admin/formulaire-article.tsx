@@ -1,7 +1,6 @@
 "use client";
 
 import { TAILLES_TITRE } from "@/lib/blocs";
-import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormulaire, useMonte, useRaccourciEnregistrer } from "@/lib/hooks";
 import { CalendarClock, Eye, Loader2, Save, Send, Star } from "lucide-react";
@@ -15,7 +14,7 @@ import type { CampagneTransition } from "@/components/admin/encart-pub-editeur";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { classesBouton, classesChamp, Message } from "@/components/admin/ui";
 import { cn } from "@/lib/cn";
-import { imageOptimisable } from "@/lib/images";
+import { ApercusCadres, ChoixPointFocal } from "@/components/admin/point-focal";
 
 export type ArticleFormulaire = {
   id?: string;
@@ -28,6 +27,7 @@ export type ArticleFormulaire = {
   motsCles: string;
   imageUneUrl: string;
   imageUneAlt: string;
+  imageUnePoint: string;
   videoUrl: string;
   partenaire: string;
   tailleTitre: string;
@@ -116,7 +116,8 @@ export function FormulaireArticle({
   // Le slug suit le titre tant qu'il n'a pas été modifié à la main (toujours figé pour un article existant).
   const [slugManuel, setSlugManuel] = useState<string | null>(article.id ? article.slug : null);
   const slug = slugManuel ?? slugify(titre);
-  const [image, setImage] = useState({ url: article.imageUneUrl, alt: article.imageUneAlt });
+  const [image, setImage] = useState({ url: article.imageUneUrl, alt: article.imageUneAlt, point: article.imageUnePoint });
+  const mediaUne = image.url ? medias.find((m) => m.url === image.url) : undefined;
   const [chapeau, setChapeau] = useState(article.chapeau);
   const [type, setType] = useState(article.type);
   const e = etat?.erreurs ?? {};
@@ -217,6 +218,7 @@ export function FormulaireArticle({
       <input type="hidden" name="id" value={article.id ?? ""} />
       <input type="hidden" name="contenu" value={JSON.stringify(contenu)} />
       <input type="hidden" name="imageUneUrl" value={image.url} />
+      <input type="hidden" name="imageUnePoint" value={image.point} />
       {article.id && <input type="hidden" name="versionBase" value={base ?? ""} />}
       <input ref={champForcer} type="hidden" name="forcer" defaultValue="" />
 
@@ -420,9 +422,23 @@ export function FormulaireArticle({
         <div className="space-y-3 border border-ligne bg-fond p-4">
           <p className="text-sm font-semibold">Image de Une <span className="text-danger" aria-hidden>*</span></p>
           {image.url ? (
-            <div className="relative aspect-[16/10] overflow-hidden bg-fond-2">
-              <Image src={image.url} unoptimized={!imageOptimisable(image.url)} alt={image.alt || "Aperçu de l'image de Une"} fill sizes="320px" className="object-cover object-top" />
-            </div>
+            <>
+              <ChoixPointFocal
+                src={image.url}
+                alt={image.alt || "Aperçu de l'image de Une"}
+                valeur={image.point || null}
+                onChange={(v) => {
+                  setImage((i) => ({ ...i, point: v ?? "" }));
+                  setModifie(true);
+                }}
+              />
+              <details className="group">
+                <summary className="cursor-pointer text-xs font-semibold text-or-fonce">Aperçu sur les écrans du site</summary>
+                <div className="mt-3">
+                  <ApercusCadres src={image.url} point={image.point || null} />
+                </div>
+              </details>
+            </>
           ) : (
             <div className="grid aspect-[16/10] place-items-center bg-fond-2 text-xs text-texte-doux">Aucune image</div>
           )}
@@ -431,14 +447,19 @@ export function FormulaireArticle({
               medias={medias}
               libelle={image.url ? "Changer" : "Choisir"}
               onChoisir={(m) => {
-                setImage({ url: m.url, alt: m.texteAlternatif });
+                setImage({ url: m.url, alt: m.texteAlternatif, point: m.pointFocal ?? "" });
                 setModifie(true);
               }}
             />
             {image.url && (
-              <button type="button" onClick={() => setImage({ url: "", alt: "" })} className={classesBouton.lien}>
+              <button type="button" onClick={() => setImage({ url: "", alt: "", point: "" })} className={classesBouton.lien}>
                 Retirer
               </button>
+            )}
+            {mediaUne && (
+              <a href={`/admin/studio/${mediaUne.id}`} target="_blank" rel="noopener" className={classesBouton.lien} title="Ouvre le studio dans un nouvel onglet : l'article en cours n'est pas quitté">
+                Retoucher
+              </a>
             )}
           </div>
           <Erreur texte={e.imageUneUrl} />

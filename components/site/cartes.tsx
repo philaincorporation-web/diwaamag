@@ -6,6 +6,7 @@ import type { CarteArticle } from "@/lib/data";
 import { dico, formatDate, lien, type Langue } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { imageOptimisable } from "@/lib/images";
+import { positionFocale } from "@/lib/point-focal";
 import logoBlanc from "@/public/images/DIWA_MAG_LOGO_Blanc.png";
 
 type Rubrique = CarteArticle["rubrique"];
@@ -75,7 +76,8 @@ function Visuel({ article, sizes, className, prioritaire, lang }: { article: Car
           fill
           sizes={sizes}
           preload={prioritaire}
-          className="object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
+          style={{ objectPosition: positionFocale(article.imageUnePoint) }}
+          className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         />
       ) : (
         <div className="absolute inset-0 grid place-items-center bg-noir">

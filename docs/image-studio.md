@@ -115,3 +115,25 @@ Uniquement des ajouts à `Media`, tous facultatifs. Les médias existants resten
 **Géométrie.** Le recadrage est exprimé en fractions du cadre de l'image tournée. Il ne dépend donc pas de la taille de l'image de travail : Cloudinary livre au navigateur une copie réduite à 2 000 px, et le serveur applique la même recette à l'original en pleine définition.
 
 **Versions.** Une version d'une version reste rattachée à l'original d'origine (`parentId`), avec dans sa recette la version de départ (`depuis`). Supprimer l'original ne supprime pas ses versions (`ON DELETE SET NULL`). Aucune adresse d'article n'est modifiée.
+
+## 7. Phase 2, premier volet : point focal et aperçus par écran (6 décembre 2026)
+
+**Le problème.** Le site recadre automatiquement chaque image selon son cadre : Une (≈ 1,58:1 sur ordinateur,
+≈ 1:1 sur téléphone), page article (16:9), cartes (16:10 et 4:3), partage sur les réseaux (1,91:1). Jusqu'ici il
+gardait toujours le **haut** de l'image (`object-top`) : un sujet placé sur le côté pouvait être coupé sur certains écrans.
+
+**La solution.** Un **point focal** (« x,y » en pourcentages) indique la partie à garder visible. Le site l'applique
+avec `object-fit: cover` + `object-position` : le point reste toujours dans le cadre, et il est centré dès que le
+recadrage le permet. Sans point focal, le comportement historique (haut de l'image) est conservé.
+
+| Élément | Où |
+|---|---|
+| Format, lecture stricte, position CSS, cadres du site | `lib/point-focal.ts` (+ tests) |
+| Migration additive : `Media.pointFocal`, `Article.imageUnePoint` | `prisma/migrations/20261206180000_point_focal` |
+| Choix du point (clic, glisser, flèches) et aperçus des 6 cadres | `components/admin/point-focal.tsx` |
+| Studio : onglet **Écrans** (sur le résultat du cadrage, couleurs comprises) ; enregistré avec la nouvelle version, ou seul sur l'image si elle n'est pas retouchée | `components/admin/image-studio/studio.tsx`, action `enregistrerPointFocal` |
+| Article : point de la Une copié du média choisi, réglable sur place, aperçu sur les écrans, lien « Retoucher » (nouvel onglet) | `components/admin/formulaire-article.tsx` |
+| Site : cartes, carrousel de Une, page article | `components/site/cartes.tsx`, `components/site/animations.tsx`, `app/[lang]/article/[slug]/page.tsx` |
+
+Le point focal d'un article est une **copie** : changer celui d'un média ne modifie pas les articles déjà publiés.
+Les blocs image du corps de l'article gardent leurs réglages actuels (centre, haut, bas, gauche, droite).

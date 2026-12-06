@@ -63,6 +63,7 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
                 chapeau: a.chapeau,
                 imageUneUrl: a.imageUneUrl,
                 imageUneAlt: a.imageUneAlt,
+                imageUnePoint: a.imageUnePoint,
                 rubrique: { nom: a.rubrique.nom, slug: a.rubrique.slug },
                 auteur: a.auteur.nom,
                 date: formatDate(lang, a.datePublication),

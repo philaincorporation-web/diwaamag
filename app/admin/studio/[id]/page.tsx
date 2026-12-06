@@ -50,6 +50,7 @@ async function Contenu({ params }: { params: PageProps<"/admin/studio/[id]">["pa
         largeur: m.largeur,
         hauteur: m.hauteur,
         poids: m.poids,
+        pointFocal: m.pointFocal,
         original: m.parent ? { id: m.parent.id, alt: m.parent.texteAlternatif } : null,
       }}
     />

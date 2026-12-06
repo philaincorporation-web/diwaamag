@@ -13,6 +13,7 @@ import { slugify, tempsDeLecture, type TiptapDoc } from "@/lib/content";
 import { notifierNouvelArticle } from "@/lib/services";
 import { traductionAutoDisponible, traduireArticle } from "@/lib/traduction";
 import type { Prisma, StatutArticle } from "@/lib/generated/prisma/client";
+import { ecrirePointFocal, lirePointFocal } from "@/lib/point-focal";
 
 export type EtatArticle = {
   ok: boolean;
@@ -35,6 +36,7 @@ const schema = z.object({
   motsCles: z.string().default(""),
   imageUneUrl: z.string().trim().max(1000).optional().transform((v) => v || null),
   imageUneAlt: z.string().trim().max(300).optional().transform((v) => v || null),
+  imageUnePoint: z.string().optional().transform((v) => { const p = lirePointFocal(v); return p ? ecrirePointFocal(p) : null; }),
   videoUrl: z.string().trim().max(1000).optional().transform((v) => v || null),
   partenaire: z.string().trim().max(120).optional().transform((v) => v || null),
   tailleTitre: z
@@ -148,6 +150,7 @@ export async function enregistrerArticle(_: EtatArticle, formData: FormData): Pr
     statut,
     imageUneUrl: d.imageUneUrl,
     imageUneAlt: d.imageUneAlt,
+    imageUnePoint: d.imageUnePoint,
     videoUrl: d.videoUrl,
     partenaire: d.partenaire,
     tailleTitre: d.tailleTitre,

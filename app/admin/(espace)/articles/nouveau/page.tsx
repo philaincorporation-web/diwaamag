@@ -89,6 +89,7 @@ export default async function NouvelArticle({ searchParams }: { searchParams: Pr
           motsCles: "",
           imageUneUrl: "",
           imageUneAlt: "",
+          imageUnePoint: "",
           videoUrl: "",
           partenaire: "",
           tailleTitre: "normale",
