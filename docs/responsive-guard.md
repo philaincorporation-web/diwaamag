@@ -115,12 +115,20 @@ Une seule : `@playwright/test` (licence Apache 2.0, développement uniquement, r
 | prisma/migrations/20261207120000_responsive_guard | Tables ExceptionResponsive et ControleResponsive (additive) |
 | tests/responsive-guard/ | Règles, bilan, exceptions, dimensions (Vitest) |
 
-### Premier défaut trouvé par le contrôle (pas encore corrigé)
+### Premier défaut trouvé par le contrôle (corrigé le 7 décembre 2026)
 
-Il concerne l'en-tête du site (components/site/en-tete.tsx) :
+Le défaut concernait l'en-tête du site (components/site/en-tete.tsx) :
 
-- **Entre 1024 et environ 1100 px**, le menu principal mesure 1 097 px pour 1 009 px disponibles. Les dernières rubriques, « Plus » et les boutons thème et recherche sortent de l'écran : la page défile sur le côté.
-- **Jusqu'à 1280 px**, le sous-menu « Plus » (caché tant qu'il n'est pas ouvert) dépasse de 3 px à droite.
+- **Entre 1024 et environ 1100 px**, le menu principal débordait. Les dernières rubriques, « Plus » et les boutons thème et recherche sortaient de l'écran, et la page défilait sur le côté.
+- **Jusqu'à 1280 px**, le sous-menu « Plus », caché tant qu'il n'est pas ouvert, dépassait de 3 px à droite.
+
+La correction est la suivante :
+
+- **Entre 1024 et 1279 px**, les liens du menu sont un peu plus serrés (13 px au lieu de 15 px, espacement réduit), et la 2e rubrique thématique passe dans « Plus ».
+- **Le sous-menu « Plus »** s'ouvre vers la gauche.
+- **À partir de 1280 px**, l'en-tête est inchangé (captures avant et après comparées à 1280 et 1440 px).
+
+Résultat mesuré : la page ne déborde plus à 1024, 1100, 1180, 1279 et 1280 px, que le menu soit normal ou compact (après défilement).
 
 ### Retour arrière
 

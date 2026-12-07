@@ -137,13 +137,20 @@ export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTe
             {geo.map((r) => (
               <LienNav key={r.slug} href={L(`/rubrique/${r.slug}`)} actif={actif(`/rubrique/${r.slug}`)}>{r.nom}</LienNav>
             ))}
-            {themes.slice(0, compact ? 1 : 2).map((r) => (
-              <LienNav key={r.slug} href={L(`/rubrique/${r.slug}`)} actif={actif(`/rubrique/${r.slug}`)}>{r.nom}</LienNav>
+            {/* Entre 1024 et 1279 px, la 2e rubrique thématique passe dans « Plus » : le menu tient dans l'écran. */}
+            {themes.slice(0, compact ? 1 : 2).map((r, i) => (
+              <LienNav key={r.slug} href={L(`/rubrique/${r.slug}`)} actif={actif(`/rubrique/${r.slug}`)} className={i === 1 ? "hidden xl:flex" : undefined}>{r.nom}</LienNav>
             ))}
             <LienNav href={L("/veille")} actif={actif("/veille")}>{t.veilleMedia}</LienNav>
             <li className="group relative flex">
-              <button type="button" className="flex items-center px-3 font-titre text-[15px] uppercase tracking-[0.08em] hover:text-or">{t.plus}</button>
-              <ul className="invisible absolute left-0 top-full min-w-56 translate-y-2 bg-fond py-2 text-encre opacity-0 shadow-xl transition-all group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+              <button type="button" className={cn("flex items-center hover:text-or", CLASSES_LIEN_NAV)}>{t.plus}</button>
+              {/* Ouvert vers la gauche : « Plus » est le dernier lien, le menu ne dépasse pas de l'écran. */}
+              <ul className="invisible absolute right-0 top-full min-w-56 translate-y-2 bg-fond py-2 text-encre opacity-0 shadow-xl transition-all group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+                {!compact && themes[1] && (
+                  <li className="xl:hidden">
+                    <Link href={L(`/rubrique/${themes[1].slug}`)} className="block px-4 py-2 text-sm font-medium hover:bg-fond-2 hover:text-or-fonce">{themes[1].nom}</Link>
+                  </li>
+                )}
                 {themes.slice(compact ? 1 : 2).map((r) => (
                   <li key={r.slug}>
                     <Link href={L(`/rubrique/${r.slug}`)} className="block px-4 py-2 text-sm font-medium hover:bg-fond-2 hover:text-or-fonce">{r.nom}</Link>
@@ -213,17 +220,20 @@ export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTe
   );
 }
 
-function LienNav({ href, actif, children }: { href: string; actif: boolean; children: React.ReactNode }) {
+/** Liens du menu principal : plus serrés entre 1024 et 1279 px (DIWAA RESPONSIVE GUARD, menu qui débordait). */
+const CLASSES_LIEN_NAV = "px-2 font-titre text-[13px] uppercase tracking-[0.05em] xl:px-3 xl:text-[15px] xl:tracking-[0.08em]";
+
+function LienNav({ href, actif, children, className }: { href: string; actif: boolean; children: React.ReactNode; className?: string }) {
   return (
-    <li className="relative flex">
+    <li className={cn("relative flex", className)}>
       <Link
         href={href}
         aria-current={actif ? "page" : undefined}
-        className={cn("flex items-center whitespace-nowrap px-3 font-titre text-[15px] uppercase tracking-[0.08em] transition-colors hover:text-or", actif && "text-or")}
+        className={cn("flex items-center whitespace-nowrap transition-colors hover:text-or", CLASSES_LIEN_NAV, actif && "text-or")}
       >
         {children}
       </Link>
-      {actif && <motion.span layoutId="nav-actif" className="absolute inset-x-3 bottom-0 h-[3px] bg-or" />}
+      {actif && <motion.span layoutId="nav-actif" className="absolute inset-x-2 bottom-0 h-[3px] bg-or xl:inset-x-3" />}
     </li>
   );
 }
