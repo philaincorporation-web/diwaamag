@@ -1,0 +1,90 @@
+// En-tête d'un article (rubrique, titre, chapeau, signature, image de Une ou vidéo).
+// Commun à la page publique et à l'aperçu du contrôle multi-écrans : ce que la rédaction contrôle est
+// exactement ce que le lecteur voit (DIWAA RESPONSIVE GUARD).
+import Image from "next/image";
+import Link from "next/link";
+import type { ComponentProps } from "react";
+import { CalendarClock, Clock, RefreshCw } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { classesTitre } from "@/lib/blocs";
+import { dico, formatDate, lien, type Langue } from "@/lib/i18n";
+import { imageOptimisable } from "@/lib/images";
+import { positionFocale } from "@/lib/point-focal";
+import { EtiquetteRubrique } from "@/components/site/cartes";
+import { LecteurVideo } from "@/components/site/texte-riche";
+import type { TypeContenu } from "@/lib/generated/prisma/client";
+
+export type ArticleEntete = {
+  titre: string;
+  chapeau: string;
+  type: TypeContenu;
+  partenaire: string | null;
+  tailleTitre: string | null;
+  rubrique: ComponentProps<typeof EtiquetteRubrique>["rubrique"];
+  auteur: { id: string; nom: string };
+  datePublication: Date | null;
+  dateMiseAJour: Date | null;
+  tempsLecture: number | null;
+  imageUneUrl: string | null;
+  imageUneAlt: string | null;
+  imageUnePoint: string | null;
+  videoUrl: string | null;
+};
+
+/** Rubrique, titre, chapeau et signature. */
+export function EnTeteArticle({ a, lang, cliquable = true }: { a: ArticleEntete; lang: Langue; cliquable?: boolean }) {
+  const t = dico(lang);
+  const misAJour = a.dateMiseAJour && a.datePublication && a.dateMiseAJour.getTime() - a.datePublication.getTime() > 60_000;
+  return (
+    <header className="mx-auto mt-6 max-w-4xl text-center">
+      <div className="flex items-center justify-center gap-3">
+        <EtiquetteRubrique rubrique={a.rubrique} lang={lang} cliquable={cliquable} />
+        <span className="font-titre text-xs uppercase tracking-[0.2em] text-texte-doux">{t.types[a.type]}</span>
+        {a.partenaire && <span className="border border-or px-2 py-1 font-titre text-[11px] uppercase leading-none tracking-[0.12em] text-or-fonce">{t.contenuPartenaire}</span>}
+      </div>
+      <h1 className={cn("mt-4 font-titre font-bold leading-[1.06] text-encre sm:mt-5 tracking-tight", classesTitre(a.tailleTitre))}>{a.titre}</h1>
+      <p className="mx-auto mt-4 max-w-3xl font-serif text-[1.0625rem] leading-relaxed text-texte-doux sm:mt-6 sm:text-[1.375rem]">{a.chapeau}</p>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13px] text-texte-doux sm:mt-7 sm:gap-x-5 sm:gap-y-2 sm:text-sm">
+        <span>
+          {t.Par}{" "}
+          <Link href={lien(lang, `/auteur/${a.auteur.id}`)} className="font-semibold text-encre hover:text-or-fonce">{a.auteur.nom}</Link>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <CalendarClock className="size-4 text-or-fonce" aria-hidden />
+          {t.publieLe} <time dateTime={a.datePublication?.toISOString()}>{formatDate(lang, a.datePublication, "heure")}</time>
+        </span>
+        {misAJour && (
+          <span className="inline-flex items-center gap-1.5">
+            <RefreshCw className="size-4 text-or-fonce" aria-hidden />
+            {t.misAJourLe} <time dateTime={a.dateMiseAJour!.toISOString()}>{formatDate(lang, a.dateMiseAJour, "heure")}</time>
+          </span>
+        )}
+        {a.tempsLecture && (
+          <span className="inline-flex items-center gap-1.5">
+            <Clock className="size-4 text-or-fonce" aria-hidden /> {a.tempsLecture} {t.minLecture}
+          </span>
+        )}
+      </div>
+    </header>
+  );
+}
+
+/** Image de Une (avec son point focal) ou vidéo. */
+export function UneArticle({ a }: { a: ArticleEntete }) {
+  return (
+    <div className="mx-auto mt-6 max-w-5xl sm:mt-10">
+      {a.type === "VIDEO" && a.videoUrl ? (
+        <LecteurVideo url={a.videoUrl} titre={a.titre} />
+      ) : (
+        a.imageUneUrl && (
+          <figure>
+            <div className="relative aspect-[16/9] overflow-hidden bg-fond-2">
+              <Image src={a.imageUneUrl} unoptimized={!imageOptimisable(a.imageUneUrl)} alt={a.imageUneAlt || a.titre} fill preload sizes="(min-width: 1024px) 1024px, 100vw" className="object-cover" style={{ objectPosition: positionFocale(a.imageUnePoint) }} />
+            </div>
+            {a.imageUneAlt && <figcaption className="mt-2 text-xs text-texte-doux">{a.imageUneAlt}</figcaption>}
+          </figure>
+        )
+      )}
+    </div>
+  );
+}

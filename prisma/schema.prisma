@@ -77,6 +77,8 @@ model Admin {
   importsPdf        ImportPdf[]
   brouillons        BrouillonArticle[]
   modelesBlocs      ModeleBloc[]
+  exceptionsResponsive ExceptionResponsive[]
+  controlesResponsive  ControleResponsive[]
   /// Préférences de l'éditeur d'articles : éléments favoris et récemment utilisés.
   preferencesEditeur Json?
   creeLe            DateTime          @default(now())
@@ -120,6 +122,8 @@ model Article {
   numeros         NumeroArticle[]
   importPdf       ImportPdf?
   brouillons      BrouillonArticle[]
+  exceptionsResponsive ExceptionResponsive[]
+  controleResponsive   ControleResponsive?
   creeLe          DateTime            @default(now())
   modifieLe       DateTime            @updatedAt
 
@@ -141,6 +145,37 @@ model ArticleTraduction {
   modifieLe   DateTime @updatedAt
 
   @@unique([articleId, langue])
+}
+
+/// DIWAA RESPONSIVE GUARD : alerte du contrôle multi-écrans marquée « volontaire » par un rédacteur.
+/// Partagée par toute l'équipe ; l'alerte n'est plus comptée dans le bilan mais reste listée avec sa raison.
+model ExceptionResponsive {
+  id        String   @id @default(cuid())
+  articleId String
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  /// Code de la règle (lib/responsive-guard/regles.ts).
+  code      String
+  /// Repère du bloc (« 3 », « 3.2 » dans une section) ; chaîne vide pour la page entière.
+  bloc      String   @default("")
+  raison    String?
+  auteurId  String
+  auteur    Admin    @relation(fields: [auteurId], references: [id])
+  creeLe    DateTime @default(now())
+
+  @@unique([articleId, code, bloc])
+}
+
+/// DIWAA RESPONSIVE GUARD : bilan du dernier contrôle multi-écrans d'un article (affiché avant publication).
+model ControleResponsive {
+  articleId String   @id
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  /// Bilan (lib/responsive-guard/regles.ts, type Bilan) : nombres par gravité et principaux problèmes.
+  bilan     Json
+  /// Date d'enregistrement de l'article contrôlé (« modifié depuis le contrôle ? »).
+  versionDu DateTime
+  auteurId  String
+  auteur    Admin    @relation(fields: [auteurId], references: [id])
+  verifieLe DateTime @default(now())
 }
 
 model ArticleVersion {

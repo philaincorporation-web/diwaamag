@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 import { ApercusCadres, ChoixPointFocal } from "@/components/admin/point-focal";
 import { BoutonRetoucher } from "@/components/admin/image-studio/modale";
 import { sourceAutorisee } from "@/lib/image-studio/adresses";
+import { BilanResponsive, type BilanResponsiveVue } from "@/components/admin/responsive-guard/bilan";
 
 export type ArticleFormulaire = {
   id?: string;
@@ -86,8 +87,11 @@ export function FormulaireArticle({
   campagnes,
   versionBase,
   brouillon,
+  bilanResponsive = null,
 }: {
   article: ArticleFormulaire;
+  /** Dernier contrôle multi-écrans (DIWAA RESPONSIVE GUARD), affiché sous « Publication ». */
+  bilanResponsive?: BilanResponsiveVue | null;
   rubriques: { id: string; nom: string; famille: string }[];
   medias: MediaLeger[];
   motsClesExistants: string[];
@@ -374,6 +378,8 @@ export function FormulaireArticle({
             <Star className="size-4 text-or-fonce" aria-hidden /> Mettre à la Une (carrousel)
           </label>
         </div>
+
+        {article.id && <BilanResponsive articleId={article.id} controle={bilanResponsive} />}
 
         <div className="space-y-4 border border-ligne bg-fond p-4">
           <div>

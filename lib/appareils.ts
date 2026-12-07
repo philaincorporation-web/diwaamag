@@ -143,6 +143,7 @@ function declarations(cle: string, valeur: string, appareil: AppareilAdapte): [s
 const T = ':where(.editeur[data-apercu="telephone"]) div.corps-article';
 const PETITS_ECRANS_EDITEUR = `
 ${T} { line-height: 1.75; }
+${T} > p, ${T} :where(.bloc-section) > p { text-align: var(--sg-p-align-telephone, left); }
 ${T} > * + *, ${T} :where(.bloc-section) > * + * { margin-top: 1.1em; }
 ${T} h2 { font-size: 1.375rem; margin-top: 1.7em; }
 ${T} h3 { font-size: 1.0625rem; margin-top: 1.5em; }

@@ -1,17 +1,14 @@
-import { cn } from "@/lib/cn";
-import { classesTitre } from "@/lib/blocs";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { CalendarClock, ChevronRight, Clock, Languages, MessageSquare, RefreshCw } from "lucide-react";
+import { ChevronRight, Languages, MessageSquare } from "lucide-react";
 import { getArticle, getArticlesLies, getCommentaires, getIndexPublic } from "@/lib/data";
 import { siteUrl } from "@/lib/format";
 import { dico, formatDate, lien, type Langue } from "@/lib/i18n";
 import { alternates, langueParams, auMoinsUn } from "@/lib/seo";
-import { CarteVerticale, EtiquetteRubrique, TitreBloc } from "@/components/site/cartes";
-import { LecteurVideo, TexteRiche } from "@/components/site/texte-riche";
+import { CarteVerticale, TitreBloc } from "@/components/site/cartes";
+import { TexteRiche } from "@/components/site/texte-riche";
 import { AdSlot } from "@/components/ads/ad-slot";
 import { ColonnePub } from "@/components/ads/colonne-pub";
 import { LectureAudio } from "@/components/site/lecture-audio";
@@ -19,8 +16,7 @@ import { texteBrut } from "@/lib/content";
 import { BoutonRepondre, BoutonSignaler, BoutonsPartage, CompteurVues, FormulaireCommentaire, ProgressionLecture } from "@/components/site/interactifs";
 import { BlocNewsletter, BlocPlusLus } from "@/components/site/barre-laterale";
 import { Apparition } from "@/components/site/animations";
-import { imageOptimisable } from "@/lib/images";
-import { positionFocale } from "@/lib/point-focal";
+import { EnTeteArticle, UneArticle } from "@/components/site/article-entete";
 
 export async function generateStaticParams() {
   const { articles } = await getIndexPublic();
@@ -72,7 +68,6 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
 
   const url = siteUrl(lien(lang, `/article/${a.slug}`));
   const urlFrancaise = siteUrl(lien("fr", `/article/${a.slug}`));
-  const misAJour = a.dateMiseAJour && a.datePublication && a.dateMiseAJour.getTime() - a.datePublication.getTime() > 60_000;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
@@ -121,51 +116,8 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
           </p>
         )}
 
-        <header className="mx-auto mt-6 max-w-4xl text-center">
-          <div className="flex items-center justify-center gap-3">
-            <EtiquetteRubrique rubrique={a.rubrique} lang={lang} />
-            <span className="font-titre text-xs uppercase tracking-[0.2em] text-texte-doux">{t.types[a.type]}</span>
-            {a.partenaire && <span className="border border-or px-2 py-1 font-titre text-[11px] uppercase leading-none tracking-[0.12em] text-or-fonce">{t.contenuPartenaire}</span>}
-          </div>
-          <h1 className={cn("mt-4 font-titre font-bold leading-[1.06] text-encre sm:mt-5 tracking-tight", classesTitre(a.tailleTitre))}>{a.titre}</h1>
-          <p className="mx-auto mt-4 max-w-3xl font-serif text-[1.0625rem] leading-relaxed text-texte-doux sm:mt-6 sm:text-[1.375rem]">{a.chapeau}</p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13px] text-texte-doux sm:mt-7 sm:gap-x-5 sm:gap-y-2 sm:text-sm">
-            <span>
-              {t.Par}{" "}
-              <Link href={lien(lang, `/auteur/${a.auteur.id}`)} className="font-semibold text-encre hover:text-or-fonce">{a.auteur.nom}</Link>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarClock className="size-4 text-or-fonce" aria-hidden />
-              {t.publieLe} <time dateTime={a.datePublication?.toISOString()}>{formatDate(lang, a.datePublication, "heure")}</time>
-            </span>
-            {misAJour && (
-              <span className="inline-flex items-center gap-1.5">
-                <RefreshCw className="size-4 text-or-fonce" aria-hidden />
-                {t.misAJourLe} <time dateTime={a.dateMiseAJour!.toISOString()}>{formatDate(lang, a.dateMiseAJour, "heure")}</time>
-              </span>
-            )}
-            {a.tempsLecture && (
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="size-4 text-or-fonce" aria-hidden /> {a.tempsLecture} {t.minLecture}
-              </span>
-            )}
-          </div>
-        </header>
-
-        <div className="mx-auto mt-6 max-w-5xl sm:mt-10">
-          {a.type === "VIDEO" && a.videoUrl ? (
-            <LecteurVideo url={a.videoUrl} titre={a.titre} />
-          ) : (
-            a.imageUneUrl && (
-              <figure>
-                <div className="relative aspect-[16/9] overflow-hidden bg-fond-2">
-                  <Image src={a.imageUneUrl} unoptimized={!imageOptimisable(a.imageUneUrl)} alt={a.imageUneAlt || a.titre} fill preload sizes="(min-width: 1024px) 1024px, 100vw" className="object-cover" style={{ objectPosition: positionFocale(a.imageUnePoint) }} />
-                </div>
-                {a.imageUneAlt && <figcaption className="mt-2 text-xs text-texte-doux">{a.imageUneAlt}</figcaption>}
-              </figure>
-            )
-          )}
-        </div>
+        <EnTeteArticle a={a} lang={lang} />
+        <UneArticle a={a} />
 
         <div className="mx-auto mt-6 grid max-w-6xl gap-10 sm:mt-10 sm:gap-12 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">

@@ -131,9 +131,11 @@ svg.lucide {
 .corps-article > * + * {
   margin-top: 1.25em;
 }
-/* Paragraphes justifiés, avec césure française (attribut lang de l'article) : la césure évite les grands
-   blancs entre les mots, surtout sur téléphone. Seuls les paragraphes du texte sont concernés : titres,
-   citations, listes, légendes et encarts gardent leur alignement. Dernière ligne alignée à gauche. */
+/* Paragraphes justifiés à partir de la tablette, avec césure française (attribut lang de l'article).
+   Sur téléphone (< 640 px), alignés à gauche : sur une colonne étroite, la justification laisse de grands
+   blancs entre les mots (DIWAA RESPONSIVE GUARD, décision du 7 décembre 2026). Un alignement choisi sur
+   le bloc l'emporte toujours. Seuls les paragraphes du texte sont concernés : titres, citations, listes,
+   légendes et encarts gardent leur alignement. */
 .corps-article > p,
 .corps-article :where(.bloc-section) > p {
   text-align: var(--sg-p-align, justify);
@@ -708,11 +710,15 @@ svg.lucide {
   color: var(--or-fonce);
 }
 
-/* Petits écrans : même taille de texte (17 px), interligne un peu plus serré. */
+/* Petits écrans : même taille de texte (17 px), interligne un peu plus serré, paragraphes alignés à gauche. */
 @media (max-width: 639px) {
   .corps-article {
     font-size: 1.0625rem;
     line-height: 1.75;
+  }
+  .corps-article > p,
+  .corps-article :where(.bloc-section) > p {
+    text-align: var(--sg-p-align-telephone, left);
   }
   .corps-article > * + *,
   .corps-article :where(.bloc-section) > * + * {

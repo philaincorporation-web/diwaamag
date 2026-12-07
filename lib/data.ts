@@ -9,6 +9,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { TiptapDoc } from "@/lib/content";
+import { avecDimensions } from "@/lib/dimensions-images";
 import type { Langue } from "@/lib/i18n";
 import { CLE_PARAMETRE_STYLES, cssStylesGlobaux, lireStyles } from "@/lib/styles-globaux";
 
@@ -168,7 +169,8 @@ export async function getArticle(slug: string, lang: Langue) {
     ...reste,
     titre: t?.titre ?? a.titre,
     chapeau: t?.chapeau ?? a.chapeau,
-    contenu: (t?.contenu ?? a.contenu) as unknown as TiptapDoc,
+    // Dimensions des images lues dans la médiathèque : place réservée avant chargement (DIWAA RESPONSIVE GUARD).
+    contenu: await avecDimensions((t?.contenu ?? a.contenu) as unknown as TiptapDoc),
     metaTitre: t ? null : a.metaTitre,
     metaDescription: t ? t.chapeau.slice(0, 160) : a.metaDescription,
     rubrique: { ...a.rubrique, ...rubriqueLocale(a.rubrique, lang) },

@@ -73,10 +73,28 @@ export function LecteurVideo({ url, titre }: { url: string; titre: string }) {
   return null;
 }
 
+/** Attribut technique posé par numeroterBlocs (contrôle multi-écrans) : repère du bloc dans l'éditeur. */
+const REPERE = "__bloc";
+
+/**
+ * Repère chaque bloc de premier niveau (« 3 ») et chaque bloc d'une section (« 3.2 »), avant le retrait des
+ * blocs masqués : le repère est la position du bloc dans l'éditeur (DIWAA RESPONSIVE GUARD).
+ */
+function numeroterBlocs(doc: TiptapNode): TiptapNode {
+  const marquer = (n: TiptapNode, repere: string): TiptapNode => ({ ...n, attrs: { ...n.attrs, [REPERE]: repere } });
+  return {
+    ...doc,
+    content: doc.content?.map((b, i) =>
+      b.type === "section" ? { ...marquer(b, String(i)), content: b.content?.map((c, k) => marquer(c, `${i}.${k}`)) } : marquer(b, String(i)),
+    ),
+  };
+}
+
 /** Rendu d'un bloc, avec ses réglages par appareil (caché sur téléphone, taille propre à la tablette…). */
 function Noeud({ n, lang }: { n: TiptapNode; lang: Langue }): React.ReactNode {
   const rendu = rendre(n, lang);
-  const appareils = attributsAppareils(n.attrs);
+  const repere = typeof n.attrs?.[REPERE] === "string" ? { "data-bloc": n.attrs[REPERE] as string } : {};
+  const appareils = { ...attributsAppareils(n.attrs), ...repere };
   if (!Object.keys(appareils).length || rendu === null) return rendu;
   if (isValidElement(rendu) && typeof rendu.type === "string") return cloneElement(rendu, appareils);
   return <div {...appareils}>{rendu}</div>;
@@ -146,14 +164,17 @@ function rendre(n: TiptapNode, lang: Langue): React.ReactNode {
       const alignement = lireAlignement(n.attrs?.alignement);
       // Largeur réellement occupée, pour charger une image à la bonne résolution.
       const largeur = taille === "petite" || alignement !== "centre" ? 400 : taille === "moyenne" ? 600 : 800;
+      // Vraies dimensions (médiathèque) : la place de l'image est réservée avant son chargement. À défaut, 3:2.
+      const dim = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v < 100_000 ? v : null);
+      const [l, h] = [dim(n.attrs?.largeur), dim(n.attrs?.hauteur)];
       return (
         <figure className="bloc-image" data-taille={taille} data-alignement={alignement}>
           <Image
             src={src}
             unoptimized={!imageOptimisable(src)}
             alt={alt}
-            width={1200}
-            height={800}
+            width={l && h ? l : 1200}
+            height={l && h ? h : 800}
             sizes={`(min-width: 768px) ${largeur}px, 100vw`}
             data-format={lireFormat(n.attrs?.format)}
             data-point={lirePoint(n.attrs?.point)}
@@ -224,8 +245,11 @@ export function TexteRiche({
   encartMobile,
   minimum = TRANSITIONS_MINIMUM,
   lang = "fr",
+  reperes = false,
 }: {
   doc: TiptapDoc;
+  /** Repères des blocs (data-bloc), pour le contrôle multi-écrans : uniquement dans l'aperçu du back-office. */
+  reperes?: boolean;
   /** Transitions publicitaires (sans elle : blocs « Publicité » ignorés, aucune transition ajoutée). */
   encart?: (e: EncartTexte) => React.ReactNode;
   /** Pavés de la colonne publicitaire répartis dans le texte, sur téléphone et tablette (rang 0, 1, 2…). */
@@ -235,7 +259,7 @@ export function TexteRiche({
   lang?: Langue;
 }) {
   // Les blocs masqués dans l'éditeur ne sont jamais publiés.
-  const racine = sansMasques(doc as unknown as TiptapNode);
+  const racine = sansMasques(reperes ? numeroterBlocs(doc as unknown as TiptapNode) : (doc as unknown as TiptapNode));
   const blocs = racine.content ?? [];
   // Feuille des réglages par appareil, envoyée une seule fois par page et seulement si l'article en a.
   const styles = utiliseAppareils(racine) ? (
@@ -289,7 +313,7 @@ export function TexteRiche({
       {styles}
       {blocs.map((b, j) =>
         b.type === "section" ? (
-          <section key={`section-${j}`} className="bloc-section" {...attributsSection(b.attrs)} {...attributsAppareils(b.attrs)}>
+          <section key={`section-${j}`} className="bloc-section" {...attributsSection(b.attrs)} {...attributsAppareils(b.attrs)} {...(typeof b.attrs?.[REPERE] === "string" && { "data-bloc": b.attrs[REPERE] as string })}>
             {(b.content ?? []).map((c, k) => bloc(c, premiers[j] + k))}
           </section>
         ) : (

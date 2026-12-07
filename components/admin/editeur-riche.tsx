@@ -762,6 +762,33 @@ export function EditeurRiche({
     setDemandeModele({ categorie: "ARTICLE", blocs: (editor.getJSON().content ?? []) as TiptapNode[], nomPropose: titre?.trim().slice(0, 80) ?? "" });
   }, [editor, titre]);
 
+  // « Voir le bloc dans l'éditeur » (contrôle multi-écrans) : ?bloc=3 ou ?bloc=3.2 sélectionne ce bloc à l'ouverture.
+  const blocDemande = useRef(false);
+  useEffect(() => {
+    if (!editor || blocDemande.current) return;
+    blocDemande.current = true;
+    const repere = new URLSearchParams(window.location.search).get("bloc");
+    const m = repere?.match(/^(\d{1,4})(?:\.(\d{1,4}))?$/);
+    if (!m) return;
+    const doc = editor.state.doc;
+    const [a, b] = [Number(m[1]), m[2] === undefined ? null : Number(m[2])];
+    if (a >= doc.childCount) return;
+    let pos = 0;
+    for (let i = 0; i < a; i++) pos += doc.child(i).nodeSize;
+    if (b !== null) {
+      const section = doc.child(a);
+      if (b >= section.childCount) return;
+      pos += 1;
+      for (let k = 0; k < b; k++) pos += section.child(k).nodeSize;
+    }
+    editor.commands.setNodeSelection(pos);
+    const el = editor.view.nodeDOM(pos);
+    if (el instanceof HTMLElement) {
+      el.scrollIntoView({ block: "center" });
+      el.animate([{ outline: "3px solid var(--danger)", outlineOffset: "4px" }, { outline: "3px solid transparent", outlineOffset: "4px" }], { duration: 2400 });
+    }
+  }, [editor]);
+
   // Plein écran : la page derrière ne défile plus ; Échap en sort (sauf si une fenêtre est ouverte).
   useEffect(() => {
     if (!pleinEcran) return;

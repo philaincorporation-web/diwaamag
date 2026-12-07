@@ -12,6 +12,7 @@ import { FormulaireArticle } from "@/components/admin/formulaire-article";
 import { BoutonAction } from "@/components/admin/ui";
 import { classesBouton } from "@/components/admin/styles";
 import { exigerAdmin } from "@/lib/admin";
+import type { Bilan } from "@/lib/responsive-guard/regles";
 
 // Page liée à la session : rendue à la demande (navigation bloquante assumée).
 export const instant = false;
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "Modifier l'article" };
 export default async function ModifierArticle({ params, searchParams }: PageProps<"/admin/articles/[id]">) {
   const admin = await exigerAdmin(); // vérification d'accès (rend aussi la page dynamique)
   const [{ id }, { cree, restaure, import: importe }] = await Promise.all([params, searchParams]);
-  const [article, d, versions, brouillon] = await Promise.all([
+  const [article, d, versions, brouillon, controle] = await Promise.all([
     prisma.article.findUnique({
       where: { id },
       include: { motsCles: { include: { motCle: true } }, auteur: { select: { nom: true } }, traductions: { where: { langue: "en" }, select: { automatique: true } } },
@@ -34,6 +35,7 @@ export default async function ModifierArticle({ params, searchParams }: PageProp
       select: { id: true, titre: true, creeLe: true, modifiePar: { select: { nom: true } } },
     }),
     prisma.brouillonArticle.findUnique({ where: { articleId_adminId: { articleId: id, adminId: admin.id } } }),
+    prisma.controleResponsive.findUnique({ where: { articleId: id }, select: { bilan: true, verifieLe: true, versionDu: true } }),
   ]);
   if (!article) notFound();
   // Brouillon automatique de ce rédacteur, proposé seulement s'il diffère de l'article enregistré.
@@ -109,6 +111,11 @@ export default async function ModifierArticle({ params, searchParams }: PageProp
         }}
         versionBase={versions[0]?.id ?? ""}
         brouillon={brouillonUtile}
+        bilanResponsive={
+          controle
+            ? { bilan: controle.bilan as unknown as Bilan, verifieLe: controle.verifieLe.toISOString(), modifieDepuis: article.modifieLe.getTime() > controle.versionDu.getTime() }
+            : null
+        }
       />
       <Carte titre="Historique des versions" className="mt-8" actions={<History className="size-4 text-texte-doux" aria-hidden />}>
         <ul className="divide-y divide-ligne text-sm">
