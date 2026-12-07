@@ -345,12 +345,14 @@ svg.lucide {
   .corps-article .bloc-image[data-alignement="gauche"],
   .editeur .ProseMirror img[data-alignement="gauche"] {
     float: left;
+    clear: both; /* deux images flottantes ne se font jamais face : la suivante repart dessous */
     width: 45%;
     margin: 0.35em 1.75rem 1rem 0;
   }
   .corps-article .bloc-image[data-alignement="droite"],
   .editeur .ProseMirror img[data-alignement="droite"] {
     float: right;
+    clear: both;
     width: 45%;
     margin: 0.35em 0 1rem 1.75rem;
   }
@@ -361,8 +363,9 @@ svg.lucide {
   .corps-article .bloc-image[data-alignement="centre"][data-taille="pleine"],
   .editeur .ProseMirror img[data-alignement="centre"][data-taille="pleine"] { width: 100%; }
 }
-/* Un intertitre, des colonnes ou un encadré repartent toujours sous une image flottante. */
+/* Un intertitre, une citation, des colonnes ou un encadré repartent toujours sous une image flottante. */
 .corps-article h2,
+.corps-article blockquote,
 .corps-article hr,
 .corps-article .bloc-colonnes,
 .corps-article .bloc-encadre,
