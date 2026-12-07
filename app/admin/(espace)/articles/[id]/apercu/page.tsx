@@ -27,11 +27,12 @@ export default async function Apercu({ params }: PageProps<"/admin/articles/[id]
         <Link href={`/admin/articles/${a.id}`} className="font-semibold underline">Revenir à l&apos;édition</Link>
       </div>
       {/* Même en-tête et même colonne de texte que la page publique (sans publicité ni commentaires). */}
-      <article className="mx-auto max-w-7xl px-6 pb-16 pt-8 lg:px-4" lang="fr">
-        <EnTeteArticle a={a} lang="fr" cliquable={false} />
-        <UneArticle a={a} />
-        <div className="mx-auto mt-6 max-w-6xl sm:mt-10 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-12">
+      <article className="mx-auto max-w-[1170px] px-(--rf-marge-page) pb-16 pt-8" lang="fr">
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_390px]">
           <div className="min-w-0">
+            <EnTeteArticle a={a} lang="fr" cliquable={false} />
+            <UneArticle a={a} />
+            <div className="mt-[15px] mb-[30px] h-14 border-y border-ligne lg:mt-[30px]" aria-hidden />
             <TexteRiche doc={await avecDimensions(a.contenu as unknown as TiptapDoc)} />
           </div>
         </div>

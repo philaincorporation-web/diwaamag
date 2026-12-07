@@ -96,7 +96,7 @@ export function appareilsDepuisHtml(el: HTMLElement): ValeursAppareils | null {
 // ——— Feuille de styles ———
 
 /** Déclarations CSS d'une valeur de réglage, par sélecteur (relatif à .corps-article). */
-function declarations(cle: string, valeur: string, appareil: AppareilAdapte): [string, string][] {
+function declarations(cle: string, valeur: string): [string, string][] {
   if (cle === "alignTexte") {
     const d: Record<string, string> = {
       gauche: "text-align: left",
@@ -111,8 +111,7 @@ function declarations(cle: string, valeur: string, appareil: AppareilAdapte): [s
     return h[valeur] ? [[".bloc-espaceur", `height: ${h[valeur]}`]] : [];
   }
   if (cle === "tailleTexte") {
-    // Tailles « normales » propres à chaque écran (voir globals.css, petits écrans).
-    const tel = appareil === "telephone";
+    // Taille « normale » : celle du référentiel éditorial (--rf-…), propre à chaque écran (globals.css).
     const tailles: Record<string, Record<string, string>> = {
       p: {
         normale: "font-size: 1em; line-height: inherit",
@@ -121,13 +120,13 @@ function declarations(cle: string, valeur: string, appareil: AppareilAdapte): [s
         "tres-grande": "font-size: clamp(1.25em, 4.5cqi, 1.5em); line-height: 1.45",
       },
       h2: {
-        normale: `font-size: ${tel ? "1.375rem" : "1.625rem"}; line-height: 1.25`,
+        normale: "font-size: var(--rf-h2); line-height: 1.35",
         petite: "font-size: 1.3rem",
         grande: "font-size: clamp(1.75rem, 6cqi, 2.125rem)",
         "tres-grande": "font-size: clamp(2rem, 8cqi, 2.75rem); line-height: 1.15",
       },
       h3: {
-        normale: `font-size: ${tel ? "1.0625rem" : "1.25rem"}; line-height: 1.3`,
+        normale: "font-size: var(--rf-h3); line-height: 1.4",
         petite: "font-size: 1.0625rem",
         grande: "font-size: clamp(1.375rem, 5cqi, 1.625rem)",
         "tres-grande": "font-size: clamp(1.5rem, 6.5cqi, 2rem); line-height: 1.2",
@@ -142,12 +141,7 @@ function declarations(cle: string, valeur: string, appareil: AppareilAdapte): [s
 // Spécificité basse (comme sur le site) : une taille choisie dans l'onglet Style l'emporte toujours.
 const T = ':where(.editeur[data-apercu="telephone"]) div.corps-article';
 const PETITS_ECRANS_EDITEUR = `
-${T} { line-height: 1.75; }
-${T} > p, ${T} :where(.bloc-section) > p { text-align: var(--sg-p-align-telephone, left); }
-${T} > * + *, ${T} :where(.bloc-section) > * + * { margin-top: 1.1em; }
-${T} h2 { font-size: 1.375rem; margin-top: 1.7em; }
-${T} h3 { font-size: 1.0625rem; margin-top: 1.5em; }
-${T} blockquote { font-size: 1.0625rem; padding: 1em 1.1em 1em 1.25em; margin: 1.6em 0; }`;
+${T} blockquote { padding: 1em 1.1em 1em 1.25em; margin: 1.6em 0; }`;
 
 /**
  * Règles CSS des réglages par appareil : sur le site selon la largeur de l'écran, dans l'éditeur selon l'aperçu.
@@ -167,7 +161,7 @@ export function cssAppareils(cible: "site" | "editeur"): string {
     const regles: [string, string][] = [];
     for (const r of REGLAGES_APPAREIL) {
       for (const o of r.options) {
-        for (const [balise, decl] of declarations(r.cle, o.valeur, a)) regles.push([`${balise}[${r.data}-${a}="${o.valeur}"]`, decl]);
+        for (const [balise, decl] of declarations(r.cle, o.valeur)) regles.push([`${balise}[${r.data}-${a}="${o.valeur}"]`, decl]);
       }
     }
     site.push(`@media ${MEDIA_REGLAGES[a]} {\n${regles.map(([s, d]) => `  :root .corps-article:not(.ProseMirror) ${s} { ${d}; }`).join("\n")}\n}`);

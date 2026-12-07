@@ -52,7 +52,8 @@ function Retour({ etat }: { etat: EtatFormulaire }) {
   );
 }
 
-export function FormulaireNewsletter({ sombre = false, compact = false }: { sombre?: boolean; compact?: boolean }) {
+/** sombre : true = toujours sur fond sombre ; "theme" = suit le thème du site (clair ou sombre). */
+export function FormulaireNewsletter({ sombre = false, compact = false }: { sombre?: boolean | "theme"; compact?: boolean }) {
   const { t } = useLangue();
   const { etat, onSubmit, enCours, ref } = useFormulaire(inscrireNewsletter, { viderSiSucces: true });
   const id = `nl-${compact ? "c" : "l"}`;
@@ -70,7 +71,11 @@ export function FormulaireNewsletter({ sombre = false, compact = false }: { somb
           autoComplete="email"
           className={cn(
             "h-12 min-w-0 flex-1 border px-4 text-sm outline-none transition-colors focus:border-or",
-            sombre ? "border-white/20 bg-white/10 text-white placeholder:text-white/50" : "border-noir/20 bg-white text-noir placeholder:text-noir/50",
+            sombre === "theme"
+              ? "border-noir/20 bg-white/80 text-noir placeholder:text-noir/50 dark:border-white/20 dark:bg-white/10 dark:text-white dark:placeholder:text-white/50"
+              : sombre
+                ? "border-white/20 bg-white/10 text-white placeholder:text-white/50"
+                : "border-noir/20 bg-white text-noir placeholder:text-noir/50",
           )}
         />
         <motion.button
@@ -78,7 +83,11 @@ export function FormulaireNewsletter({ sombre = false, compact = false }: { somb
           disabled={enCours}
           className={cn(
             "inline-flex h-12 items-center justify-center gap-2 px-6 font-titre text-sm font-semibold uppercase tracking-[0.12em] transition-colors disabled:opacity-60",
-            sombre ? "bg-or text-noir hover:bg-white" : "bg-noir text-white hover:bg-white hover:text-noir",
+            sombre === "theme"
+              ? "bg-or text-noir hover:bg-noir hover:text-white dark:hover:bg-white dark:hover:text-noir"
+              : sombre
+                ? "bg-or text-noir hover:bg-white"
+                : "bg-noir text-white hover:bg-white hover:text-noir",
           )}
         >
           {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}

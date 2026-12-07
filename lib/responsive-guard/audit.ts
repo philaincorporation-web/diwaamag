@@ -139,12 +139,21 @@ export function auditer(doc: Document, options: OptionsAudit = {}): Probleme[] {
     let pire = 0;
     let exemple: Element | null = null;
     for (const p of corps.querySelectorAll("p")) {
-      if (!visible(p, vue) || p.closest(".bloc-colonne, .bloc-encadre")) continue;
+      // Texte de lecture seulement : les styles de mise en page (signature, exergue, encadrés, colonnes) ont leurs
+      // propres tailles et interlignes, voulus.
+      if (!visible(p, vue) || p.closest(".bloc-colonne, .bloc-encadre, blockquote") || p.hasAttribute("data-style-texte")) continue;
       const s = vue.getComputedStyle(p);
       const taille = parseFloat(s.fontSize);
       if (taille && taille < SEUILS.tailleParagraphe) ajouter("PETIT_TEXTE", p, `Paragraphe en ${px(taille)} (minimum ${SEUILS.tailleParagraphe} px).`);
-      // Caractères par ligne estimés : largeur / chasse moyenne (≈ 0,5 em en Montserrat).
-      const parLigne = p.clientWidth / (taille * 0.5);
+      const hauteurLigne = parseFloat(s.lineHeight);
+      if (taille && hauteurLigne && hauteurLigne / taille < SEUILS.interligne - 0.01) {
+        ajouter("INTERLIGNE_SERRE", p, `Interligne de ${(hauteurLigne / taille).toFixed(2).replace(".", ",")} (minimum ${String(SEUILS.interligne).replace(".", ",")}).`);
+      }
+      // Caractères par ligne mesurés : longueur du texte / nombre de lignes, sur les paragraphes d'au moins 3 lignes
+      // (la dernière ligne, souvent courte, fausse moins la moyenne).
+      const lignes = hauteurLigne ? Math.round(p.getBoundingClientRect().height / hauteurLigne) : 0;
+      if (lignes < 3) continue;
+      const parLigne = (p.textContent ?? "").length / lignes;
       if (parLigne > pire) {
         pire = parLigne;
         exemple = p;

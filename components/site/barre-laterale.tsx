@@ -47,16 +47,24 @@ export function BlocWhatsApp({ lang }: { lang: Langue }) {
   );
 }
 
-export function BlocNewsletter({ lang }: { lang: Langue }) {
+/**
+ * Newsletter : la couverture du numéro le plus récent en fond (mise à jour automatique à chaque nouveau numéro),
+ * très estompée pour que le texte reste lisible. Suit le thème du site : fond crème en clair, noir en sombre.
+ */
+export async function BlocNewsletter({ lang }: { lang: Langue }) {
   const t = dico(lang);
+  const fond = (await getNumeros(lang))[0]?.couvertureUrl;
   return (
-    <section className="relative overflow-hidden bg-noir p-6 text-white">
-      <div className="absolute -right-8 -top-8 size-32 rounded-full bg-or/20" aria-hidden />
+    <section className="relative overflow-hidden bg-fond-2 p-6 text-encre dark:bg-noir dark:text-white">
+      {fond && (
+        <Image src={fond} unoptimized={!imageOptimisable(fond)} alt="" fill sizes="(min-width: 640px) 400px, 100vw" className="object-cover opacity-55 dark:opacity-20" aria-hidden />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-b from-fond-2/80 via-fond-2/55 to-fond-2/25 dark:from-noir/40 dark:via-noir/60 dark:to-noir/85" aria-hidden />
       <Mail className="relative size-8 text-or" aria-hidden />
       <h2 className="relative mt-3 font-titre text-2xl tracking-tight font-semibold">{t.laNewsletter}</h2>
-      <p className="relative mt-2 text-sm text-white/75">{t.texteNewsletter}</p>
+      <p className="relative mt-2 text-sm text-texte-doux dark:text-white/75">{t.texteNewsletter}</p>
       <div className="relative mt-4">
-        <FormulaireNewsletter sombre compact />
+        <FormulaireNewsletter sombre="theme" compact />
       </div>
     </section>
   );

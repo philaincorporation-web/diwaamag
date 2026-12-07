@@ -117,24 +117,85 @@ svg.lucide {
   opacity: 0.12;
 }
 
-/* Corps d'article : Montserrat 17 px, interligne aéré (charte digiewomenawards.com, adaptée à la lecture longue).
+/* ——— Référentiel éditorial responsive (docs/referentiel-editorial.md) ———
+   Source unique des tailles et rythmes du texte des articles, pour le site comme pour l'éditeur (builder et
+   imports PDF : même rendu TexteRiche). Valeurs reprises dans lib/referentiel.ts (contrôle qualité), vérifiées par
+   tests/referentiel.test.ts. Trois paliers alignés sur les points de rupture Tailwind existants : téléphone
+   (< 640 px), tablette (640–1023 px), ordinateur (≥ 1024 px). Les styles globaux (--sg-…) et les réglages de bloc
+   (data-…) s'appliquent par-dessus. Les aperçus Téléphone et Tablette de l'éditeur reçoivent les mêmes valeurs. */
+/* Valeurs relevées sur la démo JNews « Bloomnews » (7 décembre 2026, styles calculés à 320–1440 px), appliquées
+   avec les polices et couleurs DIWA. Téléphone : tailles réduites à la demande de la rédaction (texte 15 px,
+   titre 24 px). */
+:root,
+:where(.editeur[data-apercu="telephone"]) .corps-article {
+  --rf-corps: 0.9375rem;
+  --rf-interligne: 1.6;
+  --rf-espace-paragraphe: 1em;
+  --rf-h1: 1.5rem;
+  --rf-h1-interligne: 1.2;
+  --rf-chapo: 1rem;
+  --rf-h2: 1.3125rem;
+  --rf-h2-avant: 0.83em;
+  --rf-h3: 1.125rem;
+  --rf-h3-avant: 1em;
+  --rf-titre-apres: 0.75em;
+  --rf-citation: 0.9375rem;
+  --rf-exergue: 1rem;
+  --rf-legende: 0.8125rem;
+  --rf-credit: 0.75rem;
+  --rf-lettrine: 3.4em;
+  --rf-marge-page: 0.9375rem;
+}
+@media (min-width: 640px) {
+  :root,
+  :where(.editeur[data-apercu="tablette"]) .corps-article {
+    --rf-corps: 1rem;
+    --rf-interligne: 1.6;
+    --rf-espace-paragraphe: 1em;
+    --rf-h1: 2.1rem;
+    --rf-h1-interligne: 1.2;
+    --rf-chapo: 1.125rem;
+    --rf-h2: 1.703rem;
+    --rf-h2-avant: 0.83em;
+    --rf-h3: 1.35rem;
+    --rf-h3-avant: 1em;
+    --rf-titre-apres: 0.75em;
+    --rf-citation: 1.1875rem;
+    --rf-exergue: 1.2rem;
+    --rf-legende: 0.875rem;
+    --rf-credit: 0.75rem;
+    --rf-lettrine: 4.2em;
+    --rf-marge-page: 0.9375rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --rf-espace-paragraphe: 1.25em;
+    --rf-h1: 2.625rem;
+    --rf-chapo: 1.25rem;
+    --rf-h2: 1.953rem;
+    --rf-h3: 1.563rem;
+    --rf-exergue: 1.5rem;
+  }
+}
+
+/* Corps d'article : Montserrat, valeurs du référentiel (charte digiewomenawards.com, adaptée à la lecture longue).
    Les variables --sg-… sont les styles globaux (lib/styles-globaux.ts, réglables par un super administrateur) :
    leur valeur de repli est la charte ; un réglage posé sur un bloc (data-…) l'emporte toujours. */
 .corps-article {
   font-family: var(--font-sans);
-  font-size: var(--sg-p-taille, 1.0625rem);
-  line-height: var(--sg-p-interligne, 1.8);
+  font-size: var(--sg-p-taille, var(--rf-corps));
+  line-height: var(--sg-p-interligne, var(--rf-interligne));
   color: var(--texte);
   min-width: 0;
   overflow-wrap: break-word;
 }
 .corps-article > * + * {
-  margin-top: 1.25em;
+  margin-top: var(--rf-espace-paragraphe);
 }
-/* Paragraphes justifiés à partir de la tablette, avec césure française (attribut lang de l'article).
-   Sur téléphone (< 640 px), alignés à gauche : sur une colonne étroite, la justification laisse de grands
-   blancs entre les mots (DIWAA RESPONSIVE GUARD, décision du 7 décembre 2026). Un alignement choisi sur
-   le bloc l'emporte toujours. Seuls les paragraphes du texte sont concernés : titres, citations, listes,
+/* Paragraphes justifiés sur tous les écrans, téléphone compris (choix de la rédaction, 7 décembre 2026), avec
+   césure française (attribut lang de l'article) pour limiter les blancs entre les mots. « À gauche » reste un
+   style global au choix (--sg-p-align). Un alignement choisi sur le bloc l'emporte toujours. Seuls les paragraphes du texte sont concernés : titres, citations, listes,
    légendes et encarts gardent leur alignement. */
 .corps-article > p,
 .corps-article :where(.bloc-section) > p {
@@ -152,26 +213,35 @@ svg.lucide {
 .corps-article h2 {
   font-family: var(--sg-h2-police, var(--font-titre));
   font-weight: 700;
-  font-size: var(--sg-h2-taille, 1.625rem);
-  line-height: 1.25;
+  font-size: var(--sg-h2-taille, var(--rf-h2));
+  line-height: 1.35;
   letter-spacing: -0.025em;
   text-transform: var(--sg-h2-casse, inherit);
-  margin-top: var(--sg-h2-avant, 2em);
+  margin-top: var(--sg-h2-avant, var(--rf-h2-avant));
   color: var(--sg-h2-couleur, var(--encre));
 }
 .corps-article h3 {
   font-family: var(--font-sans);
   font-weight: 600;
-  font-size: var(--sg-h3-taille, 1.25rem);
-  line-height: 1.3;
+  font-size: var(--sg-h3-taille, var(--rf-h3));
+  line-height: 1.4;
   letter-spacing: -0.015em;
-  margin-top: 1.75em;
+  margin-top: var(--rf-h3-avant);
   color: var(--sg-h3-couleur, inherit);
 }
 .corps-article a {
   color: var(--or-fonce);
   text-decoration: underline;
   text-underline-offset: 3px;
+  transition: color 0.2s;
+}
+.corps-article a:hover {
+  color: var(--encre);
+}
+/* Après un intertitre, le texte suit de près (Bloomnews : marge basse de 0,5 em du titre). Un espace réglé sur
+   le bloc l'emporte (sélecteurs [data-espace-…] plus précis). */
+.corps-article :is(h2, h3) + :is(p, ul, ol) {
+  margin-top: var(--rf-titre-apres);
 }
 .corps-article blockquote {
   position: relative;
@@ -180,7 +250,7 @@ svg.lucide {
   border-left: 4px solid var(--sg-cit-filet, var(--or));
   background: var(--sg-cit-fond, var(--fond-2));
   font-style: var(--sg-cit-style, italic);
-  font-size: var(--sg-cit-taille, 1.1875rem);
+  font-size: var(--sg-cit-taille, var(--rf-citation));
   line-height: 1.65;
 }
 .corps-article ul {
@@ -237,13 +307,13 @@ svg.lucide {
   text-align: var(--sg-leg-align, center);
   font-family: var(--font-sans);
   font-style: var(--sg-leg-style, inherit);
-  font-size: var(--sg-leg-taille, 0.875rem);
+  font-size: var(--sg-leg-taille, var(--rf-legende));
   line-height: 1.5;
   color: var(--texte-doux);
 }
 .corps-article .bloc-image-credit {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--rf-credit);
   letter-spacing: 0.02em;
 }
 /* Proportions d'origine : une photo en hauteur ne dépasse pas la hauteur de l'écran (sans déformation). */
@@ -330,7 +400,7 @@ svg.lucide {
 
 /* ——— Sections : regroupent des blocs sous un fond, une largeur et un espacement communs. ———
    Sans fond, une section n'est qu'un peu plus détachée des blocs qui l'entourent. */
-.corps-article :where(.bloc-section) > * + * { margin-top: 1.25em; }
+.corps-article :where(.bloc-section) > * + * { margin-top: var(--rf-espace-paragraphe); }
 .corps-article :where(.bloc-section) > :first-child { margin-top: 0; }
 .corps-article > .bloc-section[data-espacement="s"] { margin-block: 1.25em; }
 .corps-article > .bloc-section[data-fond],
@@ -489,7 +559,7 @@ svg.lucide {
 
 /* Exergue : une phrase forte, centrée entre deux filets dorés. */
 .corps-article blockquote[data-variante="exergue"] {
-  margin: 2.25em auto;
+  margin: 1.25em auto;
   max-width: 34em;
   padding: 1.1em 0.5em;
   border: 0;
@@ -498,9 +568,9 @@ svg.lucide {
   text-align: center;
   font-family: var(--font-titre);
   font-style: normal;
-  font-size: clamp(1.25rem, 4.2cqi, 1.625rem);
+  font-size: var(--rf-exergue);
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.5;
   color: var(--encre);
 }
 .corps-article blockquote[data-variante="exergue"] > * + * { margin-top: 0.6em; }
@@ -704,41 +774,17 @@ svg.lucide {
   float: left;
   font-family: var(--font-titre);
   font-weight: 700;
-  font-size: 4.2em;
+  font-size: var(--rf-lettrine);
   line-height: 0.85;
   padding: 0.05em 0.12em 0 0;
   color: var(--or-fonce);
 }
 
-/* Petits écrans : même taille de texte (17 px), interligne un peu plus serré, paragraphes alignés à gauche. */
+/* Petits écrans : citations plus compactes. Tailles, interligne et espacements viennent du référentiel (--rf-…). */
 @media (max-width: 639px) {
-  .corps-article {
-    font-size: 1.0625rem;
-    line-height: 1.75;
-  }
-  .corps-article > p,
-  .corps-article :where(.bloc-section) > p {
-    text-align: var(--sg-p-align-telephone, left);
-  }
-  .corps-article > * + *,
-  .corps-article :where(.bloc-section) > * + * {
-    margin-top: 1.1em;
-  }
-  .corps-article h2 {
-    font-size: 1.375rem;
-    margin-top: 1.7em;
-  }
-  .corps-article h3 {
-    font-size: 1.0625rem;
-    margin-top: 1.5em;
-  }
   .corps-article blockquote {
-    font-size: 1.0625rem;
     padding: 1em 1.1em 1em 1.25em;
     margin: 1.6em 0;
-  }
-  .corps-article:not(.sans-lettrine) > p:first-of-type:not([data-style-texte], [data-taille-texte], [data-align-texte], [data-retrait])::first-letter {
-    font-size: 3.4em;
   }
 }
 

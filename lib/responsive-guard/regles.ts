@@ -1,9 +1,11 @@
 // DIWAA RESPONSIVE GUARD : règles déclaratives du contrôle multi-écrans (docs/responsive-guard.md).
 // Module neutre (navigateur et serveur) : écrans de référence, règles et seuils versionnés, bilan.
-// Les mesures elles-mêmes sont faites dans le navigateur par lib/responsive-guard/audit.ts.
+// Les mesures elles-mêmes sont faites dans le navigateur par lib/responsive-guard/audit.ts. Les seuils de lisibilité
+// viennent du référentiel éditorial (lib/referentiel.ts).
+import { LISIBILITE } from "@/lib/referentiel";
 
 /** Version des règles : à augmenter quand une règle ou un seuil change (enregistrée avec chaque bilan). */
-export const VERSION_REGLES = 1;
+export const VERSION_REGLES = 2;
 
 export type Gravite = "erreur" | "avertissement" | "information";
 export const GRAVITES: Gravite[] = ["erreur", "avertissement", "information"];
@@ -31,16 +33,18 @@ export function enPaysage(e: Ecran): Ecran {
 export const SEUILS = {
   /** Tolérance des arrondis, en px. */
   tolerance: 2,
-  /** Lignes de texte trop longues au-delà de ce nombre de caractères (estimé). */
-  caracteresParLigne: 95,
+  /** Lignes de texte trop longues au-delà de ce nombre de caractères (mesuré sur les paragraphes d'au moins 3 lignes). */
+  caracteresParLigne: LISIBILITE.caracteresParLigneMax,
+  /** Interligne minimal du texte courant (hauteur de ligne / taille). */
+  interligne: LISIBILITE.interligneMin,
   /** Titre « morcelé » : au moins tant de lignes… */
   lignesTitre: 4,
   /** … avec en moyenne moins de mots par ligne. */
   motsParLigneTitre: 2.2,
   /** Taille minimale des légendes et crédits, en px. */
-  taillePetitTexte: 12,
+  taillePetitTexte: LISIBILITE.taillePetitTexte,
   /** Taille minimale des paragraphes, en px. */
-  tailleParagraphe: 15,
+  tailleParagraphe: LISIBILITE.tailleParagraphe,
   /** Largeur minimale d'une colonne côte à côte, en px. */
   largeurColonne: 140,
   /** Déformation tolérée entre proportions naturelles et affichées (« fill »), en part. */
@@ -64,7 +68,8 @@ export type CodeRegle =
   | "TITRE_MORCELE"
   | "LIGNES_LONGUES"
   | "COLONNE_ETROITE"
-  | "PETIT_TEXTE";
+  | "PETIT_TEXTE"
+  | "INTERLIGNE_SERRE";
 
 export type Regle = { gravite: Gravite; titre: string; conseil: string; blocs: string };
 
@@ -133,7 +138,7 @@ export const REGLES: Record<CodeRegle, Regle> = {
   LIGNES_LONGUES: {
     gravite: "avertissement",
     titre: "Lignes de texte trop longues",
-    conseil: "Au-delà d'environ 90 caractères par ligne, la lecture fatigue. Utiliser une section « largeur resserrée ».",
+    conseil: "Au-delà d'environ 90 caractères par ligne (45 à 80 idéalement), la lecture fatigue. Utiliser une section « largeur resserrée ».",
     blocs: "texte",
   },
   COLONNE_ETROITE: {
@@ -146,6 +151,12 @@ export const REGLES: Record<CodeRegle, Regle> = {
     gravite: "avertissement",
     titre: "Texte trop petit",
     conseil: "Remettre la taille par défaut (Styles globaux ou onglet Style du bloc).",
+    blocs: "texte",
+  },
+  INTERLIGNE_SERRE: {
+    gravite: "avertissement",
+    titre: "Interligne trop serré",
+    conseil: "Remettre l'interligne par défaut (Styles globaux ou onglet Style du bloc) : le texte respire mieux.",
     blocs: "texte",
   },
 };

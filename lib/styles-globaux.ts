@@ -2,7 +2,9 @@
 // citations, légendes, encadrés, « À retenir »), modifiables par un super administrateur.
 //
 // - Chaque réglage pilote une variable CSS (--sg-…) lue par app/globals.css, dont la valeur par défaut est la valeur
-//   actuelle de la charte : tant que rien n'est modifié, le rendu ne change pas.
+//   actuelle de la charte : tant que rien n'est modifié, le rendu ne change pas. Les tailles et rythmes par défaut sont
+//   ceux du référentiel éditorial (--rf-…, app/globals.css et lib/referentiel.ts), qui varient selon l'écran ; les
+//   paliers « petite / grande » en sont des multiples, pour rester proportionnés sur chaque écran.
 // - Les choix sont des paliers fixes tirés de la charte (polices, couleurs et tailles existantes) : pas de saisie libre,
 //   donc pas d'injection CSS possible et pas de nouvelle identité visuelle.
 // - Modifier un style global met à jour tous les articles. Un réglage posé sur un bloc (onglet Style de l'éditeur)
@@ -22,11 +24,11 @@ export const FAMILLES_STYLES: FamilleStyle[] = [
     libelle: "Intertitre",
     description: "Titres de partie (niveau 2).",
     proprietes: [
-      { cle: "taille", libelle: "Taille", variable: "--sg-h2-taille", options: [{ valeur: "normale", libelle: "Normale", css: "1.625rem" }, { valeur: "petite", libelle: "Petite", css: "1.375rem" }, { valeur: "grande", libelle: "Grande", css: "1.875rem" }] },
+      { cle: "taille", libelle: "Taille", variable: "--sg-h2-taille", options: [{ valeur: "normale", libelle: "Normale", css: "var(--rf-h2)" }, { valeur: "petite", libelle: "Petite", css: "calc(var(--rf-h2) * 0.85)" }, { valeur: "grande", libelle: "Grande", css: "calc(var(--rf-h2) * 1.15)" }] },
       { cle: "police", libelle: "Police", variable: "--sg-h2-police", options: [{ valeur: "titre", libelle: "Police des titres", css: "var(--font-titre)" }, { valeur: "texte", libelle: "Police du texte", css: "var(--font-sans)" }] },
       { cle: "couleur", libelle: "Couleur", variable: "--sg-h2-couleur", options: [{ valeur: "encre", libelle: "Encre", css: "var(--encre)" }, { valeur: "or", libelle: "Or", css: "var(--or-fonce)" }] },
       { cle: "casse", libelle: "Casse", variable: "--sg-h2-casse", options: [{ valeur: "normale", libelle: "Normale", css: "none" }, { valeur: "majuscules", libelle: "Majuscules", css: "uppercase" }] },
-      { cle: "avant", libelle: "Espace avant", variable: "--sg-h2-avant", options: [{ valeur: "normal", libelle: "Normal", css: "2em" }, { valeur: "reduit", libelle: "Réduit", css: "1.5em" }, { valeur: "large", libelle: "Large", css: "2.75em" }] },
+      { cle: "avant", libelle: "Espace avant", variable: "--sg-h2-avant", options: [{ valeur: "normal", libelle: "Normal", css: "var(--rf-h2-avant)" }, { valeur: "reduit", libelle: "Réduit", css: "1.5em" }, { valeur: "large", libelle: "Large", css: "2.75em" }] },
     ],
   },
   {
@@ -34,7 +36,7 @@ export const FAMILLES_STYLES: FamilleStyle[] = [
     libelle: "Sous-intertitre",
     description: "Titres de sous-partie (niveau 3), hors titres d'encadré.",
     proprietes: [
-      { cle: "taille", libelle: "Taille", variable: "--sg-h3-taille", options: [{ valeur: "normale", libelle: "Normale", css: "1.25rem" }, { valeur: "petite", libelle: "Petite", css: "1.125rem" }, { valeur: "grande", libelle: "Grande", css: "1.375rem" }] },
+      { cle: "taille", libelle: "Taille", variable: "--sg-h3-taille", options: [{ valeur: "normale", libelle: "Normale", css: "var(--rf-h3)" }, { valeur: "petite", libelle: "Petite", css: "calc(var(--rf-h3) * 0.9)" }, { valeur: "grande", libelle: "Grande", css: "calc(var(--rf-h3) * 1.1)" }] },
       { cle: "couleur", libelle: "Couleur", variable: "--sg-h3-couleur", options: [{ valeur: "texte", libelle: "Texte", css: "inherit" }, { valeur: "encre", libelle: "Encre", css: "var(--encre)" }, { valeur: "or", libelle: "Or", css: "var(--or-fonce)" }] },
     ],
   },
@@ -53,8 +55,8 @@ export const FAMILLES_STYLES: FamilleStyle[] = [
     libelle: "Paragraphe",
     description: "Corps du texte (la taille sert aussi de base aux autres éléments).",
     proprietes: [
-      { cle: "taille", libelle: "Taille du texte", variable: "--sg-p-taille", options: [{ valeur: "normale", libelle: "Normale (17 px)", css: "1.0625rem" }, { valeur: "petite", libelle: "Petite (16 px)", css: "1rem" }, { valeur: "grande", libelle: "Grande (18 px)", css: "1.125rem" }] },
-      { cle: "interligne", libelle: "Interligne", variable: "--sg-p-interligne", options: [{ valeur: "normal", libelle: "Normal", css: "1.8" }, { valeur: "serre", libelle: "Serré", css: "1.65" }, { valeur: "aere", libelle: "Aéré", css: "1.95" }] },
+      { cle: "taille", libelle: "Taille du texte", variable: "--sg-p-taille", options: [{ valeur: "normale", libelle: "Normale (15 px sur téléphone, 16 px ailleurs)", css: "var(--rf-corps)" }, { valeur: "petite", libelle: "Petite (1 px de moins)", css: "calc(var(--rf-corps) - 1px)" }, { valeur: "grande", libelle: "Grande (1 px de plus)", css: "calc(var(--rf-corps) + 1px)" }] },
+      { cle: "interligne", libelle: "Interligne", variable: "--sg-p-interligne", options: [{ valeur: "normal", libelle: "Normal (1,6)", css: "var(--rf-interligne)" }, { valeur: "serre", libelle: "Serré (1,5)", css: "1.5" }, { valeur: "aere", libelle: "Aéré (1,75)", css: "1.75" }] },
       { cle: "alignement", libelle: "Alignement", variable: "--sg-p-align", options: [{ valeur: "justifie", libelle: "Justifié (césure)", css: "justify" }, { valeur: "gauche", libelle: "À gauche", css: "left" }] },
     ],
   },
@@ -63,7 +65,7 @@ export const FAMILLES_STYLES: FamilleStyle[] = [
     libelle: "Citation",
     description: "Citations ordinaires (les exergues gardent leur mise en page).",
     proprietes: [
-      { cle: "taille", libelle: "Taille", variable: "--sg-cit-taille", options: [{ valeur: "normale", libelle: "Normale", css: "1.1875rem" }, { valeur: "petite", libelle: "Petite", css: "1.0625rem" }, { valeur: "grande", libelle: "Grande", css: "1.3125rem" }] },
+      { cle: "taille", libelle: "Taille", variable: "--sg-cit-taille", options: [{ valeur: "normale", libelle: "Normale", css: "var(--rf-citation)" }, { valeur: "petite", libelle: "Petite", css: "calc(var(--rf-citation) * 0.9)" }, { valeur: "grande", libelle: "Grande", css: "calc(var(--rf-citation) * 1.1)" }] },
       { cle: "style", libelle: "Style", variable: "--sg-cit-style", options: [{ valeur: "italique", libelle: "Italique", css: "italic" }, { valeur: "droit", libelle: "Droit", css: "normal" }] },
       { cle: "filet", libelle: "Filet", variable: "--sg-cit-filet", options: [{ valeur: "or", libelle: "Or", css: "var(--or)" }, { valeur: "encre", libelle: "Encre", css: "var(--encre)" }] },
       { cle: "fond", libelle: "Fond", variable: "--sg-cit-fond", options: [{ valeur: "creme", libelle: "Crème", css: "var(--fond-2)" }, { valeur: "aucun", libelle: "Sans fond", css: "transparent" }] },
@@ -74,7 +76,7 @@ export const FAMILLES_STYLES: FamilleStyle[] = [
     libelle: "Légende",
     description: "Légendes et crédits sous les images.",
     proprietes: [
-      { cle: "taille", libelle: "Taille", variable: "--sg-leg-taille", options: [{ valeur: "normale", libelle: "Normale", css: "0.875rem" }, { valeur: "petite", libelle: "Petite", css: "0.8125rem" }, { valeur: "grande", libelle: "Grande", css: "0.9375rem" }] },
+      { cle: "taille", libelle: "Taille", variable: "--sg-leg-taille", options: [{ valeur: "normale", libelle: "Normale", css: "var(--rf-legende)" }, { valeur: "petite", libelle: "Petite", css: "0.8125rem" }, { valeur: "grande", libelle: "Grande", css: "0.9375rem" }] },
       { cle: "alignement", libelle: "Alignement", variable: "--sg-leg-align", options: [{ valeur: "centre", libelle: "Centrée", css: "center" }, { valeur: "gauche", libelle: "À gauche", css: "left" }] },
       { cle: "style", libelle: "Style", variable: "--sg-leg-style", options: [{ valeur: "droit", libelle: "Droit", css: "normal" }, { valeur: "italique", libelle: "Italique", css: "italic" }] },
     ],

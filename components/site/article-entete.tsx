@@ -1,6 +1,7 @@
 // En-tête d'un article (rubrique, titre, chapeau, signature, image de Une ou vidéo).
 // Commun à la page publique et à l'aperçu du contrôle multi-écrans : ce que la rédaction contrôle est
-// exactement ce que le lecteur voit (DIWAA RESPONSIVE GUARD).
+// exactement ce que le lecteur voit (DIWAA RESPONSIVE GUARD). Structure et mesures du référentiel éditorial
+// (docs/referentiel-editorial.md, d'après Bloomnews) : tout aligné à gauche, dans la colonne de texte.
 import Image from "next/image";
 import Link from "next/link";
 import type { ComponentProps } from "react";
@@ -36,15 +37,15 @@ export function EnTeteArticle({ a, lang, cliquable = true }: { a: ArticleEntete;
   const t = dico(lang);
   const misAJour = a.dateMiseAJour && a.datePublication && a.dateMiseAJour.getTime() - a.datePublication.getTime() > 60_000;
   return (
-    <header className="mx-auto mt-6 max-w-4xl text-center">
-      <div className="flex items-center justify-center gap-3">
+    <header className="mt-[7px] sm:mt-[15px] lg:mt-5">
+      <div className="flex flex-wrap items-center gap-3">
         <EtiquetteRubrique rubrique={a.rubrique} lang={lang} cliquable={cliquable} />
         <span className="font-titre text-xs uppercase tracking-[0.2em] text-texte-doux">{t.types[a.type]}</span>
         {a.partenaire && <span className="border border-or px-2 py-1 font-titre text-[11px] uppercase leading-none tracking-[0.12em] text-or-fonce">{t.contenuPartenaire}</span>}
       </div>
-      <h1 className={cn("mt-4 font-titre font-bold leading-[1.06] text-encre sm:mt-5 tracking-tight", classesTitre(a.tailleTitre))}>{a.titre}</h1>
-      <p className="mx-auto mt-4 max-w-3xl font-serif text-[1.0625rem] leading-relaxed text-texte-doux sm:mt-6 sm:text-[1.375rem]">{a.chapeau}</p>
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13px] text-texte-doux sm:mt-7 sm:gap-x-5 sm:gap-y-2 sm:text-sm">
+      <h1 className={cn("mt-3 font-titre font-bold leading-(--rf-h1-interligne) tracking-[-0.04em] text-encre text-balance", classesTitre(a.tailleTitre))}>{a.titre}</h1>
+      <p className="mt-2 font-serif text-(length:--rf-chapo) leading-[1.4] text-texte-doux">{a.chapeau}</p>
+      <div className="mt-[15px] flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] leading-[1.7] text-texte-doux lg:mt-5">
         <span>
           {t.Par}{" "}
           <Link href={lien(lang, `/auteur/${a.auteur.id}`)} className="font-semibold text-encre hover:text-or-fonce">{a.auteur.nom}</Link>
@@ -69,19 +70,19 @@ export function EnTeteArticle({ a, lang, cliquable = true }: { a: ArticleEntete;
   );
 }
 
-/** Image de Une (avec son point focal) ou vidéo. */
+/** Image de Une (avec son point focal) ou vidéo : largeur de la colonne de texte, format 2:1, légende à droite. */
 export function UneArticle({ a }: { a: ArticleEntete }) {
   return (
-    <div className="mx-auto mt-6 max-w-5xl sm:mt-10">
+    <div className="mt-[15px] lg:mt-[30px]">
       {a.type === "VIDEO" && a.videoUrl ? (
         <LecteurVideo url={a.videoUrl} titre={a.titre} />
       ) : (
         a.imageUneUrl && (
           <figure>
-            <div className="relative aspect-[16/9] overflow-hidden bg-fond-2">
-              <Image src={a.imageUneUrl} unoptimized={!imageOptimisable(a.imageUneUrl)} alt={a.imageUneAlt || a.titre} fill preload sizes="(min-width: 1024px) 1024px, 100vw" className="object-cover" style={{ objectPosition: positionFocale(a.imageUnePoint) }} />
+            <div className="relative aspect-[2/1] overflow-hidden bg-fond-2">
+              <Image src={a.imageUneUrl} unoptimized={!imageOptimisable(a.imageUneUrl)} alt={a.imageUneAlt || a.titre} fill preload sizes="(min-width: 1024px) 750px, 100vw" className="object-cover" style={{ objectPosition: positionFocale(a.imageUnePoint) }} />
             </div>
-            {a.imageUneAlt && <figcaption className="mt-2 text-xs text-texte-doux">{a.imageUneAlt}</figcaption>}
+            {a.imageUneAlt && <figcaption className="mt-[3px] text-right text-xs leading-[2] text-texte-doux">{a.imageUneAlt}</figcaption>}
           </figure>
         )
       )}

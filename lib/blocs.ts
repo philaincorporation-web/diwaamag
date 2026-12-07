@@ -289,10 +289,11 @@ export function attributsTexte(attrs: Record<string, unknown> | undefined): Reco
 
 /* Taille du titre de l'article (champ Article.tailleTitre). Classes complètes, lisibles par Tailwind. */
 export const TAILLES_TITRE = [
-  { valeur: "normale", libelle: "Normale", classes: "text-[1.75rem] sm:text-5xl lg:text-6xl" },
-  { valeur: "reduite", libelle: "Réduite (titre long)", classes: "text-[1.5rem] sm:text-4xl lg:text-5xl" },
-  { valeur: "grande", libelle: "Grande", classes: "text-[2rem] sm:text-6xl lg:text-7xl" },
-  { valeur: "tres-grande", libelle: "Très grande (titre court)", classes: "text-[2.25rem] sm:text-7xl lg:text-8xl" },
+  // Taille de base : --rf-h1 du référentiel éditorial (app/globals.css), propre à chaque écran ; les autres en sont des multiples.
+  { valeur: "normale", libelle: "Normale", classes: "text-(length:--rf-h1)" },
+  { valeur: "reduite", libelle: "Réduite (titre long)", classes: "text-[length:calc(var(--rf-h1)*0.85)]" },
+  { valeur: "grande", libelle: "Grande", classes: "text-[length:calc(var(--rf-h1)*1.15)]" },
+  { valeur: "tres-grande", libelle: "Très grande (titre court)", classes: "text-[length:calc(var(--rf-h1)*1.3)]" },
 ] as const;
 export type TailleTitre = (typeof TAILLES_TITRE)[number]["valeur"];
 

@@ -41,16 +41,16 @@ async function Contenu({ params }: { params: PageProps<"/admin/cadre-responsive/
         <EnTete rubriques={nav} />
         <main id="contenu">
           {/* Mêmes conteneurs que app/[lang]/article/[slug]/page.tsx. */}
-          <article className="mx-auto max-w-7xl px-6 pt-8 pb-16 lg:px-4" lang="fr">
-            <EnTeteArticle a={a} lang="fr" cliquable={false} />
-            <UneArticle a={a} />
-            <div className="mx-auto mt-6 grid max-w-6xl gap-10 sm:mt-10 sm:gap-12 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <article className="mx-auto max-w-[1170px] px-(--rf-marge-page) pt-8 pb-16" lang="fr">
+            <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_390px]">
               <div className="min-w-0">
-                <div className="mb-8 h-14 border-y border-ligne" aria-hidden />
+                <EnTeteArticle a={a} lang="fr" cliquable={false} />
+                <UneArticle a={a} />
+                <div className="mt-[15px] mb-[30px] h-14 border-y border-ligne lg:mt-[30px]" aria-hidden />
                 <TexteRiche doc={contenu} reperes />
               </div>
               {/* Place de la colonne publicitaire (sans diffuser de publicité depuis le back-office). */}
-              <aside aria-label="Colonne publicitaire" className="hidden lg:flex lg:flex-col lg:gap-8">
+              <aside aria-label="Colonne publicitaire" className="hidden lg:flex lg:flex-col lg:gap-8 lg:pl-[30px] lg:pr-[15px]">
                 <div className="grid h-[250px] place-items-center bg-fond-2 text-xs text-texte-doux">Pavé publicitaire 300 × 250</div>
                 <div className="grid h-[600px] place-items-center bg-fond-2 text-xs text-texte-doux">Grand format 300 × 600</div>
               </aside>

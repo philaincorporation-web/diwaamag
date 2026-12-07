@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -91,37 +92,38 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
       <CompteurVues slug={a.slug} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      {/* Marge latérale plus large sur téléphone et tablette (24 px) : confort de lecture du texte justifié. */}
-      <article className="mx-auto max-w-7xl px-6 pt-8 lg:px-4" lang={a.traduit ? lang : "fr"}>
-        <nav aria-label={t.filAriane} className="flex items-center gap-1 text-xs text-texte-doux">
-          <Link href={lien(lang, "/")} className="hover:text-or-fonce">{t.accueil}</Link>
-          <ChevronRight className="size-3" aria-hidden />
-          <Link href={lien(lang, `/rubrique/${a.rubrique.slug}`)} className="hover:text-or-fonce">{a.rubrique.nom}</Link>
-        </nav>
-
-        {lang !== "fr" && (!a.traduit || a.traductionAuto) && (
-          <p lang={lang} className="mx-auto mt-6 flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 border-l-4 border-or bg-fond-2 px-4 py-3 text-sm">
-            <Languages className="size-4 shrink-0 text-or-fonce" aria-hidden />
-            <span>{a.traduit ? t.traductionAuto : t.traductionIndisponible}</span>
-            {!a.traduit && (
-              <a
-                href={`https://translate.google.com/translate?sl=fr&tl=${lang}&u=${encodeURIComponent(urlFrancaise)}`}
-                target="_blank"
-                rel="noopener"
-                className="font-semibold text-or-fonce underline"
-              >
-                {t.traduireAvecGoogle}
-              </a>
-            )}
-          </p>
-        )}
-
-        <EnTeteArticle a={a} lang={lang} />
-        <UneArticle a={a} />
-
-        <div className="mx-auto mt-6 grid max-w-6xl gap-10 sm:mt-10 sm:gap-12 lg:grid-cols-[minmax(0,1fr)_300px]">
+      {/* Gabarit du référentiel éditorial (d'après Bloomnews) : conteneur de 1170 px, colonne de texte de 750 px et
+          colonne latérale de 390 px dès le haut de la page ; fil d'Ariane, en-tête, image et partage dans la colonne. */}
+      <article className="mx-auto max-w-[1170px] px-(--rf-marge-page) pt-8" lang={a.traduit ? lang : "fr"}>
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_390px]">
           <div className="min-w-0">
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-y border-ligne py-4">
+            <nav aria-label={t.filAriane} className="flex items-center gap-1 text-sm text-texte-doux">
+              <Link href={lien(lang, "/")} className="transition-colors duration-200 hover:text-or-fonce">{t.accueil}</Link>
+              <ChevronRight className="size-3" aria-hidden />
+              <Link href={lien(lang, `/rubrique/${a.rubrique.slug}`)} className="transition-colors duration-200 hover:text-or-fonce">{a.rubrique.nom}</Link>
+            </nav>
+
+            {lang !== "fr" && (!a.traduit || a.traductionAuto) && (
+              <p lang={lang} className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 border-l-4 border-or bg-fond-2 px-4 py-3 text-sm">
+                <Languages className="size-4 shrink-0 text-or-fonce" aria-hidden />
+                <span>{a.traduit ? t.traductionAuto : t.traductionIndisponible}</span>
+                {!a.traduit && (
+                  <a
+                    href={`https://translate.google.com/translate?sl=fr&tl=${lang}&u=${encodeURIComponent(urlFrancaise)}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="font-semibold text-or-fonce underline"
+                  >
+                    {t.traduireAvecGoogle}
+                  </a>
+                )}
+              </p>
+            )}
+
+            <EnTeteArticle a={a} lang={lang} />
+            <UneArticle a={a} />
+
+            <div className="mt-[15px] mb-[30px] flex flex-wrap items-center justify-between gap-4 border-y border-ligne py-4 lg:mt-[30px]">
               <BoutonsPartage titre={a.titre} url={url} />
               <LectureAudio texte={`${a.titre}. ${a.chapeau}. ${texteBrut(a.contenu)}`} />
             </div>
@@ -161,12 +163,13 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
               <BoutonsPartage titre={a.titre} url={url} />
             </div>
 
-            <div className="mt-10 flex gap-5 bg-fond-2 p-6">
-              <div className="grid size-16 shrink-0 place-items-center rounded-full bg-noir font-titre text-2xl text-or">{a.auteur.nom.slice(0, 1)}</div>
+            <div className="mt-10 flex gap-4 bg-fond-2 p-4 sm:gap-5 sm:p-6">
+              {/* Monogramme du magazine (icône officielle, carrée) dans le cercle, à la place de l'initiale de l'auteur. */}
+              <Image src="/icons/icon-192.png" alt="" width={64} height={64} className="size-12 shrink-0 rounded-full bg-noir object-cover ring-1 ring-or/40 sm:size-16" />
               <div>
-                <p className="font-titre text-xs uppercase tracking-[0.2em] text-or-fonce">{t.aProposAuteur}</p>
-                <Link href={lien(lang, `/auteur/${a.auteur.id}`)} className="mt-1 block text-lg font-bold hover:text-or-fonce">{a.auteur.nom}</Link>
-                {a.auteur.bio && <p className="mt-2 text-sm leading-relaxed text-texte-doux">{a.auteur.bio}</p>}
+                <p className="font-titre text-[10px] uppercase tracking-[0.2em] text-or-fonce sm:text-xs">{t.aProposAuteur}</p>
+                <Link href={lien(lang, `/auteur/${a.auteur.id}`)} className="mt-1 block text-[15px] font-bold transition-colors duration-200 hover:text-or-fonce sm:text-lg">{a.auteur.nom}</Link>
+                {a.auteur.bio && <p className="mt-1.5 text-[13px] leading-relaxed text-texte-doux sm:mt-2 sm:text-sm">{a.auteur.bio}</p>}
               </div>
             </div>
 
@@ -178,42 +181,42 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
               </div>
             )}
 
+            <ArticlesLies articleId={a.id} rubriqueId={a.rubriqueId} motCleIds={a.motsCles.map((m) => m.motCleId)} lang={lang} />
+
             <Commentaires articleId={a.id} lang={lang} />
           </div>
           {/* Contenu partenaire : aucun autre annonceur, la colonne garde « Les plus lus » et la newsletter. */}
           {a.partenaire ? (
-            <div className="space-y-12 lg:sticky lg:top-24 lg:self-start">
+            <div className="mt-12 space-y-12 lg:sticky lg:top-24 lg:mt-0 lg:self-start lg:pl-[30px] lg:pr-[15px]">
               <BlocPlusLus lang={lang} />
               <BlocNewsletter lang={lang} />
             </div>
           ) : (
             // Colonne publicitaire : pavés par ordre de priorité, puis le half-page ART-03 qui suit la lecture.
-            <ColonnePub lang={lang} />
+            <ColonnePub lang={lang} className="lg:pl-[30px] lg:pr-[15px]" />
           )}
         </div>
       </article>
 
-      <ArticlesLies articleId={a.id} rubriqueId={a.rubriqueId} motCleIds={a.motsCles.map((m) => m.motCleId)} lang={lang} />
     </>
   );
 }
 
 async function ArticlesLies({ articleId, rubriqueId, motCleIds, lang }: { articleId: string; rubriqueId: string; motCleIds: string[]; lang: Langue }) {
-  const lies = await getArticlesLies(articleId, rubriqueId, motCleIds, lang, 4);
+  // Dans la colonne de texte, après l'auteur et avant les commentaires, sur trois colonnes (référentiel éditorial).
+  const lies = await getArticlesLies(articleId, rubriqueId, motCleIds, lang, 3);
   if (lies.length === 0) return null;
   return (
-    <section className="mt-16 bg-fond-2 py-14" aria-labelledby="lies">
-      <div className="mx-auto max-w-7xl px-4">
-        <TitreBloc lang={lang}>
-          <span id="lies">{dico(lang).aLireAussi}</span>
-        </TitreBloc>
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          {lies.map((l, i) => (
-            <Apparition key={l.id} delai={i * 0.06}>
-              <CarteVerticale article={l} lang={lang} chapeau={false} sizes="(min-width: 1024px) 25vw, 50vw" />
-            </Apparition>
-          ))}
-        </div>
+    <section className="mt-14" aria-labelledby="lies">
+      <TitreBloc lang={lang}>
+        <span id="lies">{dico(lang).aLireAussi}</span>
+      </TitreBloc>
+      <div className="grid gap-6 sm:grid-cols-3">
+        {lies.map((l, i) => (
+          <Apparition key={l.id} delai={i * 0.06}>
+            <CarteVerticale article={l} lang={lang} chapeau={false} sizes="(min-width: 1024px) 250px, (min-width: 640px) 33vw, 100vw" />
+          </Apparition>
+        ))}
       </div>
     </section>
   );
