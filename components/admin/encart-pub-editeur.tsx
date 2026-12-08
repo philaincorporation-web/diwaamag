@@ -34,15 +34,65 @@ function groupes(campagnes: CampagneTransition[]): [string, CampagneTransition[]
 }
 
 const CHAMP = "h-9 w-full border border-ligne bg-fond px-2 text-sm outline-none focus:border-or";
+const TYPES_VISUEL = "image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm";
+
+type Visuel = { fichier: File; apercu: string } | null;
+
+/** Choix d'un visuel dans l'explorateur de fichiers, avec aperçu à l'échelle du format visé. */
+function ChoixVisuel({ titre, format, ratio, valeur, onChange, facultatif = false }: { titre: string; format: string; ratio: string; valeur: Visuel; onChange: (f: File | null) => void; facultatif?: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="min-w-0 space-y-1.5 border border-ligne p-2">
+      <p className="text-xs font-semibold">
+        {titre} {facultatif ? <span className="font-normal text-texte-doux">(facultatif)</span> : <span className="text-danger">*</span>}
+      </p>
+      <p className="text-[11px] text-texte-doux">{format}</p>
+      <div className="grid place-items-center bg-fond-2" style={{ aspectRatio: ratio }}>
+        {valeur ? (
+          valeur.fichier.type.startsWith("video/") ? (
+            <video src={valeur.apercu} muted playsInline className="max-h-full max-w-full" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element -- aperçu local du fichier choisi
+            <img src={valeur.apercu} alt="" className="max-h-full max-w-full object-contain" />
+          )
+        ) : (
+          <Megaphone className="size-5 text-texte-doux" aria-hidden />
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => input.current?.click()} className="inline-flex h-8 items-center gap-1.5 border border-or bg-or-clair/40 px-2.5 text-xs font-semibold hover:bg-or-clair">
+          <Upload className="size-3.5" aria-hidden /> {valeur ? "Changer" : "Choisir sur l'ordinateur"}
+        </button>
+        {valeur && (
+          <button type="button" onClick={() => onChange(null)} className="text-xs text-texte-doux underline hover:text-danger">
+            Retirer
+          </button>
+        )}
+      </div>
+      {valeur && <p className="truncate text-[11px] text-texte-doux">{valeur.fichier.name}</p>}
+      <input ref={input} type="file" accept={TYPES_VISUEL} className="sr-only" tabIndex={-1} onChange={(e) => { onChange(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+    </div>
+  );
+}
+
+async function televerser(fichier: File, alt: string): Promise<{ url: string } | { erreur: string }> {
+  const fd = new FormData();
+  fd.set("fichier", fichier);
+  fd.set("texteAlternatif", alt);
+  const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.media?.url) return { erreur: data.erreur ?? `L'envoi de « ${fichier.name} » a échoué.` };
+  return { url: data.media.url as string };
+}
 
 /**
- * Nouvelle publicité depuis l'ordinateur : le visuel est choisi dans l'explorateur de fichiers, envoyé dans la
- * médiathèque, puis une campagne de transition est créée et placée dans ce bloc.
+ * Nouvelle publicité depuis l'ordinateur : un visuel pour ordinateur et tablette, et au besoin un visuel distinct
+ * pour téléphone, choisis dans l'explorateur de fichiers, envoyés dans la médiathèque ; une campagne de transition
+ * est alors créée et placée dans ce bloc.
  */
 function NouvellePublicite({ onCreee, onFermer }: { onCreee: (c: CampagneTransition) => void; onFermer: () => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [fichier, setFichier] = useState<File | null>(null);
-  const [apercu, setApercu] = useState<string | null>(null);
+  const [ordinateur, setOrdinateur] = useState<Visuel>(null);
+  const [telephone, setTelephone] = useState<Visuel>(null);
   const [annonceur, setAnnonceur] = useState("");
   const [lien, setLien] = useState("https://");
   const [alt, setAlt] = useState("");
@@ -50,34 +100,33 @@ function NouvellePublicite({ onCreee, onFermer }: { onCreee: (c: CampagneTransit
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const choisir = (f: File | null) => {
-    setFichier(f);
-    setApercu((ancien) => {
-      if (ancien) URL.revokeObjectURL(ancien);
-      return f ? URL.createObjectURL(f) : null;
+  const choisir = (set: (f: (v: Visuel) => Visuel) => void) => (f: File | null) =>
+    set((ancien) => {
+      if (ancien) URL.revokeObjectURL(ancien.apercu);
+      return f ? { fichier: f, apercu: URL.createObjectURL(f) } : null;
     });
-  };
 
   const envoyer = async () => {
-    if (!fichier || enCours) return;
+    if (!ordinateur || enCours) return;
     setErreur(null);
     if (annonceur.trim().length < 2) return setErreur("Indiquez l'annonceur.");
     if (!/^https?:\/\/.+\..+/i.test(lien.trim())) return setErreur("Le lien doit être une adresse complète, ex. https://annonceur.ga");
     if (alt.trim().length < 3) return setErreur("Décrivez le visuel (texte alternatif).");
     setEnCours(true);
-    const fd = new FormData();
-    fd.set("fichier", fichier);
-    fd.set("texteAlternatif", alt.trim());
-    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    const [a, b] = await Promise.all([televerser(ordinateur.fichier, alt.trim()), telephone ? televerser(telephone.fichier, alt.trim()) : Promise.resolve(null)]);
+    if ("erreur" in a) {
       setEnCours(false);
-      return setErreur(data.erreur ?? "L'envoi du visuel a échoué.");
+      return setErreur(a.erreur);
     }
-    const r = await creerPubliciteDepuisEditeur({ annonceur, lien, imageUrl: data.media.url, imageAlt: alt, partout });
+    if (b && "erreur" in b) {
+      setEnCours(false);
+      return setErreur(b.erreur);
+    }
+    const r = await creerPubliciteDepuisEditeur({ annonceur, lien, imageUrl: a.url, imageMobileUrl: b?.url ?? "", imageAlt: alt, partout });
     setEnCours(false);
     if (!r.ok) return setErreur(r.message);
-    choisir(null);
+    choisir(setOrdinateur)(null);
+    choisir(setTelephone)(null);
     onCreee(r.campagne);
   };
 
@@ -89,31 +138,11 @@ function NouvellePublicite({ onCreee, onFermer }: { onCreee: (c: CampagneTransit
           <X className="size-4" />
         </button>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => input.current?.click()} className="inline-flex h-9 items-center gap-1.5 border border-or bg-or-clair/40 px-3 text-sm font-semibold hover:bg-or-clair">
-          <Upload className="size-4" aria-hidden /> {fichier ? "Changer de fichier" : "Choisir le visuel sur l'ordinateur"}
-        </button>
-        {fichier && <span className="min-w-0 truncate text-xs text-texte-doux">{fichier.name}</span>}
-        <input
-          ref={input}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm"
-          className="sr-only"
-          tabIndex={-1}
-          onChange={(e) => choisir(e.target.files?.[0] ?? null)}
-        />
+      <div className="grid gap-2 sm:grid-cols-[3fr_2fr]">
+        <ChoixVisuel titre="Format ordinateur et tablette" format="Bannière 1456 × 180 px (affichée 728 × 90)" ratio="1456 / 180" valeur={ordinateur} onChange={choisir(setOrdinateur)} />
+        <ChoixVisuel titre="Format téléphone" format="960 × 300 px (640 × 200 accepté). Sans lui, le format ordinateur est réduit." ratio="960 / 300" valeur={telephone} onChange={choisir(setTelephone)} facultatif />
       </div>
-      {apercu && fichier && (
-        <div className="grid h-24 place-items-center bg-fond-2">
-          {fichier.type.startsWith("video/") ? (
-            <video src={apercu} muted playsInline className="max-h-full max-w-full" />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- aperçu local du fichier choisi
-            <img src={apercu} alt="" className="max-h-full max-w-full object-contain" />
-          )}
-        </div>
-      )}
-      <p className="text-[11px] text-texte-doux">Format conseillé : bannière 1456 × 180 px (affichée 728 × 90 sur ordinateur). Le visuel est montré en entier, jamais rogné.</p>
+      <p className="text-[11px] text-texte-doux">Chaque visuel est montré en entier, jamais rogné.</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <input value={annonceur} onChange={(e) => setAnnonceur(e.target.value)} maxLength={120} placeholder="Annonceur *" aria-label="Annonceur" className={CHAMP} />
         <input value={lien} onChange={(e) => setLien(e.target.value)} maxLength={1000} placeholder="Lien au clic (https://…) *" aria-label="Lien au clic" className={CHAMP} />
@@ -124,7 +153,7 @@ function NouvellePublicite({ onCreee, onFermer }: { onCreee: (c: CampagneTransit
         <span>Diffuser aussi dans les autres articles (sinon : seulement ici et là où la rédaction l&apos;insère)</span>
       </label>
       {erreur && <p className="text-sm font-medium text-danger">{erreur}</p>}
-      <button type="button" onClick={() => void envoyer()} disabled={!fichier || enCours} className="inline-flex h-9 items-center gap-1.5 bg-noir px-4 text-sm font-semibold text-or disabled:opacity-50">
+      <button type="button" onClick={() => void envoyer()} disabled={!ordinateur || enCours} className="inline-flex h-9 items-center gap-1.5 bg-noir px-4 text-sm font-semibold text-or disabled:opacity-50">
         {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />} Créer et insérer ici
       </button>
     </div>

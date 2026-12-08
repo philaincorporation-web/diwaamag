@@ -94,6 +94,13 @@ const schemaRapide = z.object({
   annonceur: z.string().trim().min(2, "Indiquez l'annonceur.").max(120),
   lien: z.string().trim().max(1000).refine((v) => /^https?:\/\//i.test(v), "Le lien doit commencer par https://"),
   imageUrl: z.string().trim().min(1).max(1000).refine(adresseImage, "Adresse du visuel invalide."),
+  imageMobileUrl: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .transform((v) => v || null)
+    .refine((v) => v === null || adresseImage(v), "Adresse du visuel téléphone invalide."),
   imageAlt: z.string().trim().min(3, "Décrivez le visuel (texte alternatif).").max(200),
   partout: z.boolean().default(false),
 });
