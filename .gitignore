@@ -48,3 +48,7 @@ next-env.d.ts
 # imports PDF stockés localement en développement
 /.imports/
 /public/uploads/
+
+# Fichiers sources gardés en local, hors dépôt
+/public/Ils soutiennent Diwaa Mag/
+/public/images/drive-download-*.zip
