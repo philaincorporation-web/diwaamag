@@ -302,8 +302,8 @@ svg.lucide {
   margin: 2.5em 0;
 }
 /* ——— Blocs de mise en page (lib/blocs.ts) : mêmes règles dans l'éditeur et sur le site. ———
-   Site : <figure class="bloc-image" data-taille data-alignement><img data-format data-point></figure>.
-   Éditeur : <img data-taille data-alignement data-format data-point> directement dans le texte. */
+   Site et éditeur : <figure class="bloc-image" data-taille data-alignement><img data-format data-point></figure>
+   (dans l'éditeur, la légende se saisit directement sous l'image). */
 .corps-article {
   display: flow-root; /* contient les images placées à gauche ou à droite */
   /* Les blocs s'adaptent à la largeur du texte (et non de l'écran) : l'aperçu tablette / téléphone de
@@ -380,6 +380,87 @@ svg.lucide {
 .corps-article .bloc-encadre,
 .corps-article .bloc-section {
   clear: both;
+}
+
+/* ——— Collage photo (lib/blocs.ts, casesCollage) : mosaïque de photos, texte à côté. ———
+   <div.bloc-collage data-cote> <div.bloc-collage-corps> <div.bloc-collage-texte/> <figure.bloc-collage-photos>
+   <div.bloc-collage-grille> <div.bloc-collage-case data-case>img</…> </figure> </…> </…>
+   La mosaïque suit la largeur qui lui est donnée (requêtes de conteneur) : 4 colonnes dès 480 px, sinon 2 ; le texte
+   passe à côté dès 600 px, sinon au-dessus. Les cases remplissent toujours des rangées entières. */
+.corps-article .bloc-collage {
+  clear: both;
+  margin: 2.25em 0;
+  container: collage / inline-size;
+}
+.corps-article .bloc-collage-corps {
+  display: grid;
+  gap: 1rem;
+}
+.corps-article .bloc-collage-texte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.corps-article .bloc-collage-texte > :first-child { margin-top: 0; }
+.corps-article .bloc-collage-texte > :last-child { margin-bottom: 0; }
+.corps-article .bloc-collage-texte :is(h2, h3) { margin-top: 0; line-height: 1.15; }
+.corps-article .bloc-collage-texte p { font-size: 0.9em; line-height: 1.6; color: var(--texte-doux); }
+.corps-article .bloc-collage[data-cote="aucun"] .bloc-collage-texte { display: none; }
+@container collage (min-width: 600px) {
+  .corps-article .bloc-collage:not([data-cote="aucun"]) .bloc-collage-corps {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
+    gap: 1.75rem;
+  }
+  .corps-article .bloc-collage[data-cote="droite"] .bloc-collage-corps { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); }
+  .corps-article .bloc-collage[data-cote="droite"] .bloc-collage-texte { order: 2; }
+  /* Comme une planche de magazine : le titre en haut, le texte en bas de la colonne. */
+  .corps-article .bloc-collage-texte > :is(h2, h3) + * { margin-top: auto; padding-top: 1rem; }
+}
+.corps-article .bloc-collage-photos {
+  margin: 0;
+  min-width: 0;
+  container: photos / inline-size;
+}
+.corps-article .bloc-collage-grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: calc((100cqi - 0.5rem) / 2 * 0.8);
+  grid-auto-flow: dense;
+  gap: 0.5rem;
+}
+@container photos (min-width: 480px) {
+  .corps-article .bloc-collage-grille {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: calc((100cqi - 1.5rem) / 4 * 0.8);
+    gap: 0.5rem;
+  }
+}
+.corps-article .bloc-collage-case {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--fond-2);
+}
+.corps-article .bloc-collage-case[data-case="large"] { grid-column: span 2; }
+.corps-article .bloc-collage-case[data-case="grande"] { grid-column: span 2; grid-row: span 2; }
+.corps-article .bloc-collage-case[data-case="pleine"] { grid-column: 1 / -1; grid-row: span 2; }
+.corps-article .bloc-collage-case img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  object-fit: cover;
+}
+.corps-article .bloc-collage-photos figcaption {
+  margin-top: 0.5rem;
+  text-align: var(--sg-leg-align, center);
+  font-family: var(--font-sans);
+  font-style: var(--sg-leg-style, inherit);
+  font-size: var(--sg-leg-taille, var(--rf-legende));
+  line-height: 1.5;
+  color: var(--texte-doux);
 }
 
 /* Colonnes : empilées sur téléphone, côte à côte à partir de la tablette. */

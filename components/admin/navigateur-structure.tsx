@@ -29,6 +29,7 @@ import {
   List,
   ListOrdered,
   Link2,
+  LayoutGrid,
   Lock,
   LockOpen,
   Megaphone,
@@ -89,6 +90,7 @@ const NOMS: Record<string, string> = {
   espaceur: "Espaceur",
   encartPub: "Publicité",
   lireAussi: "Lire aussi",
+  collage: "Collage photo",
 };
 
 const ICONES: Record<string, LucideIcon> = {
@@ -107,6 +109,7 @@ const ICONES: Record<string, LucideIcon> = {
   espaceur: MoveVertical,
   encartPub: Megaphone,
   lireAussi: Link2,
+  collage: LayoutGrid,
 };
 
 const ICONES_APPAREILS: Record<string, LucideIcon> = { ordinateur: MonitorOff, tablette: TabletSmartphone, telephone: Smartphone };

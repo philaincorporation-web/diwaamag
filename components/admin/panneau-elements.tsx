@@ -40,6 +40,7 @@ import {
   Link2,
   Star,
   LayoutTemplate,
+  LayoutGrid,
   MoreHorizontal,
   BookmarkPlus,
   type LucideIcon,
@@ -111,6 +112,22 @@ function catalogue(pubs: boolean): ElementBloc[] {
     { id: "numeros", libelle: "Liste numérotée", groupe: "Texte", Icone: ListOrdered, contenu: () => liste("orderedList") },
     { id: "image", libelle: "Image", groupe: "Médias", Icone: IconeImage },
     { id: "video", libelle: "Vidéo YouTube", groupe: "Médias", Icone: Clapperboard, racine: true },
+    {
+      id: "collage",
+      libelle: "Collage photo",
+      groupe: "Médias",
+      Icone: LayoutGrid,
+      racine: true,
+      description: "Mosaïque de photos avec un texte à côté : les photos s'emboîtent dans des cases grandes et petites, sur tous les écrans.",
+      contenu: () => ({
+        type: "collage",
+        attrs: { images: [], cote: "gauche" },
+        content: [
+          { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Titre du collage" }] },
+          paragraphe(),
+        ],
+      }),
+    },
     {
       id: "exergue",
       libelle: "Exergue",
@@ -486,6 +503,7 @@ const NOMS_BLOCS: Record<string, string> = {
   encadre: "Encadré",
   encartPub: "Publicité",
   lireAussi: "Lire aussi",
+  collage: "Collage photo",
   section: "Section",
   espaceur: "Espaceur",
 };

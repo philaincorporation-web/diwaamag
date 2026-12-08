@@ -2,10 +2,11 @@
 // Le HTML produit dans l'éditeur porte les mêmes classes et attributs que le rendu du site
 // (components/site/texte-riche.tsx) : la feuille de styles commune (globals.css) donne le même aspect.
 
-import { Extension, Node, mergeAttributes, type Editor } from "@tiptap/react";
+import { Extension, Node, ReactNodeViewRenderer, mergeAttributes, type Editor } from "@tiptap/react";
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import ImageExt from "@tiptap/extension-image";
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { VueImage, attributsFigure } from "@/components/admin/image-editeur";
 import {
   CONTENU_INTERNE,
   CONTENU_COLONNE,
@@ -28,6 +29,7 @@ import {
   lireHauteurEspaceur,
   lireEmpilement,
   attributVariante,
+  lireCadrage,
 } from "@/lib/blocs";
 
 /** Attribut enregistré dans le JSON et reporté en data-* dans le HTML de l'éditeur. */
@@ -43,7 +45,10 @@ function attribut(nom: string, defaut: string | null, lire?: (v: unknown) => str
   };
 }
 
-/** Image : taille, placement, cadrage, point de cadrage, crédit (la légende reste l'attribut « title »). */
+/**
+ * Image : taille, placement, cadrage, point de cadrage, cadrage manuel (« x,y »), crédit (la légende reste
+ * l'attribut « title »). Affichée comme sur le site, légende et crédit modifiables sous l'image (image-editeur.tsx).
+ */
 export const ImageMiseEnPage = ImageExt.extend({
   addAttributes() {
     return {
@@ -52,8 +57,12 @@ export const ImageMiseEnPage = ImageExt.extend({
       alignement: attribut("alignement", "centre", lireAlignement),
       format: attribut("format", "original", lireFormat),
       point: attribut("point", "centre", lirePoint),
+      cadrage: attribut("cadrage", null, (v) => (lireCadrage(v) ? String(v) : "")),
       credit: attribut("credit", null),
     };
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(VueImage, { as: "figure", className: "bloc-image", attrs: attributsFigure });
   },
 }).configure({ HTMLAttributes: { class: "max-w-full" } });
 

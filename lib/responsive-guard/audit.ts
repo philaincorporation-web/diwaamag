@@ -115,8 +115,10 @@ export function auditer(doc: Document, options: OptionsAudit = {}): Probleme[] {
       const ecart = Math.abs(r.width / r.height / (img.naturalWidth / img.naturalHeight) - 1);
       if (ecart > SEUILS.deformation) ajouter("IMAGE_DEFORMEE", img, `Proportions modifiées de ${Math.round(ecart * 100)} %.`);
     }
-    // Recadrage (object-fit: cover) : part de la photo qui n'est pas montrée sur cet écran.
-    if (dansTexte && img.naturalWidth && img.naturalHeight && r.width && r.height && ajustement === "cover") {
+    // Recadrage (object-fit: cover) : part de la photo qui n'est pas montrée sur cet écran. Sauf recadrage voulu par
+    // la rédaction : case d'un collage photo, ou cadrage réglé à la main (object-position posé sur l'image).
+    const recadrageVoulu = Boolean(img.closest(".bloc-collage-case")) || Boolean(img.style.objectPosition);
+    if (dansTexte && !recadrageVoulu && img.naturalWidth && img.naturalHeight && r.width && r.height && ajustement === "cover") {
       const naturel = img.naturalWidth / img.naturalHeight;
       const affiche = r.width / r.height;
       const cachee = 1 - Math.min(naturel, affiche) / Math.max(naturel, affiche);

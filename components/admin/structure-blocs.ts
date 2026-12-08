@@ -28,6 +28,7 @@ export const TYPES_STRUCTURE = [
   "espaceur",
   "encartPub",
   "lireAussi",
+  "collage",
 ];
 
 /** Méta des transactions qui ne font qu'attribuer des identifiants : l'article n'est pas « modifié » pour autant. */

@@ -50,6 +50,7 @@ import { InsereurBlocs, PanneauElements, PanneauPublicites, TYPE_GLISSER, positi
 import type { TiptapDoc, TiptapNode } from "@/lib/content";
 import { SelecteurMedia, type MediaLeger } from "@/components/admin/mediatheque";
 import { EncartPub, type CampagneTransition } from "@/components/admin/encart-pub-editeur";
+import { Collage } from "@/components/admin/collage-editeur";
 import { cn } from "@/lib/cn";
 import { sourceAutorisee } from "@/lib/image-studio/adresses";
 import { BoutonRetoucher } from "@/components/admin/image-studio/modale";
@@ -609,6 +610,7 @@ export function EditeurRiche({
       Youtube.configure({ nocookie: true, width: 640, height: 360 }),
       // Toujours chargé : un bloc « Publicité » déjà présent n'est jamais perdu (traductions comprises).
       EncartPub.configure({ campagnes: campagnes ?? [] }),
+      Collage.configure({ medias }),
       TransitionsAuto.configure({ minimum: pubs ? TRANSITIONS_MINIMUM : 0 }),
       ConsignesModele,
       Placeholder.configure({ placeholder: "Rédigez votre article… Utilisez les intertitres pour structurer la lecture." }),

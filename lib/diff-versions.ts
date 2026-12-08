@@ -16,6 +16,7 @@ const NOMS: Record<string, string> = {
   encartPub: "Publicité",
   espaceur: "Espaceur",
   lireAussi: "Lire aussi",
+  collage: "Collage photo",
 };
 
 function nomBloc(n: TiptapNode) {

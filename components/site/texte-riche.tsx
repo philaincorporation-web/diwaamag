@@ -6,7 +6,7 @@ import { sansMasques, slugify, texteBrut } from "@/lib/content";
 import { imageOptimisable } from "@/lib/images";
 import { attributsAppareils, cssAppareils, utiliseAppareils } from "@/lib/appareils";
 import { dico, lien, type Langue } from "@/lib/i18n";
-import { attributVariante, attributsSection, attributsTexte, lireEmpilement, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
+import { attributVariante, attributsSection, attributsTexte, casesCollage, lireCoteCollage, lirePhotosCollage, positionCadrage, lireEmpilement, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
 
 function lienSur(href: unknown): string | null {
   if (typeof href !== "string") return null;
@@ -178,6 +178,7 @@ function rendre(n: TiptapNode, lang: Langue): React.ReactNode {
             sizes={`(min-width: 768px) ${largeur}px, 100vw`}
             data-format={lireFormat(n.attrs?.format)}
             data-point={lirePoint(n.attrs?.point)}
+            style={positionCadrage(n.attrs?.cadrage) ? { objectPosition: positionCadrage(n.attrs?.cadrage) } : undefined}
           />
           {(legende || credit) && (
             <figcaption>
@@ -186,6 +187,37 @@ function rendre(n: TiptapNode, lang: Langue): React.ReactNode {
             </figcaption>
           )}
         </figure>
+      );
+    }
+    case "collage": {
+      const photos = lirePhotosCollage(n.attrs?.images);
+      if (!photos.length) return null;
+      const cases = casesCollage(photos.length);
+      const legende = n.attrs?.legende ? String(n.attrs.legende) : null;
+      const cote = lireCoteCollage(n.attrs?.cote);
+      return (
+        <div className="bloc-collage" data-cote={cote}>
+          <div className="bloc-collage-corps">
+            {cote !== "aucun" && <div className="bloc-collage-texte">{enfants}</div>}
+            <figure className="bloc-collage-photos">
+              <div className="bloc-collage-grille">
+                {photos.map((p, i) => (
+                  <div key={i} className="bloc-collage-case" data-case={cases[i]}>
+                    <Image
+                      src={p.src}
+                      unoptimized={!imageOptimisable(p.src)}
+                      alt={p.alt}
+                      fill
+                      sizes={cases[i] === "petite" ? "(min-width: 768px) 200px, 50vw" : cases[i] === "pleine" ? "(min-width: 768px) 800px, 100vw" : "(min-width: 768px) 400px, 100vw"}
+                      style={{ objectPosition: positionCadrage(p.cadrage) ?? "50% 50%" }}
+                    />
+                  </div>
+                ))}
+              </div>
+              {legende && <figcaption>{legende}</figcaption>}
+            </figure>
+          </div>
+        </div>
       );
     }
     case "colonnes":

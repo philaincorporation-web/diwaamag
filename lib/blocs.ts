@@ -305,3 +305,93 @@ export function lireTailleTitre(v: unknown): TailleTitre {
 export function classesTitre(v: unknown): string {
   return TAILLES_TITRE.find((t) => t.valeur === lireTailleTitre(v))!.classes;
 }
+
+/* ——— Cadrage manuel d'une image ———
+   « x,y » en pourcentages (0 à 100) : la partie de la photo gardée quand elle est recadrée (format fixe, case d'un
+   collage). Réglé en faisant glisser l'image dans l'éditeur ; prioritaire sur le point (haut, bas…). */
+
+export type Cadrage = { x: number; y: number };
+
+export function lireCadrage(v: unknown): Cadrage | null {
+  if (typeof v !== "string") return null;
+  const m = /^(\d{1,3}(?:\.\d+)?),(\d{1,3}(?:\.\d+)?)$/.exec(v.trim());
+  if (!m) return null;
+  const x = Math.round(Number(m[1]));
+  const y = Math.round(Number(m[2]));
+  return x <= 100 && y <= 100 ? { x, y } : null;
+}
+
+export const ecrireCadrage = (c: Cadrage) => `${Math.round(Math.min(100, Math.max(0, c.x)))},${Math.round(Math.min(100, Math.max(0, c.y)))}`;
+
+/** Valeur CSS object-position du cadrage, ou undefined (pas de cadrage manuel). */
+export function positionCadrage(v: unknown): string | undefined {
+  const c = lireCadrage(v);
+  return c ? `${c.x}% ${c.y}%` : undefined;
+}
+
+/* ——— Collage photo ———
+   Mosaïque de photos (2 à 16) avec, au choix, un texte à côté. Chaque photo remplit sa case (recadrée au besoin,
+   cadrage réglable) : les cases sont calculées d'après le nombre de photos, par blocs qui remplissent toujours des
+   rangées entières, sur 4 colonnes (ordinateur, tablette) comme sur 2 (téléphone) : jamais de trou. */
+
+export const COTES_COLLAGE = [
+  { valeur: "gauche", libelle: "Texte à gauche" },
+  { valeur: "droite", libelle: "Texte à droite" },
+  { valeur: "aucun", libelle: "Sans texte" },
+] as const satisfies readonly Option<string>[];
+export type CoteCollage = (typeof COTES_COLLAGE)[number]["valeur"];
+export const lireCoteCollage = (v: unknown): CoteCollage => lire(COTES_COLLAGE, v);
+
+export const MAX_PHOTOS_COLLAGE = 16;
+
+export type PhotoCollage = { src: string; alt: string; cadrage?: string | null; largeur?: number | null; hauteur?: number | null };
+
+/** Photos valides d'un collage (adresse https ou du site), dans l'ordre. */
+export function lirePhotosCollage(v: unknown): PhotoCollage[] {
+  let liste: unknown = v;
+  if (typeof v === "string") {
+    try {
+      liste = JSON.parse(v);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(liste)) return [];
+  const dim = (n: unknown) => (typeof n === "number" && Number.isInteger(n) && n > 0 && n < 100_000 ? n : null);
+  return liste
+    .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
+    .map((p) => ({
+      src: typeof p.src === "string" ? p.src : "",
+      alt: typeof p.alt === "string" ? p.alt.slice(0, 300) : "",
+      cadrage: lireCadrage(p.cadrage) ? String(p.cadrage) : null,
+      largeur: dim(p.largeur),
+      hauteur: dim(p.hauteur),
+    }))
+    .filter((p) => /^(https:\/\/|\/(?!\/))/.test(p.src))
+    .slice(0, MAX_PHOTOS_COLLAGE);
+}
+
+/** Case d'une photo : grande (2×2), large (2×1), petite (1×1), ou toute la mosaïque (photo seule). */
+export type FormeCase = "pleine" | "grande" | "large" | "petite";
+
+const BLOCS_CASES: Record<number, [FormeCase[], FormeCase[]]> = {
+  2: [["grande", "grande"], ["grande", "grande"]],
+  3: [["grande", "large", "large"], ["large", "grande", "large"]],
+  4: [["grande", "petite", "petite", "large"], ["petite", "petite", "grande", "large"]],
+  5: [["grande", "petite", "petite", "petite", "petite"], ["petite", "petite", "grande", "petite", "petite"]],
+};
+
+/** Cases des `n` photos, dans l'ordre : blocs de 2 à 5 photos, la grande photo alternant à gauche et à droite. */
+export function casesCollage(n: number): FormeCase[] {
+  if (n <= 0) return [];
+  if (n === 1) return ["pleine"];
+  const blocs = n <= 5 ? 1 : Math.ceil(n / 4);
+  const base = Math.floor(n / blocs);
+  const reste = n % blocs;
+  const cases: FormeCase[] = [];
+  for (let b = 0; b < blocs; b++) cases.push(...BLOCS_CASES[base + (b < reste ? 1 : 0)][b % 2]);
+  return cases;
+}
+
+/** Contenu du texte d'un collage : titres et paragraphes. */
+export const CONTENU_COLLAGE = "(heading | paragraph)+";
