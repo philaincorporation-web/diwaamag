@@ -92,10 +92,10 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
       <CompteurVues slug={a.slug} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      {/* Gabarit du référentiel éditorial (d'après Bloomnews) : conteneur de 1170 px, colonne de texte de 750 px et
-          colonne latérale de 390 px dès le haut de la page ; fil d'Ariane, en-tête, image et partage dans la colonne. */}
+      {/* Gabarit du référentiel éditorial (d'après Bloomnews) : conteneur de 1170 px, colonne de texte d'environ 810 px et
+          colonne latérale de 330 px (30 px de gouttière + encarts de 300 px, sans vide à droite) dès le haut de la page ; fil d'Ariane, en-tête, image et partage dans la colonne. */}
       <article className="mx-auto max-w-[1170px] px-(--rf-marge-page) pt-8" lang={a.traduit ? lang : "fr"}>
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_330px]">
           <div className="min-w-0">
             <nav aria-label={t.filAriane} className="flex items-center gap-1 text-sm text-texte-doux">
               <Link href={lien(lang, "/")} className="transition-colors duration-200 hover:text-or-fonce">{t.accueil}</Link>
@@ -187,13 +187,13 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
           </div>
           {/* Contenu partenaire : aucun autre annonceur, la colonne garde « Les plus lus » et la newsletter. */}
           {a.partenaire ? (
-            <div className="mt-12 space-y-12 lg:sticky lg:top-24 lg:mt-0 lg:self-start lg:pl-[30px] lg:pr-[15px]">
+            <div className="mt-12 space-y-12 lg:sticky lg:top-24 lg:mt-0 lg:self-start lg:pl-[30px]">
               <BlocPlusLus lang={lang} />
               <BlocNewsletter lang={lang} />
             </div>
           ) : (
             // Colonne publicitaire : pavés par ordre de priorité, puis le half-page ART-03 qui suit la lecture.
-            <ColonnePub lang={lang} className="lg:pl-[30px] lg:pr-[15px]" />
+            <ColonnePub lang={lang} className="lg:pl-[30px]" />
           )}
         </div>
       </article>
