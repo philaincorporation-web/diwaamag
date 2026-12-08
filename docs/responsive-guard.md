@@ -139,3 +139,39 @@ Résultat mesuré : la page ne déborde plus à 1024, 1100, 1180, 1279 et 1280 p
 ### Reste à faire
 
 La phase 3 : tests Playwright sur les 8 largeurs et captures de référence, avec la même fonction d'audit.
+
+## 7. Corrections proposées (8 décembre 2026)
+
+Après chaque vérification, le panneau « Corrections proposées » de la page Contrôle multi-écrans liste, pour les alertes
+dont la cause est un réglage de bloc, la correction correspondante. Le rédacteur coche ou décoche, modifie au besoin le
+texte alternatif proposé, puis applique : l'article est enregistré (une version est créée, donc annulable depuis
+l'historique), les aperçus se rechargent et le contrôle repart. Un bouton « Publier l'article » permet ensuite de publier
+sans repasser par l'éditeur (mêmes conditions que la publication habituelle).
+
+Corrections sûres, jamais de texte réécrit (`lib/responsive-guard/corrections.ts`) :
+
+| Alerte | Correction |
+|---|---|
+| Texte trop petit (paragraphe ou intertitre réglé « Petite ») | taille « Normale » |
+| Interligne trop serré (réglé « Serré ») | interligne « Normal » |
+| Un mot ou un lien dépasse (césure désactivée) | césure automatique |
+| Intertitre morcelé (taille « Grande » ou « Très grande ») | taille « Normale » |
+| Titre de l'article morcelé | taille du titre d'un cran plus petite |
+| Image déformée | proportions d'origine |
+| Image rognée (un format paysage, carré… cache plus de 10 % de la photo sur un écran) | proportions d'origine |
+| Image coupée par son cadre (masquée par un bloc parent) | pleine largeur, centrée, proportions d'origine |
+| Image ou bloc image qui dépasse | pleine largeur, centrée |
+| Colonne trop étroite | colonnes égales |
+| Texte alternatif absent | légende de l'image (ou titre de l'article), modifiable avant validation |
+
+Les autres alertes (texte coupé, lignes trop longues, éléments hors du texte) gardent leur conseil : elles demandent un
+choix de la rédaction ou une correction du site. Côté serveur (`appliquerCorrections`, `lib/actions/responsive.ts`), seuls
+ces attributs et ces valeurs sont acceptés ; les mêmes réglages de mise en page sont reportés dans la traduction quand sa
+structure est identique.
+
+Même jour : deux fausses alertes présentes sur tous les articles ont été supprimées. Le texte des encarts internes
+(« Diwaa Mag sur WhatsApp », « Votre marque ici ») débordait sur téléphone, car `block` annulait la limite de lignes. Et les
+images publicitaires placées dans le texte ne sont plus comptées dans « Texte alternatif absent ».
+
+Règles version 3 (8 décembre 2026) : « Image rognée » et « Image coupée par son cadre » sont mesurées sur chaque écran
+(téléphone, tablette, ordinateur). Consigne de la rédaction : les photos du corps ne sont jamais rognées ni déformées.

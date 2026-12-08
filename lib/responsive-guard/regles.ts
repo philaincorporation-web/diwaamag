@@ -5,7 +5,7 @@
 import { LISIBILITE } from "@/lib/referentiel";
 
 /** Version des règles : à augmenter quand une règle ou un seuil change (enregistrée avec chaque bilan). */
-export const VERSION_REGLES = 2;
+export const VERSION_REGLES = 3;
 
 export type Gravite = "erreur" | "avertissement" | "information";
 export const GRAVITES: Gravite[] = ["erreur", "avertissement", "information"];
@@ -49,6 +49,8 @@ export const SEUILS = {
   largeurColonne: 140,
   /** Déformation tolérée entre proportions naturelles et affichées (« fill »), en part. */
   deformation: 0.03,
+  /** Image rognée par son format (recadrage) : alerte au-delà de cette part de la photo cachée. */
+  recadrage: 0.1,
   /** Image surdimensionnée : plus de N fois les pixels affichés (densité de l'écran comprise)… */
   surdimension: 2.5,
   /** … et au moins cette largeur naturelle, en px. */
@@ -61,6 +63,8 @@ export type CodeRegle =
   | "IMAGE_CASSEE"
   | "IMAGE_DEBORDEMENT"
   | "IMAGE_DEFORMEE"
+  | "IMAGE_RECADREE"
+  | "IMAGE_COUPEE"
   | "IMAGE_ALT"
   | "IMAGE_SURDIMENSIONNEE"
   | "TEXTE_DEBORDEMENT"
@@ -103,6 +107,18 @@ export const REGLES: Record<CodeRegle, Regle> = {
     gravite: "avertissement",
     titre: "Image déformée",
     conseil: "Les proportions affichées diffèrent de celles de la photo. Choisir « Proportions d'origine » ou un format avec recadrage.",
+    blocs: "image",
+  },
+  IMAGE_RECADREE: {
+    gravite: "avertissement",
+    titre: "Image rognée",
+    conseil: "Le format choisi (paysage, carré, portrait…) cache une partie de la photo sur cet écran. Choisir « Proportions d'origine » pour la montrer en entier.",
+    blocs: "image",
+  },
+  IMAGE_COUPEE: {
+    gravite: "erreur",
+    titre: "Image coupée par son cadre",
+    conseil: "Une partie de l'image est masquée par le bloc qui la contient. Remettre l'image en pleine largeur, centrée, aux proportions d'origine.",
     blocs: "image",
   },
   IMAGE_ALT: {

@@ -110,11 +110,32 @@ export function auditer(doc: Document, options: OptionsAudit = {}): Probleme[] {
     if (parent && r.width > parent.width + tol && !dansZoneDefilante(img, vue)) {
       ajouter("IMAGE_DEBORDEMENT", img, `L'image mesure ${px(r.width)} pour un cadre de ${px(parent.width)}.`);
     }
-    if (img.naturalWidth && img.naturalHeight && r.width && r.height && vue.getComputedStyle(img).objectFit === "fill") {
+    const ajustement = vue.getComputedStyle(img).objectFit;
+    if (img.naturalWidth && img.naturalHeight && r.width && r.height && ajustement === "fill") {
       const ecart = Math.abs(r.width / r.height / (img.naturalWidth / img.naturalHeight) - 1);
       if (ecart > SEUILS.deformation) ajouter("IMAGE_DEFORMEE", img, `Proportions modifiées de ${Math.round(ecart * 100)} %.`);
     }
-    if (dansTexte && !img.closest(".vignette-campagne, [data-pub]")) {
+    // Recadrage (object-fit: cover) : part de la photo qui n'est pas montrée sur cet écran.
+    if (dansTexte && img.naturalWidth && img.naturalHeight && r.width && r.height && ajustement === "cover") {
+      const naturel = img.naturalWidth / img.naturalHeight;
+      const affiche = r.width / r.height;
+      const cachee = 1 - Math.min(naturel, affiche) / Math.max(naturel, affiche);
+      if (cachee > SEUILS.recadrage) {
+        ajouter("IMAGE_RECADREE", img, `${Math.round(cachee * 100)} % de la photo ${naturel < affiche ? "(haut et bas)" : "(côtés)"} ne sont pas visibles.`);
+      }
+    }
+    // Image masquée en partie par un bloc parent qui ne laisse rien dépasser (dans le texte de l'article).
+    if (dansTexte && corps) {
+      for (let a = img.parentElement; a && a !== corps; a = a.parentElement) {
+        const ox = vue.getComputedStyle(a);
+        if (![ox.overflowX, ox.overflowY].some((v) => v === "hidden" || v === "clip")) continue;
+        const c = a.getBoundingClientRect();
+        const masque = Math.max(c.left - r.left, r.right - c.right, c.top - r.top, r.bottom - c.bottom);
+        if (masque > tol) ajouter("IMAGE_COUPEE", img, `${px(masque)} de l'image sont masqués par son cadre.`);
+        break;
+      }
+    }
+    if (dansTexte && !img.closest(".vignette-campagne, [data-pub], .encart")) {
       if (!img.hasAttribute("alt") || !img.getAttribute("alt")?.trim()) ajouter("IMAGE_ALT", img, "L'image n'a pas de texte alternatif.");
       const pixelsAffiches = r.width * (vue.devicePixelRatio || 1);
       if (img.naturalWidth >= SEUILS.largeurMinSurdimension && img.naturalWidth > pixelsAffiches * SEUILS.surdimension) {

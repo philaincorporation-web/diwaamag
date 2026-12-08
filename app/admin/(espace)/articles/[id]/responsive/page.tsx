@@ -6,6 +6,7 @@ import { exigerAdmin } from "@/lib/admin";
 import { EnTeteAdmin } from "@/components/admin/presentation";
 import { ControleResponsive } from "@/components/admin/responsive-guard/controle";
 import { classesBouton } from "@/components/admin/styles";
+import type { NoeudContenu } from "@/lib/responsive-guard/corrections";
 
 // Page liée à la session : rendue à la demande (navigation bloquante assumée).
 export const instant = false;
@@ -16,7 +17,7 @@ export default async function PageControleResponsive({ params }: PageProps<"/adm
   await exigerAdmin();
   const { id } = await params;
   const [article, exceptions, controle] = await Promise.all([
-    prisma.article.findUnique({ where: { id }, select: { id: true, titre: true, modifieLe: true } }),
+    prisma.article.findUnique({ where: { id }, select: { id: true, titre: true, modifieLe: true, tailleTitre: true, statut: true, contenu: true } }),
     prisma.exceptionResponsive.findMany({ where: { articleId: id }, orderBy: { creeLe: "desc" }, include: { auteur: { select: { nom: true } } } }),
     prisma.controleResponsive.findUnique({ where: { articleId: id }, include: { auteur: { select: { nom: true } } } }),
   ]);
@@ -33,7 +34,7 @@ export default async function PageControleResponsive({ params }: PageProps<"/adm
         }
       />
       <ControleResponsive
-        article={{ id: article.id, titre: article.titre }}
+        article={{ id: article.id, titre: article.titre, tailleTitre: article.tailleTitre, statut: article.statut, contenu: article.contenu as unknown as NoeudContenu }}
         exceptionsInitiales={exceptions.map((e) => ({ id: e.id, code: e.code, bloc: e.bloc, raison: e.raison, auteur: e.auteur.nom, creeLe: e.creeLe.toISOString() }))}
         dernier={
           controle

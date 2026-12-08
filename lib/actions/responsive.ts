@@ -3,8 +3,19 @@
 // Le diagnostic tourne dans le navigateur (lib/responsive-guard/audit.ts) ; le serveur valide ce qu'il reçoit,
 // retire les exceptions et enregistre le bilan affiché avant publication. Rien n'est jamais bloqué.
 
+import { updateTag } from "next/cache";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { OPTIONS_TRANSACTION, prisma } from "@/lib/db";
+import { TAGS } from "@/lib/data";
+import { TAILLES_TITRE, type TailleTitre } from "@/lib/blocs";
+import {
+  appliquerChangements,
+  ATTRIBUTS_CORRIGEABLES,
+  blocParRepere,
+  VALEURS_CORRIGEABLES,
+  type Changement,
+  type NoeudContenu,
+} from "@/lib/responsive-guard/corrections";
 import { exigerAdmin, journaliser } from "@/lib/admin";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { bilanControle, estCodeRegle, GRAVITES, repereValide, REGLES, type Bilan, type CodeRegle } from "@/lib/responsive-guard/regles";
@@ -87,4 +98,67 @@ export async function annulerException(id: string): Promise<Resultat<{ exception
   await prisma.exceptionResponsive.delete({ where: { id: e.id } });
   await journaliser(admin.id, "Exception responsive annulée", "Article", e.articleId, { titre: e.article.titre, code: e.code, bloc: e.bloc });
   return { ok: true, exceptions: await exceptionsDe(e.articleId) };
+}
+
+/* ───────────── Corrections proposées ───────────── */
+
+const ChangementSchema = z.discriminatedUnion("cible", [
+  z.object({
+    cible: z.literal("bloc"),
+    bloc: z.string().min(1).max(9).refine(repereValide),
+    attrs: z.record(z.string(), z.string().trim().max(250).nullable()),
+  }),
+  z.object({ cible: z.literal("tailleTitre"), valeur: z.enum(TAILLES_TITRE.map((t) => t.valeur) as [TailleTitre, ...TailleTitre[]]) }),
+]);
+
+/** Une valeur proposée est-elle admise pour cet attribut ? (liste fermée ; null = réglage par défaut) */
+function valeurAdmise(attribut: string, v: string | null) {
+  if (!(ATTRIBUTS_CORRIGEABLES as readonly string[]).includes(attribut)) return false;
+  if (attribut === "alt") return typeof v === "string" && v.length >= 3;
+  return v === null || (VALEURS_CORRIGEABLES as Record<string, readonly string[]>)[attribut].includes(v);
+}
+
+/**
+ * Applique les corrections validées par le rédacteur sur la version enregistrée de l'article : réglages de blocs
+ * (aussi dans la traduction, quand sa structure est la même) et taille du titre. Une version est créée, comme
+ * pour tout enregistrement : la correction peut être annulée depuis l'historique.
+ */
+export async function appliquerCorrections(articleId: string, changements: unknown): Promise<Resultat<{ modifies: number }>> {
+  const admin = await exigerAdmin();
+  const lu = z.array(ChangementSchema).min(1).max(200).safeParse(changements);
+  if (!lu.success) return { ok: false, message: "Corrections invalides." };
+  const blocs = lu.data.filter((c): c is Extract<Changement, { cible: "bloc" }> => c.cible === "bloc");
+  if (blocs.some((c) => Object.entries(c.attrs).some(([k, v]) => !valeurAdmise(k, v)))) return { ok: false, message: "Correction non autorisée." };
+  const titre = lu.data.find((c): c is Extract<Changement, { cible: "tailleTitre" }> => c.cible === "tailleTitre");
+
+  const article = await prisma.article.findUnique({
+    where: { id: String(articleId) },
+    select: { id: true, slug: true, titre: true, statut: true, contenu: true, traductions: { select: { id: true, contenu: true } } },
+  });
+  if (!article) return { ok: false, message: "Article introuvable." };
+
+  const doc = article.contenu as unknown as NoeudContenu;
+  const types = new Map(blocs.map((c) => [c.bloc, blocParRepere(doc, c.bloc)?.type]));
+  const { doc: corrige, modifies } = appliquerChangements(doc, blocs);
+  // Traduction : mêmes réglages de mise en page, sauf le texte alternatif (propre à chaque langue).
+  const sansTexte = blocs.map((c) => ({ ...c, attrs: Object.fromEntries(Object.entries(c.attrs).filter(([k]) => k !== "alt")) }));
+
+  await prisma.$transaction(async (tx) => {
+    const a = await tx.article.update({
+      where: { id: article.id },
+      data: { contenu: corrige as unknown as Prisma.InputJsonValue, ...(titre && { tailleTitre: titre.valeur }) },
+    });
+    for (const t of article.traductions) {
+      const r = appliquerChangements(t.contenu as unknown as NoeudContenu, sansTexte, types);
+      if (r.modifies) await tx.articleTraduction.update({ where: { id: t.id }, data: { contenu: r.doc as unknown as Prisma.InputJsonValue } });
+    }
+    await tx.articleVersion.create({ data: { articleId: a.id, titre: a.titre, contenu: a.contenu as Prisma.InputJsonValue, modifieParId: admin.id } });
+  }, OPTIONS_TRANSACTION);
+
+  await journaliser(admin.id, "Corrections responsive appliquées", "Article", article.id, { titre: article.titre, blocs: modifies, titreArticle: Boolean(titre) });
+  if (article.statut === "PUBLIE") {
+    updateTag(TAGS.articles);
+    updateTag(TAGS.article(article.slug));
+  }
+  return { ok: true, modifies: modifies + (titre ? 1 : 0) };
 }

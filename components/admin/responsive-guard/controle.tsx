@@ -6,7 +6,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2, RefreshCw, TriangleAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CheckCircle2, Loader2, RefreshCw, Send, TriangleAlert, Wand2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { classesBouton } from "@/components/admin/styles";
 import { auditer, preparerApercu } from "@/lib/responsive-guard/audit";
@@ -26,7 +27,9 @@ import {
   type ResultatEcran,
   type Statut,
 } from "@/lib/responsive-guard/regles";
-import { annulerException, enregistrerControle, marquerVolontaire, type ExceptionVue } from "@/lib/actions/responsive";
+import { annulerException, appliquerCorrections, enregistrerControle, marquerVolontaire, type ExceptionVue } from "@/lib/actions/responsive";
+import { changerStatut } from "@/lib/actions/articles";
+import { proposerCorrections, type Changement, type NoeudContenu } from "@/lib/responsive-guard/corrections";
 
 type Orientation = "portrait" | "paysage";
 type Zoom = "ajuste" | "0.5" | "1";
@@ -74,11 +77,14 @@ export function ControleResponsive({
   exceptionsInitiales,
   dernier,
 }: {
-  article: { id: string; titre: string };
+  article: { id: string; titre: string; tailleTitre: string | null; statut: string; contenu: NoeudContenu };
   exceptionsInitiales: ExceptionVue[];
   dernier: { verifieLe: string; auteur: string; modifieDepuis: boolean } | null;
 }) {
-  const src = `/admin/cadre-responsive/${article.id}`;
+  const router = useRouter();
+  // `version` recharge les aperçus après une correction (le contenu enregistré a changé).
+  const [version, setVersion] = useState(0);
+  const src = `/admin/cadre-responsive/${article.id}${version ? `?v=${version}` : ""}`;
   const [orientation, setOrientation] = useState<Orientation>("portrait");
   const [zoom, setZoom] = useState<Zoom>("ajuste");
   const [choix, setChoix] = useState<number | "libre">(320);
@@ -89,9 +95,17 @@ export function ControleResponsive({
   const [exceptions, setExceptions] = useState(exceptionsInitiales);
   const [verifieLe, setVerifieLe] = useState<string | null>(dernier?.verifieLe ?? null);
   const [volontaire, setVolontaire] = useState<{ cle: string; raison: string } | null>(null);
+  const [refusees, setRefusees] = useState<Set<string>>(new Set());
+  const [textes, setTextes] = useState<Record<string, string>>({});
+  const [application, setApplication] = useState<"en-cours" | null>(null);
+  const [annonce, setAnnonce] = useState<string | null>(null);
+  const [statutArticle, setStatutArticle] = useState(article.statut);
+  const [publication, setPublication] = useState<"en-cours" | null>(null);
   const travail = useRef<HTMLIFrameElement>(null);
   const cadres = useRef(new Map<number, HTMLIFrameElement>());
   const lance = useRef(false);
+  /** Une correction vient d'être enregistrée : le prochain chargement de l'iframe de travail relance le contrôle. */
+  const rechargement = useRef(false);
 
   const ecrans = useMemo(() => ECRANS.map((e) => dimensions(e, orientation)), [orientation]);
   const ecranLibre: Ecran = { largeur: largeurLibre, hauteur: 900, profil: "Largeur libre", type: largeurLibre < 640 ? "telephone" : largeurLibre < 1024 ? "tablette" : "ordinateur" };
@@ -163,6 +177,46 @@ export function ControleResponsive({
     else setErreur(r.message);
   };
 
+  // Corrections proposées : toutes les alertes retenues, tous écrans confondus (une fois chacune).
+  const corrections = useMemo(
+    () => (resultats ? proposerCorrections(resultats.flatMap((r) => r.problemes.filter((p) => !estExcepte(p, exceptions))), article.contenu, article) : []),
+    [resultats, exceptions, article],
+  );
+  const choisies = corrections.filter((c) => !refusees.has(c.cle));
+  const avecCorrection = new Set(corrections.map((c) => c.cle));
+
+  const appliquer = async () => {
+    if (!choisies.length || application) return;
+    setApplication("en-cours");
+    setErreur(null);
+    const changements: Changement[] = choisies.map((c) =>
+      c.texte && c.changement.cible === "bloc"
+        ? { ...c.changement, attrs: { ...c.changement.attrs, [c.texte.attribut]: (textes[c.cle] ?? c.texte.valeur).trim() } }
+        : c.changement,
+    );
+    const r = await appliquerCorrections(article.id, changements);
+    setApplication(null);
+    if (!r.ok) return setErreur(r.message);
+    setAnnonce(`${r.modifies} correction${r.modifies > 1 ? "s" : ""} appliquée${r.modifies > 1 ? "s" : ""} et enregistrée${r.modifies > 1 ? "s" : ""}${statutArticle === "PUBLIE" ? " (déjà visibles sur le site)" : ""}. Nouvelle vérification…`);
+    setRefusees(new Set());
+    setTextes({});
+    setResultats(null);
+    rechargement.current = true; // l'iframe de travail rechargée relance le contrôle
+    setVersion((v) => v + 1);
+    router.refresh(); // contenu à jour pour les prochaines propositions
+  };
+
+  const publier = async () => {
+    if (publication) return;
+    setPublication("en-cours");
+    const r = await changerStatut(article.id, "PUBLIE");
+    setPublication(null);
+    if (!r.ok) return setErreur(r.message);
+    setStatutArticle("PUBLIE");
+    setAnnonce("Article publié.");
+    router.refresh();
+  };
+
   const resultatChoisi = resultatDe(ecranChoisi.largeur);
   const problemesChoisis = retenus(resultatChoisi);
   const masques = (resultatChoisi?.problemes.length ?? 0) - problemesChoisis.length;
@@ -173,7 +227,7 @@ export function ControleResponsive({
       <div className="flex flex-wrap items-end gap-4">
         <p className="max-w-[70ch] flex-1 text-sm text-texte-doux">
           L&apos;article est affiché tel que les lecteurs le verront, dans de vrais écrans de 320 à 1920 px. Le contrôle porte sur la dernière version
-          enregistrée. Il signale les problèmes, il ne corrige rien tout seul.
+          enregistrée. Il signale les problèmes et propose des corrections, appliquées seulement après votre validation.
         </p>
         <button type="button" onClick={() => void verifier()} disabled={Boolean(progression)} className={cn(classesBouton.principal, "h-11")}>
           {progression ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
@@ -305,6 +359,87 @@ export function ControleResponsive({
         })}
       </div>
 
+      {annonce && (
+        <p role="status" className="flex items-center gap-2 border-l-4 border-succes bg-succes/10 px-4 py-2 text-sm font-semibold text-succes">
+          <CheckCircle2 className="size-4 shrink-0" aria-hidden /> {annonce}
+        </p>
+      )}
+
+      {resultats && (
+        <section className="space-y-4 border-2 border-or bg-fond p-5" aria-labelledby="corrections-titre">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="corrections-titre" className="flex items-center gap-2 text-lg font-bold">
+              <Wand2 className="size-5 text-or-fonce" aria-hidden /> Corrections proposées
+            </h2>
+            {statutArticle !== "PUBLIE" && (
+              <button type="button" onClick={() => void publier()} disabled={Boolean(publication || application)} className={cn(classesBouton.secondaire, "h-10")}>
+                {publication ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />} Publier l&apos;article
+              </button>
+            )}
+          </div>
+          {corrections.length === 0 ? (
+            <p className="text-sm text-texte-doux">
+              Aucune correction automatique à proposer.
+              {resultats.some((r) => retenus(r).length) ? " Les alertes restantes demandent un choix de la rédaction : voir le conseil de chacune dans le rapport." : ""}
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-texte-doux">
+                Chaque correction change un réglage du bloc (taille, interligne, cadrage…), jamais le texte. Décochez celles que vous ne voulez pas, puis
+                appliquez : l&apos;article est enregistré (une version est créée, annulable depuis l&apos;historique) et vérifié de nouveau.
+              </p>
+              <ul className="divide-y divide-ligne border border-ligne">
+                {corrections.map((c) => {
+                  const coche = !refusees.has(c.cle);
+                  return (
+                    <li key={c.cle} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={coche}
+                        onChange={() =>
+                          setRefusees((r) => {
+                            const n = new Set(r);
+                            if (n.has(c.cle)) n.delete(c.cle);
+                            else n.add(c.cle);
+                            return n;
+                          })
+                        }
+                        className="mt-0.5 size-4 accent-[var(--or)]"
+                        aria-label={c.libelle}
+                      />
+                      <span className="w-36 shrink-0 font-semibold">{libelleBloc(c.bloc)}</span>
+                      <span className="min-w-0 flex-1 basis-64">
+                        {c.libelle}
+                        <span className="block text-xs text-texte-doux">Corrige : {REGLES[c.code].titre.toLowerCase()}</span>
+                        {c.texte && coche && (
+                          <input
+                            value={textes[c.cle] ?? c.texte.valeur}
+                            maxLength={250}
+                            onChange={(e) => setTextes((t) => ({ ...t, [c.cle]: e.target.value }))}
+                            aria-label={c.texte.libelle}
+                            placeholder={c.texte.libelle}
+                            className="mt-1.5 h-8 w-full border border-ligne bg-fond px-2 text-xs"
+                          />
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => void appliquer()} disabled={!choisies.length || Boolean(application || progression)} className={cn(classesBouton.principal, "h-10")}>
+                  {application ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Wand2 className="size-4" aria-hidden />}
+                  Appliquer {choisies.length} correction{choisies.length > 1 ? "s" : ""}
+                </button>
+                <button type="button" onClick={() => setRefusees(new Set(refusees.size ? [] : corrections.map((c) => c.cle)))} className="text-xs font-semibold text-or-fonce underline hover:text-encre">
+                  {refusees.size ? "Tout cocher" : "Tout décocher"}
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       <section className="space-y-3 border border-ligne bg-fond p-5">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h2 className="text-lg font-bold">
@@ -369,6 +504,11 @@ export function ControleResponsive({
                           </div>
                         ) : (
                           <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+                            {avecCorrection.has(`${p.code}@${p.bloc ?? ""}`) && (
+                              <a href="#corrections-titre" className="inline-flex items-center gap-1 bg-or-clair px-1.5 py-0.5 text-xs font-semibold text-[#7a4a00] dark:text-or-fonce">
+                                <Wand2 className="size-3" aria-hidden /> Correction proposée
+                              </a>
+                            )}
                             {p.bloc && (
                               <Link href={`/admin/articles/${article.id}?bloc=${p.bloc}`} className="text-xs font-semibold text-or-fonce underline hover:text-encre">
                                 Voir le bloc dans l&apos;éditeur
@@ -429,7 +569,12 @@ export function ControleResponsive({
         title="Contrôle (iframe de travail)"
         aria-hidden
         tabIndex={-1}
-        onLoad={premierChargement}
+        onLoad={() => {
+          if (rechargement.current) {
+            rechargement.current = false;
+            void verifier();
+          } else premierChargement();
+        }}
         className="pointer-events-none fixed top-0 border-0 opacity-0"
         style={{ left: -20000, width: 320, height: 640 }}
       />

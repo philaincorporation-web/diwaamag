@@ -103,18 +103,19 @@ export function HouseAd({ maison, forme, lang, className }: { maison: CampagneMa
           className={cn(
             "flex size-full",
             c.theme,
-            forme === "banner" ? "items-center gap-3 px-4 md:gap-5 md:px-6" : "flex-col justify-between p-6",
+            forme === "banner" ? "items-center gap-3 px-4 md:gap-5 md:px-6" : "flex-col justify-between gap-2 p-5 md:p-6",
           )}
         >
-        <span className={cn("shrink-0", c.accent, forme === "banner" ? "hidden size-9 sm:block" : "size-10")}>{c.icone}</span>
+        <span className={cn("shrink-0", c.accent, forme === "banner" ? "hidden size-9 sm:block" : "size-8 md:size-10")}>{c.icone}</span>
         <span className={cn("min-w-0", forme === "banner" && "flex-1")}>
-          <span className={cn("block font-titre uppercase leading-tight tracking-wide", forme === "banner" ? "text-base md:text-xl" : "text-2xl")}>{c.titre}</span>
-          <span className={cn("mt-1 block text-sm leading-snug opacity-85", forme === "banner" && "line-clamp-2 md:line-clamp-1")}>{c.texte}</span>
+          <span className={cn("block font-titre uppercase leading-tight tracking-wide", forme === "banner" ? "text-base md:text-xl" : "text-xl md:text-2xl")}>{c.titre}</span>
+          {/* Rectangle : le texte est limité à 3 lignes pour que l'appel à l'action reste dans le cadre (petits téléphones). */}
+          <span className={cn("mt-1 text-sm leading-snug opacity-85", forme === "banner" ? "line-clamp-2 md:line-clamp-1" : "line-clamp-3")}>{c.texte}</span>
         </span>
         <span
           className={cn(
             "inline-flex shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide",
-            forme === "banner" ? "hidden md:inline-flex" : "mt-4",
+            forme === "banner" ? "hidden md:inline-flex" : "mt-2",
             c.accent,
           )}
         >
