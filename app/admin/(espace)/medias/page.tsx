@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Copy, FileText, Layers, SlidersHorizontal, Trash2, Video } from "lucide-react";
+import { Copy, FileText, Layers, SlidersHorizontal, Video } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { dateCourte } from "@/lib/format";
-import { supprimerMedia } from "@/lib/actions/gestion";
 import { Carte, EnTeteAdmin, Vide } from "@/components/admin/presentation";
-import { BoutonAction } from "@/components/admin/ui";
 import { EditionMedia } from "@/components/admin/formulaires";
 import { TeleversementPage } from "@/components/admin/televersement-page";
+import { ActionsMedia } from "@/components/admin/mediatheque";
 import { exigerAdmin } from "@/lib/admin";
 import { imageOptimisable } from "@/lib/images";
 import { sourceAutorisee } from "@/lib/image-studio/source";
@@ -66,12 +65,8 @@ export default async function PageMedias() {
                     <SlidersHorizontal className="size-3.5" aria-hidden /> Retoucher
                   </Link>
                 )}
-                <div className="flex items-center justify-between gap-2">
-                  <code className="flex min-w-0 items-center gap-1 truncate text-[11px] text-texte-doux"><Copy className="size-3 shrink-0" aria-hidden />{m.url}</code>
-                  <BoutonAction action={supprimerMedia.bind(null, m.id)} variante="danger" className="h-7 px-2" titre="Supprimer" confirmation="Retirer ce média de la bibliothèque ?">
-                    <Trash2 className="size-3.5" />
-                  </BoutonAction>
-                </div>
+                <code className="flex min-w-0 items-center gap-1 truncate text-[11px] text-texte-doux"><Copy className="size-3 shrink-0" aria-hidden />{m.url}</code>
+                <ActionsMedia media={m} rafraichir />
               </div>
             </li>
           ))}

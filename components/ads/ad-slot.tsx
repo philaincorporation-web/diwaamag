@@ -11,6 +11,7 @@ import { classesVisibilite, type FormeEncart } from "@/components/ads/cadres";
 import { AdBanner } from "@/components/ads/ad-banner";
 import { AdCarousel } from "@/components/ads/ad-carousel";
 import { PartnerWall } from "@/components/ads/partner-wall";
+import { partenairesFixes } from "@/config/partenaires";
 import { BadgeParrainage } from "@/components/ads/badge-parrainage";
 import { SponsorBadge, type Formulation, type Sponsor, type TonBadge } from "@/components/ads/sponsor-badge";
 import { BandeauPartenaires, HouseAd, maisonsDisponibles } from "@/components/ads/house-ads";
@@ -56,7 +57,7 @@ export async function AdSlot({
 
   if (conf.type === "logos") {
     const repli = maisonsDisponibles(conf.maisons).length ? <BandeauPartenaires lang={lang} /> : null;
-    return pubs.length ? <PartnerWall partners={pubs} repli={repli} /> : repli;
+    return <PartnerWall partners={pubs} fixes={partenairesFixes} repli={repli} />;
   }
 
   if (conf.type === "carousel") {

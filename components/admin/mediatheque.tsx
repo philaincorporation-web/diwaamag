@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
-import { FileText, ImagePlus, Loader2, Upload, Video, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { FileText, ImagePlus, Loader2, RefreshCw, Trash2, Upload, Video, X } from "lucide-react";
+import { supprimerMedia } from "@/lib/actions/gestion";
 import { classesBouton, classesChamp } from "@/components/admin/ui";
 import { cn } from "@/lib/cn";
 import { imageOptimisable } from "@/lib/images";
@@ -57,6 +59,109 @@ export function Televersement({ onTermine, accept = "image/*,video/mp4,video/web
         </>
       )}
       {erreur && <p className="text-sm font-medium text-danger">{erreur}</p>}
+    </div>
+  );
+}
+
+const ACCEPTE: Record<MediaLeger["type"], string> = {
+  IMAGE: "image/jpeg,image/png,image/webp,image/gif,image/avif",
+  VIDEO: "video/mp4,video/webm",
+  PDF: "application/pdf",
+};
+
+/**
+ * Remplacer / Supprimer un média de la bibliothèque. Le remplacement garde la fiche (texte alternatif,
+ * légende) et met le nouveau fichier partout où l'ancien était utilisé ; la suppression retire le média
+ * de la bibliothèque (refusée s'il sert d'image de Une).
+ */
+export function ActionsMedia({
+  media,
+  onRemplace,
+  onSupprime,
+  rafraichir = false,
+  className,
+}: {
+  media: Pick<MediaLeger, "id" | "type">;
+  /** Page Médias : recharger la liste après l'action. */
+  rafraichir?: boolean;
+  onRemplace?: (m: MediaLeger) => void;
+  onSupprime?: (id: string) => void;
+  className?: string;
+}) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [envoi, setEnvoi] = useState(false);
+  const [suppression, demarrer] = useTransition();
+  const [retour, setRetour] = useState<{ ok: boolean; message: string } | null>(null);
+  const afficher = (r: { ok: boolean; message: string }) => {
+    setRetour(r);
+    setTimeout(() => setRetour(null), 4000);
+  };
+
+  const remplacer = async (fichier: File) => {
+    const nature = media.type === "IMAGE" ? "cette image" : media.type === "VIDEO" ? "cette vidéo" : "ce PDF";
+    if (!confirm(`Remplacer ${nature} par « ${fichier.name} » ? Le nouveau fichier apparaîtra partout où l'ancien est utilisé.`)) return;
+    setEnvoi(true);
+    const fd = new FormData();
+    fd.set("fichier", fichier);
+    fd.set("remplace", media.id);
+    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    setEnvoi(false);
+    if (!res.ok) return afficher({ ok: false, message: data.erreur ?? "Le remplacement a échoué." });
+    afficher({ ok: true, message: "Média remplacé." });
+    onRemplace?.(data.media);
+    if (rafraichir) router.refresh();
+  };
+
+  const supprimer = () => {
+    if (!confirm("Supprimer ce média de la bibliothèque ?")) return;
+    demarrer(async () => {
+      const r = await supprimerMedia(media.id);
+      if (r) afficher(r);
+      if (r?.ok) onSupprime?.(media.id);
+      if (r?.ok && rafraichir) router.refresh();
+    });
+  };
+
+  const occupe = envoi || suppression;
+  return (
+    <div className={cn("relative flex gap-1.5", className)}>
+      <button
+        type="button"
+        disabled={occupe}
+        onClick={() => input.current?.click()}
+        className="inline-flex h-7 flex-1 items-center justify-center gap-1 border border-ligne bg-fond px-2 text-[11px] font-semibold hover:border-or hover:text-or-fonce disabled:opacity-50"
+      >
+        {envoi ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <RefreshCw className="size-3.5" aria-hidden />} Remplacer
+      </button>
+      <button
+        type="button"
+        disabled={occupe}
+        onClick={supprimer}
+        title="Supprimer"
+        aria-label="Supprimer"
+        className="inline-flex h-7 items-center justify-center border border-ligne bg-fond px-2 text-danger hover:border-danger disabled:opacity-50"
+      >
+        {suppression ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Trash2 className="size-3.5" aria-hidden />}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPTE[media.type]}
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void remplacer(f);
+        }}
+      />
+      {retour && (
+        <p role="status" className={cn("absolute inset-x-0 top-full z-10 mt-1 bg-fond px-1.5 py-1 text-[11px] font-medium shadow ring-1 ring-ligne", retour.ok ? "text-succes" : "text-danger")}>
+          {retour.message}
+        </p>
+      )}
     </div>
   );
 }
@@ -124,7 +229,7 @@ export function SelecteurMedia({
               ) : (
                 <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
                   {filtres.map((m) => (
-                    <li key={m.id}>
+                    <li key={m.id} className="space-y-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -138,6 +243,11 @@ export function SelecteurMedia({
                         </div>
                         <p className="mt-1 line-clamp-2 text-xs text-texte-doux">{m.texteAlternatif}</p>
                       </button>
+                      <ActionsMedia
+                        media={m}
+                        onRemplace={(n) => setListe((l) => l.map((x) => (x.id === n.id ? { ...x, ...n } : x)))}
+                        onSupprime={(id) => setListe((l) => l.filter((x) => x.id !== id))}
+                      />
                     </li>
                   ))}
                 </ul>

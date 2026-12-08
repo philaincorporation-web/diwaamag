@@ -1,5 +1,7 @@
 // Téléversement d'un média (image, vidéo, PDF) vers Cloudinary, puis enregistrement dans la bibliothèque (Media).
 // Sans configuration Cloudinary, et uniquement en développement, le fichier est écrit dans public/uploads.
+// Avec le champ « remplace » (identifiant d'un média), le fichier remplace ce média : même fiche, nouvelle
+// adresse, propagée partout où l'ancienne était utilisée.
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -8,6 +10,7 @@ import { getAdmin, journaliser } from "@/lib/admin";
 import { cloudinaryActif, dossierCloudinary, envoyerCloudinary } from "@/lib/cloudinary";
 import type { TypeMedia } from "@/lib/generated/prisma/client";
 import { ErreurImage, verifierImage } from "@/lib/image-studio/traitement";
+import { propagerAdresse } from "@/lib/medias-remplacement";
 
 const TAILLE_MAX = 25 * 1024 * 1024;
 const TYPES: Record<string, TypeMedia> = {
@@ -38,11 +41,17 @@ export async function POST(request: Request) {
   const fichier = form.get("fichier");
   const texteAlternatif = String(form.get("texteAlternatif") || "").trim();
   const legende = String(form.get("legende") || "").trim() || null;
+  const remplaceId = String(form.get("remplace") || "").trim();
   if (!(fichier instanceof File)) return Response.json({ erreur: "Aucun fichier reçu." }, { status: 400 });
   const type = TYPES[fichier.type];
   if (!type) return Response.json({ erreur: "Format non pris en charge (JPEG, PNG, WebP, GIF, AVIF, MP4, WebM, PDF)." }, { status: 415 });
   if (fichier.size > TAILLE_MAX) return Response.json({ erreur: "Fichier trop volumineux (25 Mo maximum)." }, { status: 413 });
-  if (type === "IMAGE" && texteAlternatif.length < 3) {
+  const remplace = remplaceId ? await prisma.media.findUnique({ where: { id: remplaceId } }) : null;
+  if (remplaceId && !remplace) return Response.json({ erreur: "Média à remplacer introuvable." }, { status: 404 });
+  if (remplace && remplace.type !== type) {
+    return Response.json({ erreur: "Le nouveau fichier doit être du même type que l'ancien (image, vidéo ou PDF)." }, { status: 400 });
+  }
+  if (!remplace && type === "IMAGE" && texteAlternatif.length < 3) {
     return Response.json({ erreur: "Le texte alternatif est obligatoire pour les images." }, { status: 400 });
   }
 
@@ -62,6 +71,26 @@ export async function POST(request: Request) {
   }
   try {
     const r = cloudinary ? await envoyerCloudinary(fichier, { folder: dossierCloudinary() }) : await versDossierLocal(fichier);
+    if (remplace) {
+      // Même fiche (texte alternatif, légende, crédits conservés) ; le point focal de l'ancienne image ne vaut plus.
+      const media = await prisma.media.update({
+        where: { id: remplace.id },
+        data: {
+          url: r.url,
+          publicId: r.publicId,
+          largeur: r.largeur ?? verif?.largeur ?? null,
+          hauteur: r.hauteur ?? verif?.hauteur ?? null,
+          format: verif?.format ?? null,
+          poids: fichier.size,
+          pointFocal: null,
+          ...(texteAlternatif.length >= 3 && { texteAlternatif }),
+          ...(legende && { legende }),
+        },
+      });
+      const references = await propagerAdresse(remplace.url, r.url);
+      await journaliser(admin.id, "REMPLACEMENT", "Media", media.id, { nom: fichier.name, ancienne: remplace.url, references });
+      return Response.json({ media, references }, { status: 200 });
+    }
     const media = await prisma.media.create({
       data: {
         ...r,
