@@ -1,7 +1,7 @@
 "use client";
 // HP-10 — Mur des partenaires : logos fixes (200 × 80, 160 × 64 sur mobile), grille centrée sur
 // tablette et ordinateur, défilement horizontal sur mobile. Logos toujours monochromes, sans effet au
-// survol. Les campagnes SPONSORS du back-office passent en premier, puis les partenaires fixes
+// survol ; les visuels des campagnes SPONSORS du back-office sont affichés tels quels, sans filtre. Elles passent en premier, puis les partenaires fixes
 // (config/partenaires.ts). Sans aucun logo : `repli`.
 
 import Image from "next/image";
@@ -62,7 +62,7 @@ export function PartnerWall({
                   height={160}
                   sizes="200px"
                   loading="lazy"
-                  className="max-h-full w-auto max-w-full object-contain opacity-80 mix-blend-multiply grayscale dark:opacity-90 dark:mix-blend-normal dark:invert"
+                  className="max-h-full w-auto max-w-full object-contain"
                 />
               </a>
             </li>
