@@ -12,6 +12,7 @@ import { classesBouton, classesChamp, Message } from "@/components/admin/ui";
 import { imageOptimisable } from "@/lib/images";
 import { cn } from "@/lib/cn";
 import {
+  CIBLE_EPINGLEE,
   CIBLES_BLOCS,
   EMPLACEMENTS_PUB,
   LANGUES_PUB,
@@ -215,6 +216,14 @@ export function FormulairePublicite({ pub, medias, rubriques, onFini }: { pub?: 
           <span>
             <strong>Obligatoire dans les articles</strong> : diffusée dans tous les articles, dans les premières transitions du texte, avant
             même les campagnes Premium (sauf contenu partenaire). La rédaction peut aussi imposer une campagne à un endroit précis depuis l&apos;éditeur.
+          </span>
+        </label>
+      )}
+      {emplacement === "ARTICLE_MILIEU" && (
+        <label className="flex items-start gap-2 px-3 text-sm">
+          <input name="cible" value={CIBLE_EPINGLEE} type="checkbox" defaultChecked={pub?.cible === CIBLE_EPINGLEE} className="mt-1" />
+          <span>
+            <strong>Seulement là où la rédaction l&apos;insère</strong> : jamais placée automatiquement dans les autres articles.
           </span>
         </label>
       )}

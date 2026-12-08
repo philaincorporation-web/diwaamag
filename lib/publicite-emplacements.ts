@@ -104,6 +104,12 @@ export const CIBLES_BLOCS = {
   newsletter: "HP-09 · Newsletter (accueil), « offerte par »",
 } as const;
 
+/**
+ * ART-02 : campagne diffusée seulement là où la rédaction l'a insérée (bloc « Publicité » de l'éditeur),
+ * jamais tirée automatiquement dans les autres articles.
+ */
+export const CIBLE_EPINGLEE = "epinglee";
+
 /** Format accepté pour une cible. */
 export const MOTIF_CIBLE = /^(meteo|videos|newsletter|rubrique:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
 export const cibleRubrique = (slug: string) => `rubrique:${slug}`;
@@ -111,6 +117,7 @@ export const cibleRubrique = (slug: string) => `rubrique:${slug}`;
 /** Libellé lisible d'une cible (tableau et bilan du back-office). */
 export function libelleCible(cible: string | null, rubriques: { slug: string; nom: string }[] = []) {
   if (!cible) return "";
+  if (cible === CIBLE_EPINGLEE) return "Seulement là où la rédaction l'insère";
   if (cible in CIBLES_BLOCS) return CIBLES_BLOCS[cible as keyof typeof CIBLES_BLOCS];
   const slug = cible.replace(/^rubrique:/, "");
   return `Rubrique ${rubriques.find((r) => r.slug === slug)?.nom ?? slug}`;

@@ -12,6 +12,7 @@ import { AdBanner } from "@/components/ads/ad-banner";
 import { AdCarousel } from "@/components/ads/ad-carousel";
 import { PartnerWall } from "@/components/ads/partner-wall";
 import { partenairesFixes } from "@/config/partenaires";
+import { CIBLE_EPINGLEE } from "@/lib/publicite-emplacements";
 import { BadgeParrainage } from "@/components/ads/badge-parrainage";
 import { SponsorBadge, type Formulation, type Sponsor, type TonBadge } from "@/components/ads/sponsor-badge";
 import { BandeauPartenaires, HouseAd, maisonsDisponibles } from "@/components/ads/house-ads";
@@ -48,6 +49,9 @@ export async function AdSlot({
   let pubs = pourLangue(toutes[conf.emplacement], lang);
   const visibilite = classesVisibilite(conf.formats);
 
+  // ART-02 : une campagne « seulement là où la rédaction l'insère » ne sort jamais au tirage automatique.
+  if (conf.emplacement === "ARTICLE_MILIEU") pubs = pubs.filter((p) => p.cible !== CIBLE_EPINGLEE);
+
   if (conf.emplacement === "RUBRIQUE_LISTE") {
     // Exclusivité : une rubrique parrainée n'affiche que les bannières qui la ciblent (celles de son sponsor).
     const ciblees = pubs.filter((p) => p.cible === cible);
@@ -73,6 +77,16 @@ export async function AdSlot({
         className={cn("mx-auto w-full max-w-7xl px-4 pt-4", visibilite, className)}
       />
     );
+  }
+
+  // ART-02 : la rédaction peut imposer une campagne de n'importe quel emplacement. Elle est ajoutée à la
+  // liste de cet encart, mais seulement pour lui : jamais tirée automatiquement ailleurs.
+  if (epinglee && !pubs.some((p) => p.id === epinglee)) {
+    const autre = pourLangue(Object.values(toutes).flat(), lang).find((p) => p.id === epinglee);
+    if (autre) {
+      pubs = [...pubs, autre];
+      exclure = [...(exclure ?? []), epinglee];
+    }
   }
 
   const forme = FORMES[conf.type] ?? "banner";

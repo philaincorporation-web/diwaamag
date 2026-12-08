@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { TAGS } from "@/lib/data";
 import { exigerAdmin, journaliser } from "@/lib/admin";
 import type { Etat } from "@/lib/actions/gestion";
-import { EMPLACEMENTS_PUB, MOTIF_CIBLE, PRIORITES_PUB, type CleEmplacement, type ClePrioritePub } from "@/lib/publicite-emplacements";
+import { CIBLE_EPINGLEE, EMPLACEMENTS_PUB, MOTIF_CIBLE, PRIORITES_PUB, type CleEmplacement, type ClePrioritePub } from "@/lib/publicite-emplacements";
 
 const EMPLACEMENTS = Object.keys(EMPLACEMENTS_PUB) as [CleEmplacement, ...CleEmplacement[]];
 const PRIORITES = Object.keys(PRIORITES_PUB) as [ClePrioritePub, ...ClePrioritePub[]];
@@ -58,9 +58,12 @@ const schema = z
   // « Obligatoire dans les articles » n'a de sens que pour les bannières de transition (ART-02).
   .transform((d) => (d.emplacement === "ARTICLE_MILIEU" ? d : { ...d, obligatoire: false }))
   // Ciblage : obligatoire pour un parrainage, une rubrique (ou rien) pour la bannière des rubriques, ignoré ailleurs.
-  .transform((d) => (EMPLACEMENTS_PUB[d.emplacement].ciblage === "aucun" ? { ...d, cible: null } : d))
+  // (ART-02 garde « seulement là où la rédaction l'insère ».)
+  .transform((d) =>
+    EMPLACEMENTS_PUB[d.emplacement].ciblage === "aucun" ? { ...d, cible: d.emplacement === "ARTICLE_MILIEU" && d.cible === CIBLE_EPINGLEE ? d.cible : null } : d,
+  )
   .refine((d) => EMPLACEMENTS_PUB[d.emplacement].ciblage !== "obligatoire" || d.cible, { message: "Choisissez le bloc parrainé.", path: ["cible"] })
-  .refine((d) => !d.cible || MOTIF_CIBLE.test(d.cible), { message: "Bloc ciblé invalide.", path: ["cible"] })
+  .refine((d) => !d.cible || d.cible === CIBLE_EPINGLEE || MOTIF_CIBLE.test(d.cible), { message: "Bloc ciblé invalide.", path: ["cible"] })
   .refine((d) => EMPLACEMENTS_PUB[d.emplacement].ciblage !== "rubrique" || !d.cible || d.cible.startsWith("rubrique:"), {
     message: "La bannière des rubriques ne peut cibler qu'une rubrique.",
     path: ["cible"],
@@ -82,6 +85,38 @@ export async function enregistrerPublicite(_: Etat, formData: FormData): Promise
   });
   updateTag(TAGS.publicites);
   return { ok: true, message: id ? "Campagne mise à jour." : "Campagne créée." };
+}
+
+/** Campagne créée depuis l'éditeur d'article (bloc « Publicité ») : visuel envoyé depuis l'ordinateur. */
+export type CampagneCreee = { id: string; nom: string; annonceur: string; enLigne: boolean; visuel: string; emplacement: string };
+
+const schemaRapide = z.object({
+  annonceur: z.string().trim().min(2, "Indiquez l'annonceur.").max(120),
+  lien: z.string().trim().max(1000).refine((v) => /^https?:\/\//i.test(v), "Le lien doit commencer par https://"),
+  imageUrl: z.string().trim().min(1).max(1000).refine(adresseImage, "Adresse du visuel invalide."),
+  imageAlt: z.string().trim().min(3, "Décrivez le visuel (texte alternatif).").max(200),
+  partout: z.boolean().default(false),
+});
+
+/**
+ * Crée une bannière de transition (ART-02) depuis l'éditeur. Par défaut elle n'est diffusée qu'aux endroits où la
+ * rédaction l'insère ; `partout` la met aussi dans le tirage automatique des autres articles.
+ */
+export async function creerPubliciteDepuisEditeur(donnees: unknown): Promise<{ ok: true; campagne: CampagneCreee } | { ok: false; message: string }> {
+  const admin = await exigerAdmin();
+  const p = schemaRapide.safeParse(donnees);
+  if (!p.success) return { ok: false, message: p.error.issues[0]?.message ?? "Formulaire invalide." };
+  const { partout, ...d } = p.data;
+  const jour = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Libreville" });
+  const pub = await prisma.publicite.create({
+    data: { ...d, nom: `${d.annonceur} · article (${jour})`, emplacement: "ARTICLE_MILIEU", cible: partout ? null : CIBLE_EPINGLEE, actif: true },
+  });
+  await journaliser(admin.id, "CREATION", "Publicite", pub.id, { nom: pub.nom, annonceur: pub.annonceur, emplacement: pub.emplacement, depuis: "éditeur" });
+  updateTag(TAGS.publicites);
+  return {
+    ok: true,
+    campagne: { id: pub.id, nom: pub.nom, annonceur: pub.annonceur, enLigne: true, visuel: pub.imageUrl, emplacement: EMPLACEMENTS_PUB.ARTICLE_MILIEU.libelle },
+  };
 }
 
 export async function basculerPublicite(id: string): Promise<Etat> {
