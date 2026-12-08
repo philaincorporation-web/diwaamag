@@ -25,6 +25,15 @@
   --danger: #b91c1c;
 }
 
+/* Pas de barre de défilement visible pour la page : elle formait une bande à droite et décalait la mise en page.
+   Le défilement reste possible à la molette, au pavé tactile, au doigt et au clavier. */
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+
 /* Thème sombre : appliqué par le script de thème (choix enregistré, sinon réglage du système). */
 :root[data-theme="dark"] {
   color-scheme: dark;

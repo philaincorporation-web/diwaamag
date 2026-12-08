@@ -74,7 +74,7 @@ export async function AdSlot({
         maison={<SlideAwards lang={lang} />}
         interval={conf.interval}
         maxItems={conf.maxItems}
-        className={cn("mx-auto w-full max-w-7xl px-4 pt-4", visibilite, className)}
+        className={cn("w-full pt-4 pb-6", visibilite, className)}
       />
     );
   }

@@ -95,7 +95,7 @@ export function HouseAd({ maison, forme, lang, className }: { maison: CampagneMa
         {...externe}
         className={cn(
           CADRES[forme],
-          "group block overflow-hidden ring-1 ring-ligne transition hover:ring-or/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-or",
+          "group block overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-or",
         )}
       >
         {/* Couleurs sur l'élément intérieur : dans un corps d'article, le style des liens s'applique à <a>. */}

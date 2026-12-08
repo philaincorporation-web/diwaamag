@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useLangue } from "@/components/i18n/contexte";
 import type { PubliciteAffichee } from "@/lib/data";
-import { CADRES, LARGEURS } from "@/components/ads/cadres";
+import { CADRES } from "@/components/ads/cadres";
 import { Creation } from "@/components/ads/creation";
 import { libelleMention } from "@/components/ads/sponsored-label";
 import { choisirPlusieurs, texteAlt, useImpression, useMouvementReduit, useTirage } from "@/components/ads/use-pub";
@@ -68,7 +68,7 @@ export function AdCarousel({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocus(false);
       }}
     >
-      <div className={cn(LARGEURS.billboard, "mb-1.5 flex h-7 items-center justify-between gap-3")}>
+      <div className="mx-auto mb-1.5 flex h-7 w-full max-w-7xl items-center justify-between gap-3 px-4">
         <span className="font-titre text-[10px] font-semibold uppercase leading-none tracking-[0.2em] text-or-fonce">
           {libelleMention(pubCourante ? "ad" : "maison", lang)}
         </span>
@@ -106,7 +106,7 @@ export function AdCarousel({
         )}
       </div>
 
-      <div aria-live={enPause ? "polite" : "off"} className={cn(CADRES.billboard, "relative overflow-hidden bg-fond-2 ring-1 ring-ligne")}>
+      <div aria-live={enPause ? "polite" : "off"} className={cn(CADRES.billboard, "relative overflow-hidden bg-fond-2")}>
         {/* Diapositive 1 : campagne interne permanente */}
         <Diapositive actif={courant === 0} n={1} total={total}>
           {maison}

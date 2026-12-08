@@ -33,12 +33,15 @@ export function Creation({
   forme,
   lang,
   prioritaire = false,
+  naturel = false,
   onErreur,
 }: {
   pub: PubliciteAffichee;
   forme: FormeEncart;
   lang: "fr" | "en";
   prioritaire?: boolean;
+  /** Billboard et bannières (images) : la création prend toute la largeur, à ses propres proportions. */
+  naturel?: boolean;
   onErreur?: () => void;
 }) {
   const alt = texteAlt(pub, lang);
@@ -87,12 +90,9 @@ export function Creation({
   };
 
   if (forme !== "billboard" && forme !== "banner") return rendu("size-full object-cover");
-  // Billboard et bannières : la création est affichée en entier (object-contain), quelles que soient ses
-  // proportions, et les côtés sont comblés par la même image floutée (même fichier, aucun téléchargement en plus).
-  return (
-    <div className="relative size-full overflow-hidden">
-      {rendu("absolute inset-0 size-full scale-110 object-cover opacity-70 blur-2xl", true)}
-      {rendu("relative size-full object-contain")}
-    </div>
-  );
+  // Billboard et bannières hors carrousel : toute la largeur, hauteur selon les proportions de la création
+  // (rien n'est rogné ni déformé, aucune bande sur les côtés).
+  if (naturel) return rendu("block h-auto w-full");
+  // Dans un cadre fixe (carrousel) : la création est affichée en entier, sur le fond uni de l'encart.
+  return rendu("size-full object-contain");
 }

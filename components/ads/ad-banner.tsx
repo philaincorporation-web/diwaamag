@@ -38,6 +38,8 @@ export function AdBanner({
   const tiree = t ? (imposee ?? choisir(exclure?.length ? pubs.filter((p) => !exclure.includes(p.id)) : pubs, t.hasard, t.maintenant, decalage)) : null;
   const pub = tiree && tiree.id !== erreur ? tiree : null;
   const ref = useImpression(pub ? [pub.id] : []);
+  // Bannières et billboards en image : toute la largeur, hauteur selon la création (pas de cadre fixe).
+  const naturel = Boolean(pub) && (forme === "banner" || forme === "billboard") && !/\.(mp4|webm)(\?.*)?$/i.test(pub!.imageUrl);
 
   // Avant le tirage (rendu serveur, hydratation) : cadre réservé, sans contenu.
   if (!t) {
@@ -51,7 +53,7 @@ export function AdBanner({
   if (!pub) return repli ? <>{repli}</> : null;
 
   return (
-    <aside ref={ref} aria-label={texteAlt(pub, lang)} className={cn("encart", className)}>
+    <aside ref={ref} aria-label={texteAlt(pub, lang)} className={cn("encart", naturel && "pb-4", className)}>
       <div className={cn(LARGEURS[forme], "mb-1.5 flex justify-end")}>
         <SponsoredLabel lang={lang} />
       </div>
@@ -61,11 +63,11 @@ export function AdBanner({
         rel="sponsored noopener noreferrer"
         title={pub.annonceur}
         className={cn(
-          CADRES[forme],
-          "group block overflow-hidden bg-fond-2 ring-1 ring-ligne transition duration-300 hover:ring-or/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-or",
+          naturel ? LARGEURS[forme] : CADRES[forme],
+          "group block overflow-hidden bg-fond-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-or",
         )}
       >
-        <Creation pub={pub} forme={forme} lang={lang} onErreur={() => setErreur(pub.id)} />
+        <Creation pub={pub} forme={forme} lang={lang} naturel={naturel} onErreur={() => setErreur(pub.id)} />
       </a>
     </aside>
   );
