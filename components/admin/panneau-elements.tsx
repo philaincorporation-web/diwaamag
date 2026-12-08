@@ -41,6 +41,7 @@ import {
   Star,
   LayoutTemplate,
   LayoutGrid,
+  LayoutDashboard,
   MoreHorizontal,
   BookmarkPlus,
   type LucideIcon,
@@ -127,6 +128,15 @@ function catalogue(pubs: boolean): ElementBloc[] {
           paragraphe(),
         ],
       }),
+    },
+    {
+      id: "galerie-bento",
+      libelle: "Galerie bento",
+      groupe: "Médias",
+      Icone: LayoutDashboard,
+      racine: true,
+      description: "Photos en mosaïque bento (grandes verticales et horizontales), sur 2 colonnes même sur téléphone ; au clic, la photo s'agrandit dans une petite fenêtre.",
+      contenu: () => ({ type: "collage", attrs: { images: [], cote: "aucun", disposition: "bento" }, content: [paragraphe()] }),
     },
     {
       id: "exergue",

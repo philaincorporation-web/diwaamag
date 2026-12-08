@@ -4,9 +4,10 @@ import { Fragment, cloneElement, isValidElement } from "react";
 import type { TiptapDoc, TiptapMark, TiptapNode } from "@/lib/content";
 import { sansMasques, slugify, texteBrut } from "@/lib/content";
 import { imageOptimisable } from "@/lib/images";
+import { GalerieBento } from "@/components/site/galerie-bento";
 import { attributsAppareils, cssAppareils, utiliseAppareils } from "@/lib/appareils";
 import { dico, lien, type Langue } from "@/lib/i18n";
-import { attributVariante, attributsSection, attributsTexte, casesCollage, lireCoteCollage, lirePhotosCollage, positionCadrage, lireEmpilement, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
+import { attributVariante, attributsSection, attributsTexte, casesCollage, largeurMaxGalerie, lireCoteCollage, lireDisposition, lirePhotosCollage, positionCadrage, lireEmpilement, lireAlignement, lireFormat, lireHauteurEspaceur, lirePoint, lireRepartition, lireStyleEncadre, lireTaille } from "@/lib/blocs";
 
 function lienSur(href: unknown): string | null {
   if (typeof href !== "string") return null;
@@ -195,6 +196,24 @@ function rendre(n: TiptapNode, lang: Langue): React.ReactNode {
       const cases = casesCollage(photos.length);
       const legende = n.attrs?.legende ? String(n.attrs.legende) : null;
       const cote = lireCoteCollage(n.attrs?.cote);
+      if (lireDisposition(n.attrs?.disposition) === "bento") {
+        return (
+          <div className="bloc-collage" data-cote={cote} data-disposition="bento">
+            <div className="bloc-collage-corps">
+              {cote !== "aucun" && <div className="bloc-collage-texte">{enfants}</div>}
+              <div className="bloc-collage-photos">
+                <GalerieBento
+                  photos={photos}
+                  largeurMax={largeurMaxGalerie(n.attrs?.largeur)}
+                  legende={legende}
+                  libelleFermer={lang === "en" ? "Close" : "Fermer"}
+                  libelleAgrandir={lang === "en" ? "Enlarge photo" : "Agrandir la photo"}
+                />
+              </div>
+            </div>
+          </div>
+        );
+      }
       return (
         <div className="bloc-collage" data-cote={cote}>
           <div className="bloc-collage-corps">

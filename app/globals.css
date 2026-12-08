@@ -453,6 +453,105 @@ svg.lucide {
   border-radius: 0;
   object-fit: cover;
 }
+/* ——— Galerie bento (components/site/galerie-bento.tsx, lib/blocs.ts placementBento) ———
+   2 colonnes sur tous les écrans ; rangées moins hautes que les colonnes ne sont larges : une case d'une rangée
+   est horizontale, une case de deux rangées verticale. La hauteur suit la largeur disponible (requête de conteneur). */
+.galerie-bento {
+  width: 100%;
+  margin: 0 auto;
+  min-width: 0;
+  container: bento / inline-size;
+}
+.galerie-bento-grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: calc((100cqi - 0.625rem) / 2 * 0.62);
+  gap: 0.625rem;
+}
+@container bento (min-width: 560px) {
+  .galerie-bento-grille { gap: 0.875rem; grid-auto-rows: calc((100cqi - 0.875rem) / 2 * 0.62); }
+}
+.galerie-bento-case {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fond-2);
+  cursor: zoom-in;
+}
+.galerie-bento-case img {
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.galerie-bento-case:hover img { transform: scale(1.03); }
+.galerie-bento-case:focus-visible { outline: 2px solid var(--or); outline-offset: 2px; }
+.galerie-bento figcaption {
+  margin-top: 0.5rem;
+  text-align: var(--sg-leg-align, center);
+  font-family: var(--font-sans);
+  font-style: var(--sg-leg-style, inherit);
+  font-size: var(--sg-leg-taille, var(--rf-legende));
+  line-height: 1.5;
+  color: var(--texte-doux);
+}
+/* Fenêtre d'agrandissement : petite, centrée, la galerie reste visible derrière le voile. */
+.galerie-bento-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.6);
+  cursor: zoom-out;
+  animation: galerie-bento-voile 0.2s ease-out;
+}
+.galerie-bento-fenetre {
+  position: relative;
+  max-width: min(650px, 90vw);
+  padding: 0.5rem;
+  border-radius: 14px;
+  background: var(--fond);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.35);
+  cursor: default;
+  animation: galerie-bento-ouverture 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.galerie-bento-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(634px, calc(90vw - 1rem));
+  max-height: calc(75vh - 1rem); /* fenêtre (cadre compris) : 75vh au plus */
+  border-radius: 10px;
+  object-fit: contain;
+}
+@media (max-width: 767px) {
+  .galerie-bento-fenetre { max-width: 88vw; }
+  .galerie-bento-image { max-width: calc(88vw - 1rem); max-height: calc(65vh - 1rem); }
+}
+.galerie-bento-fermer {
+  position: absolute;
+  top: 0.875rem;
+  right: 0.875rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  transition: background 0.2s;
+}
+.galerie-bento-fermer:hover { background: rgb(0 0 0 / 0.85); }
+.galerie-bento-fermer:focus-visible { outline: 2px solid var(--or); outline-offset: 2px; }
+@keyframes galerie-bento-voile { from { opacity: 0; } }
+@keyframes galerie-bento-ouverture { from { opacity: 0; transform: scale(0.92); } }
+@media (prefers-reduced-motion: reduce) {
+  .galerie-bento-fond, .galerie-bento-fenetre { animation: none; }
+  .galerie-bento-case img { transition: none; }
+}
 .corps-article .bloc-collage-photos figcaption {
   margin-top: 0.5rem;
   text-align: var(--sg-leg-align, center);

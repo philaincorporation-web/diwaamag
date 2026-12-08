@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { casesCollage, lireCadrage, lirePhotosCollage, positionCadrage } from "@/lib/blocs";
+import { casesCollage, lireCadrage, lirePhotosCollage, placementBento, positionCadrage } from "@/lib/blocs";
 
 /** Remplit une grille de `colonnes` colonnes comme CSS grid (placement dense) et renvoie le nombre de cases vides. */
 function trous(cases: string[], colonnes: number) {
@@ -46,5 +46,26 @@ describe("collage photo", () => {
     expect(lireCadrage("120,10")).toBeNull();
     expect(positionCadrage("25,75")).toBe("25% 75%");
     expect(positionCadrage(null)).toBeUndefined();
+  });
+});
+
+describe("galerie bento", () => {
+  it("reproduit la référence par groupe de 4 photos", () => {
+    expect([0, 1, 2, 3].map((i) => placementBento(i, 4))).toEqual([
+      { gridColumn: "1", gridRow: "1 / span 2" },
+      { gridColumn: "2", gridRow: "1" },
+      { gridColumn: "1", gridRow: "3" },
+      { gridColumn: "2", gridRow: "2 / span 2" },
+    ]);
+    // Deuxième groupe : 3 rangées plus bas.
+    expect(placementBento(4, 8)).toEqual({ gridColumn: "1", gridRow: "4 / span 2" });
+  });
+  it("complète un dernier groupe incomplet sans trou", () => {
+    expect(placementBento(4, 5)).toEqual({ gridColumn: "1 / -1", gridRow: "4 / span 2" });
+    expect([4, 5, 6].map((i) => placementBento(i, 7))).toEqual([
+      { gridColumn: "1", gridRow: "4 / span 3" },
+      { gridColumn: "2", gridRow: "4 / span 2" },
+      { gridColumn: "2", gridRow: "6" },
+    ]);
   });
 });

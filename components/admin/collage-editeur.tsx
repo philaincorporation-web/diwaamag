@@ -10,6 +10,12 @@ import { ChevronLeft, ChevronRight, ImagePlus, LayoutGrid, Text, Trash2, X } fro
 import {
   COTES_COLLAGE,
   CONTENU_COLLAGE,
+  DISPOSITIONS_COLLAGE,
+  LARGEURS_GALERIE,
+  largeurMaxGalerie,
+  lireDisposition,
+  lireLargeurGalerie,
+  placementBento,
   MAX_PHOTOS_COLLAGE,
   casesCollage,
   ecrireCadrage,
@@ -25,6 +31,7 @@ import { attributsFigure, useCadrageGlisse } from "@/components/admin/image-edit
 function CasePhoto({
   photo,
   forme,
+  style,
   rang,
   total,
   editable,
@@ -33,7 +40,9 @@ function CasePhoto({
   onRetirer,
 }: {
   photo: PhotoCollage;
-  forme: string;
+  /** Case de la mosaïque, ou null dans la galerie bento (placée par `style`). */
+  forme: string | null;
+  style?: React.CSSProperties;
   rang: number;
   total: number;
   editable: boolean;
@@ -48,14 +57,14 @@ function CasePhoto({
   const c = enCours ?? lireCadrage(photo.cadrage) ?? { x: 50, y: 50 };
   const bouton = "grid size-7 place-items-center rounded bg-noir/80 text-white hover:bg-or hover:text-noir disabled:opacity-30";
   return (
-    <div className="bloc-collage-case group" data-case={forme}>
+    <div className={`${forme ? "bloc-collage-case" : "galerie-bento-case !cursor-default"} group`} data-case={forme ?? undefined} style={style}>
       {/* eslint-disable-next-line @next/next/no-img-element -- aperçu de l'éditeur, même rendu que le site */}
       <img
         src={photo.src}
         alt={photo.alt}
         draggable={false}
         style={{ objectPosition: `${c.x}% ${c.y}%` }}
-        className={editable ? "cursor-move touch-none select-none" : undefined}
+        className={`${forme ? "" : "absolute inset-0 size-full object-cover"} ${editable ? "cursor-move touch-none select-none" : ""}`}
         title={editable ? "Faites glisser pour choisir la partie visible" : undefined}
         {...(editable ? gestes : {})}
       />
@@ -94,6 +103,8 @@ function VueCollage({ node, updateAttributes, deleteNode, selected, editor, exte
   const photos = lirePhotosCollage(node.attrs.images);
   const cases = casesCollage(photos.length);
   const cote = lireCoteCollage(node.attrs.cote);
+  const bento = lireDisposition(node.attrs.disposition) === "bento";
+  const largeurMax = bento ? largeurMaxGalerie(node.attrs.largeur) : null;
   const editable = editor.isEditable;
   const [choix, setChoix] = useState(false);
   const majPhotos = (liste: PhotoCollage[]) => updateAttributes({ images: liste });
@@ -110,6 +121,22 @@ function VueCollage({ node, updateAttributes, deleteNode, selected, editor, exte
           <span className="inline-flex items-center gap-1 font-bold uppercase tracking-wide text-or-fonce">
             <LayoutGrid className="size-3.5" aria-hidden /> Collage photo · {photos.length} photo{photos.length > 1 ? "s" : ""}
           </span>
+          <select value={lireDisposition(node.attrs.disposition)} onChange={(e) => updateAttributes({ disposition: e.target.value })} aria-label="Disposition" className="h-7 border border-ligne bg-fond px-1.5 text-xs">
+            {DISPOSITIONS_COLLAGE.map((d) => (
+              <option key={d.valeur} value={d.valeur}>
+                {d.libelle}
+              </option>
+            ))}
+          </select>
+          {bento && (
+            <select value={lireLargeurGalerie(node.attrs.largeur)} onChange={(e) => updateAttributes({ largeur: e.target.value })} aria-label="Largeur de la galerie" className="h-7 border border-ligne bg-fond px-1.5 text-xs">
+              {LARGEURS_GALERIE.map((l) => (
+                <option key={l.valeur} value={l.valeur}>
+                  {l.libelle}
+                </option>
+              ))}
+            </select>
+          )}
           <select value={cote} onChange={(e) => updateAttributes({ cote: e.target.value })} aria-label="Place du texte" className="h-7 border border-ligne bg-fond px-1.5 text-xs">
             {COTES_COLLAGE.map((c) => (
               <option key={c.valeur} value={c.valeur}>
@@ -132,14 +159,15 @@ function VueCollage({ node, updateAttributes, deleteNode, selected, editor, exte
       )}
       <div className="bloc-collage-corps">
         <NodeViewContent as="div" className={`bloc-collage-texte${cote === "aucun" ? " !flex opacity-40" : ""}`} />
-        <figure className="bloc-collage-photos" contentEditable={false}>
+        <figure className={`bloc-collage-photos${bento ? " galerie-bento" : ""}`} style={largeurMax ? { maxWidth: largeurMax } : undefined} contentEditable={false}>
           {photos.length ? (
-            <div className="bloc-collage-grille">
+            <div className={bento ? "galerie-bento-grille" : "bloc-collage-grille"}>
               {photos.map((p, i) => (
                 <CasePhoto
                   key={`${p.src}-${i}`}
                   photo={p}
-                  forme={cases[i]}
+                  forme={bento ? null : cases[i]}
+                  style={bento ? placementBento(i, photos.length) : undefined}
                   rang={i}
                   total={photos.length}
                   editable={editable}
@@ -221,6 +249,16 @@ export const Collage = Node.create<{ medias: MediaLeger[] }>({
         default: "gauche",
         parseHTML: (el) => lireCoteCollage(el.getAttribute("data-cote")),
         renderHTML: (attrs) => ({ "data-cote": lireCoteCollage(attrs.cote) }),
+      },
+      disposition: {
+        default: "mosaique",
+        parseHTML: (el) => lireDisposition(el.getAttribute("data-disposition")),
+        renderHTML: (attrs) => (lireDisposition(attrs.disposition) === "bento" ? { "data-disposition": "bento" } : {}),
+      },
+      largeur: {
+        default: "pleine",
+        parseHTML: (el) => lireLargeurGalerie(el.getAttribute("data-largeur")),
+        renderHTML: (attrs) => (lireLargeurGalerie(attrs.largeur) === "pleine" ? {} : { "data-largeur": lireLargeurGalerie(attrs.largeur) }),
       },
       legende: {
         default: null,

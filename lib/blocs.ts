@@ -395,3 +395,46 @@ export function casesCollage(n: number): FormeCase[] {
 
 /** Contenu du texte d'un collage : titres et paragraphes. */
 export const CONTENU_COLLAGE = "(heading | paragraph)+";
+
+/* ——— Galerie bento (disposition « bento » du collage) ———
+   Par groupe de 4 photos, sur 2 colonnes et 3 rangées : grande verticale à gauche (2 rangées), horizontale en haut à
+   droite, petite horizontale en bas à gauche, grande verticale à droite (2 rangées). Les mêmes 2 colonnes sur tous
+   les écrans (jamais de liste verticale). Les positions sont explicites : la grille ne les devine pas. */
+
+export const DISPOSITIONS_COLLAGE = [
+  { valeur: "mosaique", libelle: "Mosaïque" },
+  { valeur: "bento", libelle: "Bento (agrandissement au clic)" },
+] as const satisfies readonly Option<string>[];
+export type DispositionCollage = (typeof DISPOSITIONS_COLLAGE)[number]["valeur"];
+export const lireDisposition = (v: unknown): DispositionCollage => lire(DISPOSITIONS_COLLAGE, v);
+
+/** Largeur maximale de la galerie dans la colonne de texte. */
+export const LARGEURS_GALERIE = [
+  { valeur: "pleine", libelle: "Toute la colonne", max: null },
+  { valeur: "moyenne", libelle: "Moyenne (640 px)", max: 640 },
+  { valeur: "etroite", libelle: "Resserrée (480 px)", max: 480 },
+] as const;
+export type LargeurGalerie = (typeof LARGEURS_GALERIE)[number]["valeur"];
+export const lireLargeurGalerie = (v: unknown): LargeurGalerie => LARGEURS_GALERIE.find((l) => l.valeur === v)?.valeur ?? "pleine";
+export const largeurMaxGalerie = (v: unknown): number | null => LARGEURS_GALERIE.find((l) => l.valeur === lireLargeurGalerie(v))!.max;
+
+/** Place de la photo n° `i` sur `n` dans la galerie bento (lignes de grille CSS, à partir de 1). */
+export function placementBento(i: number, n: number): { gridColumn: string; gridRow: string } {
+  const groupe = Math.floor(i / 4);
+  const r = 1 + groupe * 3;
+  const k = i % 4;
+  const dansGroupe = Math.min(4, n - groupe * 4);
+  if (dansGroupe === 1) return { gridColumn: "1 / -1", gridRow: `${r} / span 2` };
+  if (dansGroupe === 2) return { gridColumn: `${k + 1}`, gridRow: `${r} / span 2` };
+  if (dansGroupe === 3) {
+    // Grande verticale à gauche, deux horizontales empilées à droite (une rangée et demie chacune).
+    if (k === 0) return { gridColumn: "1", gridRow: `${r} / span 3` };
+    return k === 1 ? { gridColumn: "2", gridRow: `${r} / span 2` } : { gridColumn: "2", gridRow: `${r + 2}` };
+  }
+  return [
+    { gridColumn: "1", gridRow: `${r} / span 2` },
+    { gridColumn: "2", gridRow: `${r}` },
+    { gridColumn: "1", gridRow: `${r + 2}` },
+    { gridColumn: "2", gridRow: `${r + 1} / span 2` },
+  ][k];
+}
