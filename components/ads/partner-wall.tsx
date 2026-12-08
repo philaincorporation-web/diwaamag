@@ -1,8 +1,8 @@
 "use client";
 // HP-10 — Mur des partenaires : logos fixes (200 × 80, 160 × 64 sur mobile), grille centrée sur
-// tablette et ordinateur, défilement horizontal sur mobile. Logos toujours monochromes, sans effet au
-// survol ; les visuels des campagnes SPONSORS du back-office sont affichés tels quels, sans filtre. Elles passent en premier, puis les partenaires fixes
-// (config/partenaires.ts). Sans aucun logo : `repli`.
+// tablette et ordinateur, défilement horizontal sur mobile. Logos en couleurs d'origine, sans effet au
+// survol. Les campagnes SPONSORS du back-office passent en premier, puis les partenaires fixes
+// (config/partenaires.ts) qui n'ont pas déjà une campagne. Sans aucun logo : `repli`.
 
 import Image from "next/image";
 import Link from "next/link";
@@ -30,7 +30,10 @@ export function PartnerWall({
   const t = useTirage();
   const visibles = t ? partners.filter((p) => enCours(p, t.maintenant)) : partners;
   const ref = useImpression<HTMLElement>(t ? visibles.map((p) => p.id) : []);
-  if (!visibles.length && !fixes.length) return repli ? <>{repli}</> : null;
+  // Un partenaire présent à la fois en campagne et dans la liste fixe n'apparaît qu'une fois.
+  const annonceurs = visibles.map((p) => cle(p.annonceur)).filter(Boolean);
+  const fixesSeuls = fixes.filter((f) => !annonceurs.some((a) => a.includes(cle(f.nom)) || cle(f.nom).includes(a)));
+  if (!visibles.length && !fixesSeuls.length) return repli ? <>{repli}</> : null;
   return (
     <section ref={ref} aria-label={d.nosPartenaires} className="encart border-t border-ligne bg-fond">
       <div className="mx-auto max-w-7xl px-4 py-8">
@@ -67,7 +70,7 @@ export function PartnerWall({
               </a>
             </li>
           ))}
-          {fixes.map((p) => (
+          {fixesSeuls.map((p) => (
             <li key={p.logo} className="shrink-0 snap-start">
               <LogoFixe p={p} />
             </li>
@@ -78,31 +81,22 @@ export function PartnerWall({
   );
 }
 
-/** Logo monochrome : le PNG sert de masque et prend la couleur d'encre du thème. */
+/** Logo en couleurs d'origine ; en mode sombre, posé sur une pastille claire pour garder les textes sombres lisibles. */
 function LogoFixe({ p }: { p: PartenaireFixe }) {
   const logo = (
-    <span
-      role="img"
-      aria-label={p.nom}
-      title={p.nom}
-      className="block size-full bg-encre/75"
-      style={{
-        maskImage: `url("${p.logo}")`,
-        WebkitMaskImage: `url("${p.logo}")`,
-        maskSize: "contain",
-        WebkitMaskSize: "contain",
-        maskRepeat: "no-repeat",
-        WebkitMaskRepeat: "no-repeat",
-        maskPosition: "center",
-        WebkitMaskPosition: "center",
-      }}
-    />
+    <span className="relative block size-full">
+      <Image src={p.logo} alt={p.nom} title={p.nom} fill sizes="200px" loading="lazy" className="object-contain" />
+    </span>
   );
+  const cadre = `${CASE} p-1.5 dark:rounded-sm dark:bg-white`;
   return p.lien ? (
-    <a href={p.lien} target="_blank" rel="noopener" className={`${CASE} p-1 focus-visible:outline-2 focus-visible:outline-or`}>
+    <a href={p.lien} target="_blank" rel="noopener" className={`${cadre} focus-visible:outline-2 focus-visible:outline-or`}>
       {logo}
     </a>
   ) : (
-    <span className={`${CASE} p-1`}>{logo}</span>
+    <span className={cadre}>{logo}</span>
   );
 }
+
+/** Nom simplifié pour repérer un même partenaire (« Mairie de Libreville » = « MAIRIE DE LIBREVILLE »). */
+const cle = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
