@@ -15,6 +15,33 @@ import type { PubliciteAffichee } from "@/lib/data";
 import { SponsoredLabel } from "@/components/ads/sponsored-label";
 import { enCours, texteAlt, useImpression, useTirage } from "@/components/ads/use-pub";
 
+type ElementMur = { cle: string; rendu: (copie: boolean) => React.ReactNode };
+
+/**
+ * Bande défilante (téléphone) : la liste est répétée deux fois et glisse de la moitié de sa largeur,
+ * pour une boucle sans saut. Pause au toucher ; immobile (et défilable au doigt) si l'utilisateur
+ * a demandé de réduire les animations.
+ */
+function Bande({ elements, sens }: { elements: ElementMur[]; sens: "gauche" | "droite" }) {
+  return (
+    <div className="bande-partenaires overflow-hidden motion-reduce:overflow-x-auto">
+      <ul
+        className="bande-partenaires-piste flex w-max items-center"
+        data-sens={sens}
+        style={{ animationDuration: `${Math.max(20, elements.length * 4)}s` }}
+      >
+        {[false, true].map((copie) =>
+          elements.map((e) => (
+            <li key={`${e.cle}${copie ? "-copie" : ""}`} className={copie ? "mr-4 shrink-0 motion-reduce:hidden" : "mr-4 shrink-0"}>
+              {e.rendu(copie)}
+            </li>
+          )),
+        )}
+      </ul>
+    </div>
+  );
+}
+
 const CASE = "grid h-16 w-40 place-items-center md:h-20 md:w-[200px]";
 
 export function PartnerWall({
@@ -34,6 +61,34 @@ export function PartnerWall({
   const annonceurs = visibles.map((p) => cle(p.annonceur)).filter(Boolean);
   const fixesSeuls = fixes.filter((f) => !annonceurs.some((a) => a.includes(cle(f.nom)) || cle(f.nom).includes(a)));
   if (!visibles.length && !fixesSeuls.length) return repli ? <>{repli}</> : null;
+  // `copie` : doublon d'une bande défilante, masqué aux lecteurs d'écran et hors tabulation.
+  const elements: ElementMur[] = [
+    ...visibles.map((p) => ({
+      cle: p.id,
+      rendu: (copie: boolean) => (
+        <a
+          href={`/api/pub/${p.id}/clic`}
+          target="_blank"
+          rel="sponsored noopener noreferrer"
+          title={p.annonceur}
+          {...(copie && { "aria-hidden": true, tabIndex: -1 })}
+          className={`${CASE} focus-visible:outline-2 focus-visible:outline-or`}
+        >
+          <Image
+            src={p.imageUrl}
+            unoptimized={!imageOptimisable(p.imageUrl)}
+            alt={copie ? "" : texteAlt(p, lang) || p.annonceur}
+            width={400}
+            height={160}
+            sizes="200px"
+            loading="lazy"
+            className="max-h-full w-auto max-w-full object-contain"
+          />
+        </a>
+      ),
+    })),
+    ...fixesSeuls.map((p) => ({ cle: p.logo, rendu: (copie: boolean) => <LogoFixe p={p} copie={copie} /> })),
+  ];
   return (
     <section ref={ref} aria-label={d.nosPartenaires} className="encart border-t border-ligne bg-fond">
       <div className="mx-auto max-w-7xl px-4 py-8">
@@ -47,54 +102,39 @@ export function PartnerWall({
             </Link>
           )}
         </div>
-        <ul className="-mx-4 flex snap-x snap-mandatory items-center gap-6 overflow-x-auto px-4 pb-2 md:mx-0 md:flex-wrap md:justify-center md:gap-x-10 md:gap-y-6 md:overflow-visible md:px-0 md:pb-0">
-          {visibles.map((p) => (
-            <li key={p.id} className="shrink-0 snap-start">
-              <a
-                href={`/api/pub/${p.id}/clic`}
-                target="_blank"
-                rel="sponsored noopener noreferrer"
-                title={p.annonceur}
-                className={`${CASE} focus-visible:outline-2 focus-visible:outline-or`}
-              >
-                <Image
-                  src={p.imageUrl}
-                  unoptimized={!imageOptimisable(p.imageUrl)}
-                  alt={texteAlt(p, lang) || p.annonceur}
-                  width={400}
-                  height={160}
-                  sizes="200px"
-                  loading="lazy"
-                  className="max-h-full w-auto max-w-full object-contain"
-                />
-              </a>
-            </li>
-          ))}
-          {fixesSeuls.map((p) => (
-            <li key={p.logo} className="shrink-0 snap-start">
-              <LogoFixe p={p} />
+        {/* Ordinateur et tablette : grille centrée. */}
+        <ul className="hidden flex-wrap items-center justify-center gap-x-10 gap-y-6 md:flex">
+          {elements.map((e) => (
+            <li key={e.cle} className="shrink-0">
+              {e.rendu(false)}
             </li>
           ))}
         </ul>
+        {/* Téléphone : deux bandes qui défilent en sens opposés (une seule s'il y a peu de logos). */}
+        <div className="-mx-4 space-y-3 md:hidden">
+          {(elements.length < 4 ? [elements] : [elements.filter((_, i) => i % 2 === 0), elements.filter((_, i) => i % 2 === 1)]).map((rang, n) => (
+            <Bande key={n} sens={n === 0 ? "gauche" : "droite"} elements={rang} />
+          ))}
+        </div>
       </div>
     </section>
   );
 }
 
 /** Logo en couleurs d'origine ; en mode sombre, posé sur une pastille claire pour garder les textes sombres lisibles. */
-function LogoFixe({ p }: { p: PartenaireFixe }) {
+function LogoFixe({ p, copie = false }: { p: PartenaireFixe; copie?: boolean }) {
   const logo = (
     <span className="relative block size-full">
-      <Image src={p.logo} alt={p.nom} title={p.nom} fill sizes="200px" loading="lazy" className="object-contain" />
+      <Image src={p.logo} alt={copie ? "" : p.nom} title={p.nom} fill sizes="200px" loading="lazy" className="object-contain" />
     </span>
   );
   const cadre = `${CASE} p-1.5 dark:rounded-sm dark:bg-white`;
   return p.lien ? (
-    <a href={p.lien} target="_blank" rel="noopener" className={`${cadre} focus-visible:outline-2 focus-visible:outline-or`}>
+    <a href={p.lien} target="_blank" rel="noopener" {...(copie && { "aria-hidden": true, tabIndex: -1 })} className={`${cadre} focus-visible:outline-2 focus-visible:outline-or`}>
       {logo}
     </a>
   ) : (
-    <span className={cadre}>{logo}</span>
+    <span className={cadre} aria-hidden={copie || undefined}>{logo}</span>
   );
 }
 

@@ -873,3 +873,29 @@ svg.lucide {
   width: 100%;
   height: 100%;
 }
+
+/* HP-10 — Bandes défilantes des partenaires sur téléphone (sens opposés, pause au toucher). */
+@keyframes bande-partenaires-gauche {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes bande-partenaires-droite {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+.bande-partenaires-piste {
+  animation: bande-partenaires-gauche 40s linear infinite;
+}
+.bande-partenaires-piste[data-sens="droite"] {
+  animation-name: bande-partenaires-droite;
+}
+.bande-partenaires:hover .bande-partenaires-piste,
+.bande-partenaires:active .bande-partenaires-piste,
+.bande-partenaires:focus-within .bande-partenaires-piste {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bande-partenaires-piste {
+    animation: none;
+  }
+}
