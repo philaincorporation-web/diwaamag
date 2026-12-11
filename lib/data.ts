@@ -10,8 +10,9 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { TiptapDoc } from "@/lib/content";
 import { avecDimensions } from "@/lib/dimensions-images";
-import type { Langue } from "@/lib/i18n";
+import { dico, formatDate, type Langue } from "@/lib/i18n";
 import { CLE_PARAMETRE_STYLES, cssStylesGlobaux, lireStyles } from "@/lib/styles-globaux";
+import { ARTICLES_PAR_PANNEAU, MENU_PLUS, MENU_PRINCIPAL, RUBRIQUES_PAR_TYPE } from "@/config/navigation";
 
 export const TAGS = {
   articles: "articles",
@@ -84,31 +85,58 @@ export async function getCssStylesGlobaux() {
   return cssStylesGlobaux(lireStyles(p?.valeur));
 }
 
+/** Toutes les rubriques (principales puis sous-rubriques), avec leur parente et leur nombre d'articles publiés. */
 export async function getRubriques(lang: Langue) {
   "use cache";
-  cacheTag(TAGS.rubriques);
-  cacheLife("days");
-  const rubriques = await prisma.rubrique.findMany({ orderBy: [{ famille: "asc" }, { ordre: "asc" }] });
+  cacheTag(TAGS.rubriques, TAGS.articles);
+  cacheLife("hours");
+  const rubriques = await prisma.rubrique.findMany({
+    orderBy: [{ famille: "asc" }, { ordre: "asc" }],
+    include: { parent: { select: { slug: true } }, _count: { select: { articles: { where: PUBLIE } } } },
+  });
   return rubriques.map((r) => ({
     ...rubriqueLocale(r, lang),
     id: r.id,
     famille: r.famille,
+    ordre: r.ordre,
+    parentSlug: r.parent?.slug ?? null,
+    nbArticles: r._count.articles,
     description: lang === "en" && r.descriptionEn ? r.descriptionEn : r.description,
   }));
 }
 
 export async function getRubrique(slug: string, lang: Langue) {
   "use cache";
-  cacheTag(TAGS.rubriques);
-  cacheLife("days");
-  const r = await prisma.rubrique.findUnique({ where: { slug } });
+  cacheTag(TAGS.rubriques, TAGS.articles);
+  cacheLife("hours");
+  const r = await prisma.rubrique.findUnique({
+    where: { slug },
+    include: {
+      parent: true,
+      enfants: { orderBy: { ordre: "asc" }, include: { _count: { select: { articles: { where: PUBLIE } } } } },
+      _count: { select: { articles: { where: PUBLIE } } },
+    },
+  });
   if (!r) return null;
+  const parTypes = RUBRIQUES_PAR_TYPE[r.slug] ? await prisma.article.count({ where: { ...PUBLIE, type: RUBRIQUES_PAR_TYPE[r.slug] } }) : 0;
   return {
     ...rubriqueLocale(r, lang),
     famille: r.famille,
     description: lang === "en" && r.descriptionEn ? r.descriptionEn : r.description,
     sponsor: r.sponsorNom ? { nom: r.sponsorNom, lien: r.sponsorLien, logoUrl: r.sponsorLogoUrl } : null,
+    parent: r.parent ? rubriqueLocale(r.parent, lang) : null,
+    enfants: r.enfants.map((e) => ({ ...rubriqueLocale(e, lang), nbArticles: e._count.articles })),
+    /** Articles publiés visibles sur la page (la rubrique, ses sous-rubriques et, le cas échéant, son type de contenu). */
+    nbArticles: Math.max(r._count.articles + r.enfants.reduce((n, e) => n + e._count.articles, 0), parTypes),
   };
+}
+
+/** Filtre des articles d'une rubrique : la rubrique elle-même, ses sous-rubriques et son type de contenu associé. */
+async function filtreRubrique(slug: string): Promise<Prisma.ArticleWhereInput> {
+  const r = await prisma.rubrique.findUnique({ where: { slug }, select: { id: true, enfants: { select: { id: true } } } });
+  const ids = r ? [r.id, ...r.enfants.map((e) => e.id)] : [];
+  const type = RUBRIQUES_PAR_TYPE[slug];
+  return { ...PUBLIE, OR: [{ rubriqueId: { in: ids } }, ...(type ? [{ type }] : [])] };
 }
 
 /** Articles du carrousel « À la une » (ordreUne), complétés par les plus récents si besoin. */
@@ -140,7 +168,7 @@ export async function getArticlesRubrique(slug: string, lang: Langue, page = 1, 
   "use cache";
   cacheTag(TAGS.articles, TAGS.rubriques);
   cacheLife("hours");
-  const where = { ...PUBLIE, rubrique: { slug } } satisfies Prisma.ArticleWhereInput;
+  const where = await filtreRubrique(slug);
   const [articles, total] = await Promise.all([
     cartes(lang, { where, orderBy: tri, take: parPage, skip: (page - 1) * parPage }),
     prisma.article.count({ where }),
@@ -226,6 +254,106 @@ export async function getVideos(lang: Langue, limite = 12) {
   cacheLife("hours");
   return cartes(lang, { where: { ...PUBLIE, type: "VIDEO" }, orderBy: tri, take: limite });
 }
+
+/** Articles d'un type de contenu (page « Interviews & Portraits »), paginés. */
+export async function getArticlesType(type: "INTERVIEW" | "DOSSIER", lang: Langue, page = 1, parPage = 12) {
+  "use cache";
+  cacheTag(TAGS.articles);
+  cacheLife("hours");
+  const where = { ...PUBLIE, type } satisfies Prisma.ArticleWhereInput;
+  const [articles, total] = await Promise.all([
+    cartes(lang, { where, orderBy: tri, take: parPage, skip: (page - 1) * parPage }),
+    prisma.article.count({ where }),
+  ]);
+  return { articles, total, pages: Math.max(1, Math.ceil(total / parPage)) };
+}
+
+const premierePhrase = (texte: string | null) => {
+  if (!texte) return null;
+  const phrase = texte.split(/(?<=[.!?])\s/)[0];
+  return phrase.length > 140 ? `${phrase.slice(0, 137).replace(/\s+\S*$/, "")}…` : phrase;
+};
+
+/**
+ * Navigation du site : menu principal (avec sous-rubriques et articles de chaque Mega Menu) et menu « Plus ».
+ * Une seule lecture mise en cache, chargée avec la page : aucun appel au serveur au survol des rubriques.
+ */
+export async function getNavigation(lang: Langue) {
+  "use cache";
+  cacheTag(TAGS.rubriques, TAGS.articles);
+  cacheLife("hours");
+  const t = dico(lang);
+  const rubriques = await getRubriques(lang);
+  const principalesBrutes = rubriques.filter((r) => !r.parentSlug);
+  const parSlug = new Map(principalesBrutes.map((r) => [r.slug, r]));
+  const sousDe = (slug: string) => rubriques.filter((r) => r.parentSlug === slug).map((s) => ({ nom: s.nom, slug: s.slug, nbArticles: s.nbArticles }));
+
+  const principales = await Promise.all(
+    MENU_PRINCIPAL.filter((slug) => parSlug.has(slug)).map(async (slug) => {
+      const r = parSlug.get(slug)!;
+      const where = await filtreRubrique(slug);
+      const [recents, plusLus, total] = await Promise.all([
+        prisma.article.findMany({
+          where,
+          orderBy: tri,
+          take: ARTICLES_PAR_PANNEAU,
+          select: {
+            id: true, slug: true, titre: true, type: true, imageUneUrl: true, imageUneAlt: true, imageUnePoint: true, datePublication: true,
+            rubrique: { select: { slug: true, nom: true, nomEn: true } },
+            traductions: { where: { langue: lang }, select: { titre: true } },
+          },
+        }),
+        prisma.article.findMany({
+          where: { ...where, vues: { gt: 0 } },
+          orderBy: [{ vues: "desc" }, ...tri],
+          take: 4,
+          select: { slug: true, titre: true, traductions: { where: { langue: lang }, select: { titre: true } } },
+        }),
+        prisma.article.count({ where }),
+      ]);
+      const titre = (a: { titre: string; traductions: { titre: string }[] }) => (lang === "fr" ? a.titre : a.traductions[0]?.titre ?? a.titre);
+      return {
+        nom: r.nom,
+        slug,
+        accroche: premierePhrase(r.description),
+        sous: sousDe(slug),
+        total,
+        articles: recents.map((a) => ({
+          slug: a.slug,
+          titre: titre(a),
+          type: a.type === "ACTUALITE" ? null : t.types[a.type],
+          image: a.imageUneUrl,
+          alt: a.imageUneAlt ?? "",
+          point: a.imageUnePoint,
+          date: formatDate(lang, a.datePublication),
+          rubriqueSlug: a.rubrique.slug,
+          rubriqueNom: lang === "en" && a.rubrique.nomEn ? a.rubrique.nomEn : a.rubrique.nom,
+        })),
+        plusLus: plusLus.map((a) => ({ slug: a.slug, titre: titre(a) })),
+      };
+    }),
+  );
+
+  const pages: Record<string, { nom: string; description: string }> = {
+    interviews: { nom: t.interviewsPortraits, description: t.descInterviews },
+    videos: { nom: t.diwaaTv, description: t.descVideos },
+    veille: { nom: t.veilleMedia, description: t.descVeille },
+    numeros: { nom: t.numeros, description: t.descNumeros },
+  };
+  const plus = MENU_PLUS.flatMap((e) => {
+    if ("page" in e) return [{ nom: pages[e.cle].nom, href: e.page, description: pages[e.cle].description }];
+    const r = parSlug.get(e.rubrique);
+    return r ? [{ nom: r.nom, href: `/rubrique/${r.slug}`, description: premierePhrase(r.description) ?? "" }] : [];
+  });
+  // Rubrique principale créée au back-office mais placée nulle part : ajoutée à « Plus » pour rester accessible.
+  const placees = new Set<string>([...MENU_PRINCIPAL, ...MENU_PLUS.flatMap((e) => ("rubrique" in e ? [e.rubrique] : []))]);
+  for (const r of principalesBrutes) {
+    if (!placees.has(r.slug)) plus.push({ nom: r.nom, href: `/rubrique/${r.slug}`, description: premierePhrase(r.description) ?? "" });
+  }
+  return { principales, plus };
+}
+
+export type Navigation = Awaited<ReturnType<typeof getNavigation>>;
 
 export async function getAuteur(id: string, lang: Langue) {
   "use cache";
@@ -318,7 +446,8 @@ export async function getIndexPublic() {
   cacheLife("hours");
   const [articles, rubriques, numeros, motsCles, auteurs] = await Promise.all([
     cartes("fr", { where: PUBLIE, orderBy: tri }),
-    prisma.rubrique.findMany({ select: { slug: true } }),
+    // Rubriques principales, et sous-rubriques seulement quand elles ont des articles (pas de pages vides indexées).
+    prisma.rubrique.findMany({ where: { OR: [{ parentId: null }, { articles: { some: PUBLIE } }] }, select: { slug: true } }),
     prisma.numero.findMany({ where: { publie: true }, select: { slug: true, mois: true } }),
     prisma.motCle.findMany({ select: { slug: true } }),
     prisma.admin.findMany({ where: { articles: { some: PUBLIE } }, select: { id: true } }),

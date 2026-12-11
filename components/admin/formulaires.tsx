@@ -58,6 +58,8 @@ function useRafraichir(etat: Etat, apres?: () => void) {
 /* Rubriques */
 export function FormulaireRubrique({
   rubrique,
+  parents,
+  aDesEnfants = false,
   onFini,
 }: {
   rubrique?: {
@@ -69,10 +71,15 @@ export function FormulaireRubrique({
     famille: string;
     couleur: string | null;
     ordre: number;
+    parentId?: string | null;
     sponsorNom?: string | null;
     sponsorLien?: string | null;
     sponsorLogoUrl?: string | null;
   };
+  /** Rubriques principales proposées comme parentes. */
+  parents: { id: string; nom: string }[];
+  /** Vrai si la rubrique a des sous-rubriques : elle reste principale. */
+  aDesEnfants?: boolean;
   onFini?: () => void;
 }) {
   const { etat, onSubmit, enCours, ref } = useFormulaire(enregistrerRubrique, { viderSiSucces: !rubrique });
@@ -91,7 +98,23 @@ export function FormulaireRubrique({
         <Champ label="Ordre"><input name="ordre" type="number" min={0} defaultValue={rubrique?.ordre ?? 0} className={classesChamp} /></Champ>
         <Champ label="Couleur"><input name="couleur" type="color" defaultValue={rubrique?.couleur ?? "#cda40e"} className="h-10 w-full border border-ligne" /></Champ>
       </div>
-      <Champ label="Description"><input name="description" defaultValue={rubrique?.description ?? ""} className={classesChamp} /></Champ>
+      <div className="grid gap-3 sm:grid-cols-[260px_1fr]">
+        <Champ label="Rubrique parente">
+          <select
+            name="parentId"
+            defaultValue={rubrique?.parentId ?? ""}
+            disabled={aDesEnfants}
+            title={aDesEnfants ? "Cette rubrique a des sous-rubriques : elle reste une rubrique principale." : undefined}
+            className={classesChamp}
+          >
+            <option value="">Aucune (rubrique principale)</option>
+            {parents
+              .filter((p) => p.id !== rubrique?.id)
+              .map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
+          </select>
+        </Champ>
+        <Champ label="Description"><input name="description" defaultValue={rubrique?.description ?? ""} className={classesChamp} /></Champ>
+      </div>
       <div className="grid gap-3 sm:grid-cols-[220px_1fr]">
         <Champ label="Nom en anglais"><input name="nomEn" lang="en" defaultValue={rubrique?.nomEn ?? ""} className={classesChamp} placeholder="ex. Women in tech" /></Champ>
         <Champ label="Description en anglais"><input name="descriptionEn" lang="en" defaultValue={rubrique?.descriptionEn ?? ""} className={classesChamp} /></Champ>
@@ -113,9 +136,19 @@ export function FormulaireRubrique({
   );
 }
 
-export function LigneRubriqueEditable({ rubrique, children }: { rubrique: Parameters<typeof FormulaireRubrique>[0]["rubrique"] & {}; children: React.ReactNode }) {
+export function LigneRubriqueEditable({
+  rubrique,
+  parents,
+  aDesEnfants,
+  children,
+}: {
+  rubrique: Parameters<typeof FormulaireRubrique>[0]["rubrique"] & {};
+  parents: { id: string; nom: string }[];
+  aDesEnfants?: boolean;
+  children: React.ReactNode;
+}) {
   const [edition, setEdition] = useState(false);
-  if (edition) return <div className="py-3"><FormulaireRubrique rubrique={rubrique} onFini={() => setEdition(false)} /></div>;
+  if (edition) return <div className="py-3"><FormulaireRubrique rubrique={rubrique} parents={parents} aDesEnfants={aDesEnfants} onFini={() => setEdition(false)} /></div>;
   return (
     <div className="flex items-center justify-between gap-3 py-3">
       {children}

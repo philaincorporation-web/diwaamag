@@ -250,7 +250,13 @@ model Rubrique {
   sponsorLogoUrl String?
   ordre         Int             @default(0)
   couleur       String?
+  /// Rubrique parente : renseignée pour une sous-rubrique (un seul niveau), vide pour une rubrique principale.
+  parentId      String?
+  parent        Rubrique?       @relation("SousRubriques", fields: [parentId], references: [id], onDelete: SetNull)
+  enfants       Rubrique[]      @relation("SousRubriques")
   articles      Article[]
+
+  @@index([parentId])
 }
 
 model MotCle {

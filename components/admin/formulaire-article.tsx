@@ -18,6 +18,7 @@ import { ApercusCadres, ChoixPointFocal } from "@/components/admin/point-focal";
 import { BoutonRetoucher } from "@/components/admin/image-studio/modale";
 import { sourceAutorisee } from "@/lib/image-studio/adresses";
 import { BilanResponsive, type BilanResponsiveVue } from "@/components/admin/responsive-guard/bilan";
+import { OptionsRubriques } from "@/components/admin/options-rubriques";
 
 export type ArticleFormulaire = {
   id?: string;
@@ -92,7 +93,7 @@ export function FormulaireArticle({
   article: ArticleFormulaire;
   /** Dernier contrôle multi-écrans (DIWAA RESPONSIVE GUARD), affiché sous « Publication ». */
   bilanResponsive?: BilanResponsiveVue | null;
-  rubriques: { id: string; nom: string; famille: string }[];
+  rubriques: { id: string; nom: string; famille: string; parentId: string | null }[];
   medias: MediaLeger[];
   motsClesExistants: string[];
   /** Campagnes de transition (ART-02) proposées dans les blocs « Publicité ». */
@@ -383,15 +384,10 @@ export function FormulaireArticle({
 
         <div className="space-y-4 border border-ligne bg-fond p-4">
           <div>
-            <Libelle htmlFor="rubriqueId" requis>Rubrique principale</Libelle>
+            <Libelle htmlFor="rubriqueId" requis>Rubrique</Libelle>
             <select id="rubriqueId" name="rubriqueId" defaultValue={article.rubriqueId} required className={classesChamp}>
               <option value="">Choisir…</option>
-              <optgroup label="Géographiques">
-                {rubriques.filter((r) => r.famille === "GEOGRAPHIQUE").map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}
-              </optgroup>
-              <optgroup label="Thématiques">
-                {rubriques.filter((r) => r.famille === "THEMATIQUE").map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}
-              </optgroup>
+              <OptionsRubriques rubriques={rubriques} />
             </select>
             <Erreur texte={e.rubriqueId} />
           </div>

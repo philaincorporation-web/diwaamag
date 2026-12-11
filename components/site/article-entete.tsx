@@ -13,9 +13,12 @@ import { imageOptimisable } from "@/lib/images";
 import { positionFocale } from "@/lib/point-focal";
 import { EtiquetteRubrique } from "@/components/site/cartes";
 import { LecteurVideo } from "@/components/site/texte-riche";
+import { UneTransition } from "@/components/site/transition-image";
 import type { TypeContenu } from "@/lib/generated/prisma/client";
 
 export type ArticleEntete = {
+  /** Présent sur la page publique : l'image de Une reçoit alors la photo de la carte cliquée (transition). */
+  slug?: string;
   titre: string;
   chapeau: string;
   type: TypeContenu;
@@ -72,6 +75,11 @@ export function EnTeteArticle({ a, lang, cliquable = true }: { a: ArticleEntete;
 
 /** Image de Une (avec son point focal) ou vidéo : largeur de la colonne de texte, format 2:1, légende à droite. */
 export function UneArticle({ a }: { a: ArticleEntete }) {
+  const image = a.imageUneUrl && (
+    <div className="relative aspect-[2/1] overflow-hidden bg-fond-2">
+      <Image src={a.imageUneUrl} unoptimized={!imageOptimisable(a.imageUneUrl)} alt={a.imageUneAlt || a.titre} fill preload sizes="(min-width: 1024px) 750px, 100vw" className="object-cover" style={{ objectPosition: positionFocale(a.imageUnePoint) }} />
+    </div>
+  );
   return (
     <div className="mt-[15px] lg:mt-[30px]">
       {a.type === "VIDEO" && a.videoUrl ? (
@@ -79,9 +87,7 @@ export function UneArticle({ a }: { a: ArticleEntete }) {
       ) : (
         a.imageUneUrl && (
           <figure>
-            <div className="relative aspect-[2/1] overflow-hidden bg-fond-2">
-              <Image src={a.imageUneUrl} unoptimized={!imageOptimisable(a.imageUneUrl)} alt={a.imageUneAlt || a.titre} fill preload sizes="(min-width: 1024px) 750px, 100vw" className="object-cover" style={{ objectPosition: positionFocale(a.imageUnePoint) }} />
-            </div>
+            {a.slug ? <UneTransition slug={a.slug}>{image}</UneTransition> : image}
             {a.imageUneAlt && <figcaption className="mt-[3px] text-right text-xs leading-[2] text-texte-doux">{a.imageUneAlt}</figcaption>}
           </figure>
         )

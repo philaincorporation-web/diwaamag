@@ -135,6 +135,7 @@ export function CarrouselUne({ diapos }: { diapos: Diapo[] }) {
 
   if (total === 0) return null;
   const d = diapos[index];
+  const suivant = diapos[(index + 1) % total];
 
   return (
     <section
@@ -150,13 +151,16 @@ export function CarrouselUne({ diapos }: { diapos: Diapo[] }) {
         <motion.div
           key={d.slug}
           className="absolute inset-0"
-          initial={{ opacity: 0, scale: 1.06 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
         >
           {d.imageUneUrl && (
-            <Image src={d.imageUneUrl} unoptimized={!imageOptimisable(d.imageUneUrl)} alt={d.imageUneAlt || d.titre} fill preload={index === 0} sizes="(min-width: 1024px) 66vw, 100vw" className="object-cover" style={{ objectPosition: positionFocale(d.imageUnePoint) }} />
+            // Zoom lent pendant les 7 secondes d'affichage (effet « reportage »), figé en pause et si les animations sont réduites.
+            <div className="une-avance absolute inset-0" style={{ animationPlayState: pause ? "paused" : "running" }}>
+              <Image src={d.imageUneUrl} unoptimized={!imageOptimisable(d.imageUneUrl)} alt={d.imageUneAlt || d.titre} fill preload={index === 0} sizes="(min-width: 1024px) 66vw, 100vw" className="object-cover" style={{ objectPosition: positionFocale(d.imageUnePoint) }} />
+            </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/5" />
         </motion.div>
@@ -188,6 +192,41 @@ export function CarrouselUne({ diapos }: { diapos: Diapo[] }) {
           </motion.div>
         </AnimatePresence>
       </div>
+
+      {/* Encart « À suivre » : annonce l'article suivant (tablette et ordinateur) */}
+      {total > 1 && (
+        <AnimatePresence mode="wait">
+          <motion.button
+            key={suivant.slug}
+            type="button"
+            onClick={() => aller(index + 1)}
+            initial={reduit ? false : { opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.45, delay: reduit ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
+            aria-label={`${dico.aSuivre} : ${suivant.titre}`}
+            className="group/suivant absolute right-5 top-5 hidden w-72 grid-cols-[88px_minmax(0,1fr)] items-center gap-3 bg-black/55 p-2.5 text-left text-white backdrop-blur-md transition-colors duration-200 hover:bg-black/75 sm:grid lg:right-9 lg:top-9"
+          >
+            <span className="relative block aspect-[4/3] overflow-hidden bg-white/10">
+              {suivant.imageUneUrl && (
+                <Image
+                  src={suivant.imageUneUrl!}
+                  unoptimized={!imageOptimisable(suivant.imageUneUrl!)}
+                  alt=""
+                  fill
+                  sizes="88px"
+                  className="object-cover transition-transform duration-500 group-hover/suivant:scale-105"
+                  style={{ objectPosition: positionFocale(suivant.imageUnePoint) }}
+                />
+              )}
+            </span>
+            <span className="min-w-0">
+              <span className="block font-titre text-[10px] font-semibold uppercase tracking-[0.18em] text-or">{dico.aSuivre}</span>
+              <span className="mt-1 line-clamp-2 text-[13px] font-semibold leading-snug">{suivant.titre}</span>
+            </span>
+          </motion.button>
+        </AnimatePresence>
+      )}
 
       {total > 1 && (
         <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-4 px-5 pb-5 sm:px-9">

@@ -7,7 +7,8 @@ import { CarteHorizontale, CarteSuperposee } from "@/components/site/cartes";
 import { Apparition } from "@/components/site/animations";
 import { cn } from "@/lib/cn";
 
-export function EnTetePage({ surtitre, titre, description }: { surtitre?: string; titre: string; description?: string | null }) {
+/** `surtitre` peut être un lien (rubrique parente) ; `complement` s’affiche sous la description (sous-rubriques). */
+export function EnTetePage({ surtitre, titre, description, complement }: { surtitre?: React.ReactNode; titre: string; description?: string | null; complement?: React.ReactNode }) {
   return (
     <header className="relative overflow-hidden bg-noir text-white">
       <div className="absolute -right-24 -top-24 size-72 rounded-full border-[40px] border-or/15" aria-hidden />
@@ -15,6 +16,7 @@ export function EnTetePage({ surtitre, titre, description }: { surtitre?: string
         {surtitre && <p className="font-titre text-sm uppercase tracking-[0.3em] text-or">{surtitre}</p>}
         <h1 className="mt-2 font-titre text-[1.9rem] font-bold leading-tight sm:text-6xl tracking-tight">{titre}</h1>
         {description && <p className="mt-3 max-w-2xl text-sm text-white/75 sm:mt-4 sm:text-base">{description}</p>}
+        {complement}
       </div>
       <div className="h-1 bg-or" />
     </header>

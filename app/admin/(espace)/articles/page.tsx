@@ -10,6 +10,7 @@ import { classesBouton, classesChamp } from "@/components/admin/styles";
 import type { Prisma, StatutArticle } from "@/lib/generated/prisma/client";
 import { cn } from "@/lib/cn";
 import { exigerAdmin } from "@/lib/admin";
+import { OptionsRubriques } from "@/components/admin/options-rubriques";
 
 // Page liée à la session : rendue à la demande (navigation bloquante assumée).
 export const instant = false;
@@ -50,7 +51,7 @@ export default async function ListeArticlesAdmin({ searchParams }: PageProps<"/a
         traductions: { where: { langue: "en" }, select: { automatique: true } },
       },
     }),
-    prisma.rubrique.findMany({ orderBy: [{ famille: "asc" }, { ordre: "asc" }] }),
+    prisma.rubrique.findMany({ orderBy: [{ ordre: "asc" }, { nom: "asc" }], select: { id: true, nom: true, parentId: true } }),
     prisma.article.groupBy({ by: ["statut"], _count: true }),
   ]);
   const n = (s: string) => compteurs.find((c) => c.statut === s)?._count ?? 0;
@@ -94,9 +95,7 @@ export default async function ListeArticlesAdmin({ searchParams }: PageProps<"/a
         <input name="q" defaultValue={q} placeholder="Rechercher un titre…" className={cn(classesChamp, "max-w-xs")} aria-label="Rechercher un titre" />
         <select name="rubrique" defaultValue={rubrique ?? ""} className={cn(classesChamp, "max-w-56")} aria-label="Filtrer par rubrique">
           <option value="">Toutes les rubriques</option>
-          {rubriques.map((r) => (
-            <option key={r.id} value={r.id}>{r.nom}</option>
-          ))}
+          <OptionsRubriques rubriques={rubriques} />
         </select>
         <button className={classesBouton.secondaire}>Filtrer</button>
       </form>

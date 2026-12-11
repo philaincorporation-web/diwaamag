@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getNumeros, getRubriques } from "@/lib/data";
+import { getNavigation, getNumeros } from "@/lib/data";
 import { dico, estLangue, LANGUES, type Langue } from "@/lib/i18n";
 import { siteUrl } from "@/lib/format";
 import { Racine } from "@/components/racine";
@@ -41,8 +41,12 @@ export default async function RacineSite({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!estLangue(lang)) notFound();
   const t = dico(lang);
-  const [rubriques, numeros] = await Promise.all([getRubriques(lang), getNumeros(lang)]);
-  const nav = rubriques.map((r) => ({ nom: r.nom, slug: r.slug, famille: r.famille }));
+  const [navigation, numeros] = await Promise.all([getNavigation(lang), getNumeros(lang)]);
+  // Pied de page : les rubriques principales, puis celles du menu « Plus ».
+  const rubriquesPied = [
+    ...navigation.principales.map((r) => ({ nom: r.nom, slug: r.slug })),
+    ...navigation.plus.filter((p) => p.href.startsWith("/rubrique/")).map((p) => ({ nom: p.nom, slug: p.href.slice("/rubrique/".length) })),
+  ];
   const numero = numeros[0] ? { titre: numeros[0].titre, slug: numeros[0].slug } : null;
   return (
     <Racine lang={lang}>
@@ -52,8 +56,8 @@ export default async function RacineSite({ children, params }: LayoutProps<"/[la
         </a>
         <StylesGlobaux />
         <EcranChargement />
-        <Suspense fallback={<EnTete rubriques={nav} numeroCourant={numero} />}>
-          <EnTeteNavigation rubriques={nav} numeroCourant={numero} />
+        <Suspense fallback={<EnTete navigation={navigation} numeroCourant={numero} />}>
+          <EnTeteNavigation navigation={navigation} numeroCourant={numero} />
         </Suspense>
         {/* HP-01 — billboard : visuel DigieWomen Awards (campagne interne permanente) + annonceurs */}
         <AdSlot code="HP-01" lang={lang} />
@@ -62,7 +66,7 @@ export default async function RacineSite({ children, params }: LayoutProps<"/[la
         </main>
         {/* HP-10 — mur des partenaires */}
         <AdSlot code="HP-10" lang={lang} />
-        <PiedDePage rubriques={nav} lang={lang} />
+        <PiedDePage rubriques={rubriquesPied} lang={lang} />
         <ClientPwa />
         {/* Mesure d'audience (Vercel Web Analytics) : sans cookie, active une fois l'option activée dans Vercel. */}
         <Suspense fallback={null}>

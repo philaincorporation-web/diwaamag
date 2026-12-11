@@ -6,7 +6,7 @@ import { AnneeCourante } from "@/components/site/annee";
 import { BoutonNotifications } from "@/components/pwa/client-pwa";
 import { dico, lien, type Langue } from "@/lib/i18n";
 
-type RubriqueNav = { nom: string; slug: string; famille: "GEOGRAPHIQUE" | "THEMATIQUE" };
+type RubriqueNav = { nom: string; slug: string };
 
 export function PiedDePage({ rubriques, lang }: { rubriques: RubriqueNav[]; lang: Langue }) {
   const t = dico(lang);

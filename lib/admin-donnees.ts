@@ -32,7 +32,7 @@ export async function campagnesTransition(): Promise<CampagneTransition[]> {
 
 export async function donneesEditeur() {
   const [rubriques, medias, motsCles, campagnes] = await Promise.all([
-    prisma.rubrique.findMany({ orderBy: [{ famille: "asc" }, { ordre: "asc" }], select: { id: true, nom: true, famille: true } }),
+    prisma.rubrique.findMany({ orderBy: [{ ordre: "asc" }, { nom: "asc" }], select: { id: true, nom: true, famille: true, parentId: true } }),
     prisma.media.findMany({
       orderBy: { creeLe: "desc" },
       take: 120,

@@ -15,16 +15,30 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DIRECT_URL || process.env.DATABASE_URL!, max: 1 }),
 });
 
+// Rubriques principales (la migration 20261211120000_sous_rubriques crée aussi les sous-rubriques).
 const RUBRIQUES = [
-  { nom: "Gabon", slug: "gabon", famille: "GEOGRAPHIQUE", couleur: "#2E7D32", description: "L'actualité du numérique au Gabon.", nomEn: "Gabon", descriptionEn: "Digital news from Gabon." },
-  { nom: "Afrique", slug: "afrique", famille: "GEOGRAPHIQUE", couleur: "#B45309", description: "Innovation et transformation digitale sur le continent.", nomEn: "Africa", descriptionEn: "Innovation and digital transformation across the continent." },
-  { nom: "Monde", slug: "monde", famille: "GEOGRAPHIQUE", couleur: "#1D4ED8", description: "Les tendances technologiques internationales.", nomEn: "World", descriptionEn: "International technology trends." },
-  { nom: "Femmes du numérique", slug: "femmes-du-numerique", famille: "THEMATIQUE", couleur: "#BE185D", description: "Celles qui font le numérique africain.", nomEn: "Women in tech", descriptionEn: "The women shaping African tech." },
-  { nom: "Startups et innovation", slug: "startups-et-innovation", famille: "THEMATIQUE", couleur: "#7C3AED", description: "Jeunes pousses, incubateurs et écosystèmes.", nomEn: "Startups & innovation", descriptionEn: "Start-ups, incubators and ecosystems." },
-  { nom: "Cybersécurité et IA", slug: "cybersecurite-et-ia", famille: "THEMATIQUE", couleur: "#0F766E", description: "Intelligence artificielle, données et sécurité numérique.", nomEn: "Cybersecurity & AI", descriptionEn: "Artificial intelligence, data and digital security." },
-  { nom: "Portraits des lauréates", slug: "portraits-des-laureates", famille: "THEMATIQUE", couleur: "#CDA40E", description: "Les lauréates des DigieWomen Awards.", nomEn: "Award winners", descriptionEn: "The winners of the DigieWomen Awards." },
-  { nom: "Événements et agenda", slug: "evenements-et-agenda", famille: "THEMATIQUE", couleur: "#9A3412", description: "Rendez-vous, cérémonies et événements DIWAA.", nomEn: "Events", descriptionEn: "Meetings, ceremonies and DIWAA events." },
+  { nom: "Gabon", slug: "gabon", famille: "GEOGRAPHIQUE", couleur: null, description: "L'actualité du numérique, de l'économie et de l'innovation au Gabon.", nomEn: "Gabon", descriptionEn: "Digital, economic and innovation news from Gabon." },
+  { nom: "Afrique & Monde", slug: "afrique-monde", famille: "GEOGRAPHIQUE", couleur: null, description: "L'actualité africaine et internationale.", nomEn: "Africa & World", descriptionEn: "African and international news." },
+  { nom: "Tech & Innovation", slug: "tech-innovation", famille: "THEMATIQUE", couleur: "#7C3AED", description: "Nouvelles technologies, innovation et transformation numérique.", nomEn: "Tech & Innovation", descriptionEn: "New technologies, innovation and digital transformation." },
+  { nom: "Entrepreneuriat", slug: "entrepreneuriat", famille: "THEMATIQUE", couleur: "#8B3A0F", description: "Créer, financer et développer une entreprise.", nomEn: "Entrepreneurship", descriptionEn: "Starting, funding and growing a business." },
+  { nom: "Femmes & Leadership", slug: "femmes-leadership", famille: "THEMATIQUE", couleur: null, description: "Les femmes qui transforment l'Afrique.", nomEn: "Women & Leadership", descriptionEn: "The women transforming Africa." },
+  { nom: "Économie & Finance", slug: "economie-finance", famille: "THEMATIQUE", couleur: "#0F766E", description: "Économie, finance et investissement.", nomEn: "Economy & Finance", descriptionEn: "Economy, finance and investment." },
+  { nom: "Société & Impact", slug: "societe-impact", famille: "THEMATIQUE", couleur: "#1D4ED8", description: "Éducation, emploi, santé et inclusion.", nomEn: "Society & Impact", descriptionEn: "Education, jobs, health and inclusion." },
+  { nom: "Tribune", slug: "tribune", famille: "THEMATIQUE", couleur: "#262626", description: "Opinions et analyses.", nomEn: "Opinion", descriptionEn: "Opinions and analysis." },
+  { nom: "Dossiers & Enquêtes", slug: "dossiers-enquetes", famille: "THEMATIQUE", couleur: "#9C7C06", description: "Dossiers et enquêtes de la rédaction.", nomEn: "Features & Investigations", descriptionEn: "In-depth features and investigations." },
+  { nom: "Agenda", slug: "agenda", famille: "THEMATIQUE", couleur: null, description: "Rendez-vous, cérémonies et événements.", nomEn: "Events", descriptionEn: "Meetings, ceremonies and events." },
 ] as const;
+
+// Les fichiers prisma/data/*.md gardent les anciens slugs de rubrique.
+const ANCIENNES_RUBRIQUES: Record<string, string> = {
+  afrique: "afrique-monde",
+  monde: "afrique-monde",
+  "femmes-du-numerique": "femmes-leadership",
+  "portraits-des-laureates": "femmes-leadership",
+  "startups-et-innovation": "tech-innovation",
+  "cybersecurite-et-ia": "tech-innovation",
+  "evenements-et-agenda": "agenda",
+};
 
 type ArticleSource = {
   slug: string;
@@ -111,7 +125,7 @@ async function main() {
   const ids: string[] = [];
   for (const [i, a] of articles.entries()) {
     const contenu = markdownVersTiptap(a.corps) as unknown as Prisma.InputJsonValue;
-    const rubriqueId = rubriques.get(a.rubrique);
+    const rubriqueId = rubriques.get(ANCIENNES_RUBRIQUES[a.rubrique] ?? a.rubrique);
     if (!rubriqueId) throw new Error(`Rubrique inconnue : ${a.rubrique}`);
     const datePublication = new Date(debut + i * 26 * 3600 * 1000);
     const donnees = {

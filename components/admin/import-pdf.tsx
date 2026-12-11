@@ -14,6 +14,7 @@ import { blocsVersTiptap, optionsPourType, rolesImages, type ImageResolue } from
 import type { Bloc, ResultatImport } from "@/lib/import-pdf/schema";
 import { creerBrouillonDepuisImport, type Revue } from "@/lib/actions/imports";
 import { imageOptimisable } from "@/lib/images";
+import { OptionsRubriques } from "@/components/admin/options-rubriques";
 
 const mo = (octets: number) => `${(octets / 1024 / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
 
@@ -264,7 +265,7 @@ export function SuiviImport({ importId, initial }: { importId: string; initial: 
 /* ─── 3. Vérification et correction ───────────────────────────────────────── */
 
 type ChoixImage = { conserver: boolean; alt: string; legende: string; credit: string };
-type Rubrique = { id: string; slug: string; nom: string };
+type Rubrique = { id: string; slug: string; nom: string; parentId: string | null };
 
 const LIBELLES_BLOC: Record<Bloc["type"], string> = {
   intertitre: "Intertitre",
@@ -494,11 +495,7 @@ export function RevueImport({ importId, resultat, rubriques, nbPages }: { import
               <Champ label="Rubrique" erreur={etat?.erreurs?.rubriqueId}>
                 <select className={classesChamp} value={rubriqueId} onChange={(e) => setRubriqueId(e.target.value)}>
                   <option value="">Choisir…</option>
-                  {rubriques.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.nom}
-                    </option>
-                  ))}
+                  <OptionsRubriques rubriques={rubriques} />
                 </select>
               </Champ>
               <Champ label="Type de contenu">

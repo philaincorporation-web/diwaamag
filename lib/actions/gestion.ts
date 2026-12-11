@@ -28,6 +28,7 @@ const schemaRubrique = z.object({
   famille: z.enum(["GEOGRAPHIQUE", "THEMATIQUE"]),
   couleur: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Couleur au format #RRGGBB.").optional().or(z.literal("")),
   ordre: z.coerce.number().int().min(0).max(999).default(0),
+  parentId: z.string().trim().max(60).optional(),
   sponsorNom: z.string().trim().max(80).optional(),
   sponsorLien: z.string().trim().max(1000).refine((v) => !v || /^(https:\/\/|\/)/.test(v), "Adresse invalide (https://… ou /…).").optional(),
   sponsorLogoUrl: z.string().trim().max(1000).refine((v) => !v || /^(https:\/\/|\/)/.test(v), "Adresse invalide (https://… ou /…).").optional(),
@@ -38,8 +39,19 @@ export async function enregistrerRubrique(_: Etat, formData: FormData): Promise<
   const p = schemaRubrique.safeParse(Object.fromEntries(formData));
   if (!p.success) return { ok: false, message: premiereErreur(p.error) };
   const { id, ...d } = p.data;
+  const parentId = d.parentId || null;
+  if (parentId) {
+    if (parentId === id) return { ok: false, message: "Une rubrique ne peut pas être sa propre parente." };
+    const parent = await prisma.rubrique.findUnique({ where: { id: parentId }, select: { parentId: true } });
+    if (!parent) return { ok: false, message: "Rubrique parente introuvable." };
+    if (parent.parentId) return { ok: false, message: "La rubrique parente doit être une rubrique principale." };
+    if (id && (await prisma.rubrique.count({ where: { parentId: id } })) > 0) {
+      return { ok: false, message: "Cette rubrique a des sous-rubriques : elle doit rester une rubrique principale." };
+    }
+  }
   const data = {
     ...d,
+    parentId,
     slug: slugify(d.nom),
     couleur: d.couleur || null,
     description: d.description || null,
@@ -64,6 +76,8 @@ export async function supprimerRubrique(id: string): Promise<Etat> {
   const admin = await exigerAdmin();
   const n = await prisma.article.count({ where: { rubriqueId: id } });
   if (n > 0) return { ok: false, message: `Impossible : ${n} article(s) utilisent cette rubrique.` };
+  const s = await prisma.rubrique.count({ where: { parentId: id } });
+  if (s > 0) return { ok: false, message: `Impossible : cette rubrique contient ${s} sous-rubrique(s).` };
   const r = await prisma.rubrique.delete({ where: { id } });
   await journaliser(admin.id, "SUPPRESSION", "Rubrique", id, { nom: r.nom });
   updateTag(TAGS.rubriques);

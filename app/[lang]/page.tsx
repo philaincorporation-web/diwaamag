@@ -25,28 +25,28 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
   const lang = langueParams((await params).lang);
   const t = dico(lang);
   const une = await getUne(lang, 5);
-  const [dernieres, gabon, afrique, monde, femmes, laureates, startups, cyber, evenements, videos, numeros, rubriques, rubFemmes, rubInnovation] = await Promise.all([
+  // Les rubriques principales comptent aussi les articles de leurs sous-rubriques (getArticlesRubrique).
+  const [dernieres, gabon, afriqueMonde, societe, femmes, tech, entrepreneuriat, dossiers, videos, numeros, rubriques, rubFemmes, rubInnovation] = await Promise.all([
     getDernieres(lang, 9, une.map((a) => a.id)),
     getArticlesRubrique("gabon", lang, 1, 4),
-    getArticlesRubrique("afrique", lang, 1, 4),
-    getArticlesRubrique("monde", lang, 1, 4),
-    getArticlesRubrique("femmes-du-numerique", lang, 1, 4),
-    getArticlesRubrique("portraits-des-laureates", lang, 1, 3),
-    getArticlesRubrique("startups-et-innovation", lang, 1, 3),
-    getArticlesRubrique("cybersecurite-et-ia", lang, 1, 3),
-    getArticlesRubrique("evenements-et-agenda", lang, 1, 3),
+    getArticlesRubrique("afrique-monde", lang, 1, 4),
+    getArticlesRubrique("societe-impact", lang, 1, 4),
+    getArticlesRubrique("femmes-leadership", lang, 1, 5),
+    getArticlesRubrique("tech-innovation", lang, 1, 3),
+    getArticlesRubrique("entrepreneuriat", lang, 1, 3),
+    getArticlesRubrique("dossiers-enquetes", lang, 1, 3),
     getVideos(lang, 4),
     getNumeros(lang),
     getRubriques(lang),
     // Sponsors fixes des rubriques (repli de HP-06)
-    getRubrique("femmes-du-numerique", lang),
-    getRubrique("startups-et-innovation", lang),
+    getRubrique("femmes-leadership", lang),
+    getRubrique("tech-innovation", lang),
   ]);
   const nomRubrique = (slug: string) => rubriques.find((r) => r.slug === slug)?.nom ?? slug;
   const aCote = dernieres.slice(0, 2);
   const fil = dernieres.slice(2);
   const toutesDernieres = [...une, ...dernieres].sort((a, b) => (b.datePublication?.getTime() ?? 0) - (a.datePublication?.getTime() ?? 0));
-  const portraits = [...femmes.articles, ...laureates.articles].slice(0, 5);
+  const portraits = femmes.articles;
 
   return (
     <>
@@ -115,8 +115,8 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
       <section className="mt-10 border-y border-ligne bg-fond-2 py-10 sm:mt-16 sm:py-14" aria-label={t.actualitesParRegion}>
         <div className="mx-auto grid max-w-7xl gap-12 px-4 md:grid-cols-3 md:gap-8">
           <BlocRegion titre={nomRubrique("gabon")} slug="gabon" articles={gabon.articles} lang={lang} />
-          <BlocRegion titre={nomRubrique("afrique")} slug="afrique" articles={afrique.articles} lang={lang} />
-          <BlocRegion titre={nomRubrique("monde")} slug="monde" articles={monde.articles} lang={lang} />
+          <BlocRegion titre={nomRubrique("afrique-monde")} slug="afrique-monde" articles={afriqueMonde.articles} lang={lang} />
+          <BlocRegion titre={nomRubrique("societe-impact")} slug="societe-impact" articles={societe.articles} lang={lang} />
         </div>
       </section>
 
@@ -129,9 +129,9 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
               <p className="font-titre text-sm uppercase tracking-[0.3em] text-or">{t.portraitsLaureates}</p>
               <h2 id="femmes" className="mt-2 font-titre text-3xl font-bold sm:text-5xl tracking-tight">{t.femmesDuNumerique}</h2>
               {/* HP-06 — rubrique présentée par */}
-              <SponsorSlot code="HP-06" cible={cibleRubrique("femmes-du-numerique")} fixe={rubFemmes?.sponsor} ton="sombre" lang={lang} className="mt-3" />
+              <SponsorSlot code="HP-06" cible={cibleRubrique("femmes-leadership")} fixe={rubFemmes?.sponsor} ton="sombre" lang={lang} className="mt-3" />
             </div>
-            <Link href={lien(lang, "/rubrique/femmes-du-numerique")} className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.12em] text-white/70 hover:text-or">
+            <Link href={lien(lang, "/rubrique/femmes-leadership")} className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.12em] text-white/70 hover:text-or">
               {t.tousLesPortraits} <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
@@ -160,13 +160,13 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
         <TitreBloc lang={lang}>
           <span id="dossiers">{t.innovationAgenda}</span>
         </TitreBloc>
-        {/* HP-06 — rubrique Startups et innovation présentée par */}
-        <SponsorSlot code="HP-06" cible={cibleRubrique("startups-et-innovation")} fixe={rubInnovation?.sponsor} lang={lang} className="-mt-3 mb-6" />
+        {/* HP-06 — rubrique Tech & Innovation présentée par */}
+        <SponsorSlot code="HP-06" cible={cibleRubrique("tech-innovation")} fixe={rubInnovation?.sponsor} lang={lang} className="-mt-3 mb-6" />
         <OngletsRubriques
           onglets={[
-            { cle: "startups", libelle: nomRubrique("startups-et-innovation"), contenu: <GrilleTrois articles={startups.articles} lang={lang} /> },
-            { cle: "cyber", libelle: nomRubrique("cybersecurite-et-ia"), contenu: <GrilleTrois articles={cyber.articles} lang={lang} /> },
-            { cle: "evenements", libelle: nomRubrique("evenements-et-agenda"), contenu: <GrilleTrois articles={evenements.articles} lang={lang} /> },
+            { cle: "tech", libelle: nomRubrique("tech-innovation"), contenu: <GrilleTrois articles={tech.articles} lang={lang} /> },
+            { cle: "entrepreneuriat", libelle: nomRubrique("entrepreneuriat"), contenu: <GrilleTrois articles={entrepreneuriat.articles} lang={lang} /> },
+            { cle: "dossiers", libelle: nomRubrique("dossiers-enquetes"), contenu: <GrilleTrois articles={dossiers.articles} lang={lang} /> },
           ]}
         />
       </section>
@@ -211,8 +211,9 @@ export default async function Accueil({ params }: PageProps<"/[lang]">) {
             {numeros.slice(0, 3).map((n, i) => (
               <Apparition key={n.id} delai={i * 0.1} className="w-44 shrink-0 sm:w-52">
                 <Link href={lien(lang, `/numeros/${n.slug}`)} className="group block">
-                  <div className="relative aspect-[3/4] overflow-hidden shadow-[0_22px_40px_-16px_rgba(0,0,0,0.55)] transition-transform duration-500 group-hover:-translate-y-2 group-hover:rotate-[-1deg]">
+                  <div className="couverture-relief relative aspect-[3/4] overflow-hidden shadow-[0_22px_40px_-16px_rgba(0,0,0,0.55)]">
                     <Image src={n.couvertureUrl} unoptimized={!imageOptimisable(n.couvertureUrl)} alt={`${t.couverture} : ${n.titre}`} fill sizes="208px" className="object-cover" />
+                    <span aria-hidden className="couverture-reflet" />
                   </div>
                   <p className="mt-3 font-titre text-sm uppercase tracking-[0.14em]">{formatDate(lang, n.mois, "mois")}</p>
                 </Link>

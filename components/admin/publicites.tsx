@@ -22,8 +22,9 @@ import {
   type CleLanguePub,
   type ClePrioritePub,
 } from "@/lib/publicite-emplacements";
+import { OptionsRubriques, enArbre } from "@/components/admin/options-rubriques";
 
-export type RubriqueOption = { slug: string; nom: string };
+export type RubriqueOption = { id: string; slug: string; nom: string; parentId: string | null };
 
 export type PubliciteFormulaire = {
   id: string;
@@ -105,9 +106,9 @@ export function FormulairePublicite({ pub, medias, rubriques, onFini }: { pub?: 
             {Object.entries(CIBLES_BLOCS).map(([cle, libelle]) => (
               <option key={cle} value={cle}>{libelle}</option>
             ))}
-            <optgroup label="HP-06 · RUB-01 · Rubriques (page rubrique ; Femmes du numérique et Startups aussi sur l'accueil)">
-              {rubriques.map((r) => (
-                <option key={r.slug} value={cibleRubrique(r.slug)}>Rubrique {r.nom}</option>
+            <optgroup label="HP-06 · RUB-01 · Rubriques (page rubrique ; Femmes & Leadership et Tech & Innovation aussi sur l'accueil)">
+              {enArbre(rubriques).map(({ r, niveau }) => (
+                <option key={r.slug} value={cibleRubrique(r.slug)}>{niveau ? `   ↳ ${r.nom}` : `Rubrique ${r.nom}`}</option>
               ))}
             </optgroup>
           </select>
@@ -117,9 +118,7 @@ export function FormulairePublicite({ pub, medias, rubriques, onFini }: { pub?: 
         <Champ label="Rubrique visée" aide="Vide = toutes les rubriques sans sponsor. Une rubrique parrainée n'affiche que les bannières qui la ciblent.">
           <select name="cible" defaultValue={pub?.cible ?? ""} className={classesChamp}>
             <option value="">Toutes les rubriques non parrainées</option>
-            {rubriques.map((r) => (
-              <option key={r.slug} value={cibleRubrique(r.slug)}>{r.nom}</option>
-            ))}
+            <OptionsRubriques rubriques={rubriques} valeur={(r) => cibleRubrique(r.slug)} />
           </select>
         </Champ>
       )}

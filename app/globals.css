@@ -1088,3 +1088,74 @@ svg.lucide {
     animation: none;
   }
 }
+
+/* Piste 1 : la photo de la carte devient l'image de Une de l'article (View Transitions, voir transition-image.tsx). */
+::view-transition-group(.morph-une) {
+  animation-duration: 450ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-image-pair(.morph-une) {
+  animation-name: une-flou;
+}
+@keyframes une-flou {
+  30% {
+    filter: blur(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Piste 2 : la photo de « À la une » avance lentement pendant son affichage (figée au survol, voir CarrouselUne). */
+@keyframes une-avance {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.09) translate(-1.5%, -1%);
+  }
+}
+.une-avance {
+  animation: une-avance 8s linear forwards;
+  transform-origin: 60% 40%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .une-avance {
+    animation: none;
+  }
+}
+
+/* Piste 7 : la couverture du numéro s'incline au survol, comme un magazine posé sur une table. */
+.couverture-relief {
+  transform-style: preserve-3d;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.couverture-reflet {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
+  background-size: 250% 100%;
+  background-position: 120% 0;
+  opacity: 0;
+  transition:
+    background-position 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .group:hover .couverture-relief,
+  .group:focus-visible .couverture-relief {
+    transform: perspective(900px) rotateY(-14deg) rotateX(4deg) translateY(-6px);
+    box-shadow: 18px 24px 40px rgba(17, 17, 17, 0.32);
+  }
+  .group:hover .couverture-reflet {
+    opacity: 1;
+    background-position: -20% 0;
+  }
+}

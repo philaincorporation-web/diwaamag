@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getArticlesRubrique, getRubrique, getRubriques } from "@/lib/data";
-import { dico } from "@/lib/i18n";
+import { dico, lien } from "@/lib/i18n";
 import { alternates, langueParams, auMoinsUn } from "@/lib/seo";
 import { BandeauBlocs } from "@/components/site/barre-laterale";
 import { ColonnePub } from "@/components/ads/colonne-pub";
@@ -22,7 +23,13 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/rubrique/[
   const lang = langueParams(p.lang);
   const r = await getRubrique(p.slug, lang);
   if (!r) return { title: "404" };
-  return { title: r.nom, description: r.description ?? undefined, alternates: alternates(lang, `/rubrique/${r.slug}`) };
+  return {
+    title: r.parent ? `${r.nom} | ${r.parent.nom}` : r.nom,
+    description: r.description ?? undefined,
+    alternates: alternates(lang, `/rubrique/${r.slug}`),
+    // Sous-rubrique encore vide : pas d’indexation tant qu’aucun article n’y est publié (elle n’est pas non plus dans le plan du site).
+    ...(r.parent && r.nbArticles === 0 ? { robots: { index: false, follow: true } } : {}),
+  };
 }
 
 export default function PageRubrique({ params, searchParams }: PageProps<"/[lang]/rubrique/[slug]">) {
@@ -44,7 +51,34 @@ async function Contenu({ params, searchParams }: { params: Params; searchParams:
   const cible = cibleRubrique(r.slug);
   return (
     <>
-      <EnTetePage surtitre={r.famille === "GEOGRAPHIQUE" ? t.region : t.thematique} titre={r.nom} description={r.description} />
+      <EnTetePage
+        surtitre={
+          r.parent ? (
+            <Link href={lien(lang, `/rubrique/${r.parent.slug}`)} className="hover:text-white">{r.parent.nom}</Link>
+          ) : r.famille === "GEOGRAPHIQUE" ? t.region : t.thematique
+        }
+        titre={r.nom}
+        description={r.description}
+        complement={
+          r.enfants.length > 0 && (
+            <nav aria-label={t.sousRubriques} className="mt-6">
+              <ul className="flex flex-wrap gap-2">
+                {r.enfants.map((e) => (
+                  <li key={e.slug}>
+                    <Link
+                      href={lien(lang, `/rubrique/${e.slug}`)}
+                      className="inline-flex min-h-9 items-center gap-2 bg-white/10 px-3 text-sm font-medium transition-colors duration-200 hover:bg-or hover:text-noir"
+                    >
+                      {e.nom}
+                      {e.nbArticles > 0 && <span className="text-xs tabular-nums opacity-70">{e.nbArticles}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )
+        }
+      />
       {/* RUB-01 — campagne de parrainage du back-office, sinon sponsor saisi sur la fiche de la rubrique */}
       <SponsorSlot code="RUB-01" cible={cible} fixe={r.sponsor} wording="rubrique" bandeau lang={lang} />
       <div className="mx-auto mt-12 grid max-w-7xl gap-12 px-4 lg:grid-cols-[minmax(0,1fr)_300px]">

@@ -18,6 +18,8 @@ import { BoutonRepondre, BoutonSignaler, BoutonsPartage, CompteurVues, Formulair
 import { BlocNewsletter, BlocPlusLus } from "@/components/site/barre-laterale";
 import { Apparition } from "@/components/site/animations";
 import { EnTeteArticle, UneArticle } from "@/components/site/article-entete";
+import { ZoneCitation } from "@/components/site/citation";
+import { BoutonSignet } from "@/components/site/ma-liste";
 
 export async function generateStaticParams() {
   const { articles } = await getIndexPublic();
@@ -125,7 +127,13 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
 
             <div className="mt-[15px] mb-[30px] flex flex-wrap items-center justify-between gap-4 border-y border-ligne py-4 lg:mt-[30px]">
               <BoutonsPartage titre={a.titre} url={url} />
-              <LectureAudio texte={`${a.titre}. ${a.chapeau}. ${texteBrut(a.contenu)}`} />
+              <div className="flex flex-wrap items-center gap-3">
+                <BoutonSignet
+                  variante="barre"
+                  article={{ slug: a.slug, titre: a.titre, imageUneUrl: a.imageUneUrl, imageUneAlt: a.imageUneAlt, rubrique: { nom: a.rubrique.nom, slug: a.rubrique.slug } }}
+                />
+                <LectureAudio texte={`${a.titre}. ${a.chapeau}. ${texteBrut(a.contenu)}`} />
+              </div>
             </div>
             {a.partenaire && (
               <p className="mb-8 border-l-4 border-or bg-fond-2 px-4 py-3 text-sm">
@@ -136,16 +144,18 @@ async function Article({ params }: { params: PageProps<"/[lang]/article/[slug]">
             {!a.partenaire && <AdSlot code="ART-01" lang={lang} className="mb-8" />}
             {/* ART-02 — transitions placées par la rédaction (blocs « Publicité »), complétées jusqu'à 3 ;
                 COL-01 — sur téléphone et tablette, les pavés de la colonne publicitaire entre les transitions. */}
-            <TexteRiche
-              doc={a.contenu}
-              lang={lang}
-              encart={
-                a.partenaire
-                  ? undefined
-                  : (e) => <AdSlot code="ART-02" lang={lang} decalage={e.decalage} epinglee={e.publicite} exclure={e.epinglees} className="!my-10" />
-              }
-              encartMobile={a.partenaire ? undefined : (rang) => <AdSlot code="COL-01" lang={lang} decalage={rang} className="!my-10" />}
-            />
+            <ZoneCitation titre={a.titre} url={url}>
+              <TexteRiche
+                doc={a.contenu}
+                lang={lang}
+                encart={
+                  a.partenaire
+                    ? undefined
+                    : (e) => <AdSlot code="ART-02" lang={lang} decalage={e.decalage} epinglee={e.publicite} exclure={e.epinglees} className="!my-10" />
+                }
+                encartMobile={a.partenaire ? undefined : (rang) => <AdSlot code="COL-01" lang={lang} decalage={rang} className="!my-10" />}
+              />
+            </ZoneCitation>
             {!a.partenaire && <AdSlot code="ART-04" lang={lang} className="mt-10" />}
 
             {a.motsCles.length > 0 && (

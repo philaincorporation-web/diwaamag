@@ -1,21 +1,27 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Languages, Mail, Menu, Search, X } from "lucide-react";
+import { ChevronDown, House, Languages, Mail, Menu, Search, X } from "lucide-react";
 import { Logo } from "@/components/site/logo";
 import { ReseauxSociaux } from "@/components/site/reseaux";
 import { BoutonTheme } from "@/components/site/theme";
 import { MeteoCompacte } from "@/components/site/meteo";
+import { PanneauMegaMenu } from "@/components/site/mega-menu";
+import { CompteurMaListe } from "@/components/site/ma-liste";
+import { RechercheInstantanee } from "@/components/site/recherche-instantanee";
 import { useLangue } from "@/components/i18n/contexte";
 import { cheminSansLangue, formatDate, lien, type Langue } from "@/lib/i18n";
 import { useValeurNavigateur } from "@/lib/hooks";
+import { imageOptimisable } from "@/lib/images";
+import { positionFocale } from "@/lib/point-focal";
 import { cn } from "@/lib/cn";
+import type { Navigation } from "@/lib/data";
 
-type RubriqueNav = { nom: string; slug: string; famille: "GEOGRAPHIQUE" | "THEMATIQUE" };
-type ProprietesEnTete = { rubriques: RubriqueNav[]; numeroCourant?: { titre: string; slug: string } | null };
+type ProprietesEnTete = { navigation: Navigation; numeroCourant?: { titre: string; slug: string } | null };
 
 function DateDuJour({ lang }: { lang: Langue }) {
   // Date lue dans le navigateur : la page reste pré-rendue de façon statique.
@@ -51,17 +57,20 @@ export function EnTeteNavigation(props: ProprietesEnTete) {
 }
 
 /** En-tête complet ; sans chemin, il sert de version statique pré-rendue. */
-export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTete & { chemin?: string }) {
+export function EnTete({ navigation, numeroCourant, chemin = "" }: ProprietesEnTete & { chemin?: string }) {
   const { lang, t } = useLangue();
   const L = (p: string) => lien(lang, p);
   const reste = chemin ? cheminSansLangue(chemin).reste : "";
-  // Le menu mobile se referme de lui-même au changement de page (il reste lié à la page où il a été ouvert).
+  // Menus liés à la page où ils ont été ouverts : ils se referment d'eux-mêmes au changement de page.
   const [ouvertSur, setOuvertSur] = useState<string | null>(null);
   const ouvert = ouvertSur === chemin;
   const setOuvert = (v: boolean) => setOuvertSur(v ? chemin : null);
+  const [panneau, setPanneau] = useState<{ cle: string; chemin: string } | null>(null);
+  const actifMenu = panneau?.chemin === chemin ? panneau.cle : null;
   const [compact, setCompact] = useState(false);
-  const geo = rubriques.filter((r) => r.famille === "GEOGRAPHIQUE");
-  const themes = rubriques.filter((r) => r.famille === "THEMATIQUE");
+  const zone = useRef<HTMLDivElement>(null);
+  const minuteur = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { principales, plus } = navigation;
 
   useEffect(() => {
     const surDefilement = () => setCompact(window.scrollY > 180);
@@ -72,8 +81,39 @@ export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTe
   useEffect(() => {
     document.body.style.overflow = ouvert ? "hidden" : "";
   }, [ouvert]);
+  // Mega Menu ouvert : fermeture à la touche Échap et au clic en dehors de la barre et du panneau.
+  useEffect(() => {
+    if (!actifMenu) return;
+    const echap = (e: KeyboardEvent) => e.key === "Escape" && setPanneau(null);
+    const dehors = (e: PointerEvent) => !zone.current?.contains(e.target as Node) && setPanneau(null);
+    document.addEventListener("keydown", echap);
+    document.addEventListener("pointerdown", dehors);
+    return () => {
+      document.removeEventListener("keydown", echap);
+      document.removeEventListener("pointerdown", dehors);
+    };
+  }, [actifMenu]);
+  useEffect(() => () => clearTimeout(minuteur.current), []);
+
+  // Petit délai à l'ouverture (un passage rapide du curseur n'ouvre rien) et à la fermeture (le trajet entre la
+  // barre et le panneau ne referme pas le menu).
+  const ouvrir = (cle: string | null, delai = 90) => {
+    clearTimeout(minuteur.current);
+    minuteur.current = setTimeout(() => setPanneau(cle ? { cle, chemin } : null), actifMenu ? 0 : delai);
+  };
+  const quitter = () => {
+    clearTimeout(minuteur.current);
+    minuteur.current = setTimeout(() => setPanneau(null), 220);
+  };
+  const fermer = () => {
+    clearTimeout(minuteur.current);
+    setPanneau(null);
+  };
 
   const actif = (p: string) => reste === p || reste.startsWith(p + "/");
+  const rubriqueActive = (slug: string, sous: { slug: string }[]) =>
+    actif(`/rubrique/${slug}`) || sous.some((s) => actif(`/rubrique/${s.slug}`));
+  const panneauOuvert = principales.find((r) => r.slug === actifMenu) ?? null;
 
   return (
     <>
@@ -90,6 +130,7 @@ export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTe
           </div>
           <div className="flex items-center gap-4">
             <ReseauxSociaux className="hidden sm:flex" />
+            <CompteurMaListe className={cn("font-semibold", actif("/ma-liste") && "text-or")} />
             <ChoixLangue chemin={chemin} />
             <Link href={`${L("/")}#newsletter`} className="hidden items-center gap-1.5 font-semibold text-or hover:text-white sm:inline-flex">
               <Mail className="size-3.5" aria-hidden /> {t.newsletter}
@@ -116,62 +157,86 @@ export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTe
         </div>
       </div>
 
-      {/* Navigation principale, collante */}
+      {/* Navigation principale, collante ; le Mega Menu se déroule dessous */}
       <nav
         aria-label={lang === "fr" ? "Navigation principale" : "Main navigation"}
         className={cn("sticky top-0 z-40 bg-noir text-white transition-shadow", compact && "shadow-[0_6px_20px_rgba(0,0,0,0.25)]")}
       >
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4">
-          <button type="button" onClick={() => setOuvert(true)} className="grid size-10 place-items-center hover:text-or lg:hidden" aria-label={t.ouvrirMenu} aria-expanded={ouvert}>
-            <Menu className="size-6" />
-          </button>
-          <AnimatePresence>
-            {compact && (
-              <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="mr-3 hidden lg:block">
-                <Logo clair taille="sm" href={L("/")} slogan={t.slogan} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <ul className="hidden h-full items-stretch lg:flex">
-            <LienNav href={L("/")} actif={reste === "/"}>{t.accueil}</LienNav>
-            {geo.map((r) => (
-              <LienNav key={r.slug} href={L(`/rubrique/${r.slug}`)} actif={actif(`/rubrique/${r.slug}`)}>{r.nom}</LienNav>
-            ))}
-            {/* Entre 1024 et 1279 px, la 2e rubrique thématique passe dans « Plus » : le menu tient dans l'écran. */}
-            {themes.slice(0, compact ? 1 : 2).map((r, i) => (
-              <LienNav key={r.slug} href={L(`/rubrique/${r.slug}`)} actif={actif(`/rubrique/${r.slug}`)} className={i === 1 ? "hidden xl:flex" : undefined}>{r.nom}</LienNav>
-            ))}
-            <LienNav href={L("/veille")} actif={actif("/veille")}>{t.veilleMedia}</LienNav>
-            <li className="group relative flex">
-              <button type="button" className={cn("flex items-center hover:text-or", CLASSES_LIEN_NAV)}>{t.plus}</button>
-              {/* Ouvert vers la gauche : « Plus » est le dernier lien, le menu ne dépasse pas de l'écran. */}
-              <ul className="invisible absolute right-0 top-full min-w-56 translate-y-2 bg-fond py-2 text-encre opacity-0 shadow-xl transition-all group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
-                {!compact && themes[1] && (
-                  <li className="xl:hidden">
-                    <Link href={L(`/rubrique/${themes[1].slug}`)} className="block px-4 py-2 text-sm font-medium hover:bg-fond-2 hover:text-or-fonce">{themes[1].nom}</Link>
-                  </li>
-                )}
-                {themes.slice(compact ? 1 : 2).map((r) => (
-                  <li key={r.slug}>
-                    <Link href={L(`/rubrique/${r.slug}`)} className="block px-4 py-2 text-sm font-medium hover:bg-fond-2 hover:text-or-fonce">{r.nom}</Link>
-                  </li>
-                ))}
-                <li><Link href={L("/videos")} className="block px-4 py-2 text-sm font-medium hover:bg-fond-2 hover:text-or-fonce">{t.videos}</Link></li>
-                <li><Link href={L("/numeros")} className="block px-4 py-2 text-sm font-medium hover:bg-fond-2 hover:text-or-fonce">{t.numeros}</Link></li>
-              </ul>
-            </li>
-          </ul>
-          <div className="ml-auto flex items-center">
-            <BoutonTheme />
-            <Link href={L("/recherche")} className="grid size-10 place-items-center hover:text-or" aria-label={t.rechercher}>
-              <Search className="size-5" />
-            </Link>
+        <div ref={zone} onMouseLeave={quitter}>
+          <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4">
+            <button type="button" onClick={() => setOuvert(true)} className="grid size-10 place-items-center hover:text-or lg:hidden" aria-label={t.ouvrirMenu} aria-expanded={ouvert}>
+              <Menu className="size-6" />
+            </button>
+            <AnimatePresence>
+              {compact && (
+                <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="mr-3 hidden xl:block">
+                  <Logo clair taille="sm" href={L("/")} slogan={t.slogan} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <ul className="hidden h-full min-w-0 items-stretch lg:flex">
+              <LienNav href={L("/")} actif={reste === "/"} onMouseEnter={() => ouvrir(null, 0)} titre={t.accueil}>
+                <House className="size-[18px] xl:hidden" aria-hidden />
+                <span className="sr-only xl:not-sr-only">{t.accueil}</span>
+              </LienNav>
+              {principales.map((r) => (
+                <LienNav
+                  key={r.slug}
+                  href={L(`/rubrique/${r.slug}`)}
+                  actif={rubriqueActive(r.slug, r.sous)}
+                  ouvert={actifMenu === r.slug}
+                  onMouseEnter={() => ouvrir(r.slug)}
+                  onFocus={() => ouvrir(r.slug, 0)}
+                  onClick={fermer}
+                >
+                  {r.nom}
+                </LienNav>
+              ))}
+              <li className="relative flex">
+                <button
+                  type="button"
+                  aria-expanded={actifMenu === "plus"}
+                  aria-haspopup="true"
+                  onMouseEnter={() => ouvrir("plus")}
+                  onClick={() => (actifMenu === "plus" ? fermer() : ouvrir("plus", 0))}
+                  className={cn("flex items-center gap-1 transition-colors duration-200 hover:text-or", CLASSES_LIEN_NAV, actifMenu === "plus" && "text-or")}
+                >
+                  {t.plus}
+                  <ChevronDown className={cn("size-3.5 transition-transform duration-200", actifMenu === "plus" && "rotate-180")} aria-hidden />
+                </button>
+                <AnimatePresence>
+                  {actifMenu === "plus" && (
+                    <motion.ul
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute right-0 top-full w-72 bg-fond py-2 text-encre shadow-[0_24px_48px_rgba(40,32,8,0.18)]"
+                    >
+                      {plus.map((p) => (
+                        <li key={p.href}>
+                          <Link href={L(p.href)} onClick={fermer} aria-current={actif(p.href) ? "page" : undefined} className="block px-4 py-2.5 transition-colors duration-200 hover:bg-fond-2">
+                            <span className={cn("block text-sm font-semibold", actif(p.href) && "text-or-fonce")}>{p.nom}</span>
+                            {p.description && <span className="mt-0.5 block text-xs text-texte-doux">{p.description}</span>}
+                          </Link>
+                        </li>
+                      ))}
+                    </motion.ul>
+                  )}
+                </AnimatePresence>
+              </li>
+            </ul>
+            <div className="ml-auto flex items-center">
+              <BoutonTheme />
+              <RechercheInstantanee />
+            </div>
           </div>
+          <div className="h-[3px] bg-gradient-to-r from-or via-or-clair to-or" />
+          <PanneauMegaMenu rubrique={panneauOuvert} fermer={fermer} />
         </div>
-        <div className="h-[3px] bg-gradient-to-r from-or via-or-clair to-or" />
       </nav>
 
-      {/* Menu mobile */}
+      {/* Menu mobile et tablette : rubriques extensibles au toucher, avec sous-rubriques et derniers articles */}
       <AnimatePresence>
         {ouvert && (
           <motion.div className="fixed inset-0 z-50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -181,7 +246,7 @@ export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTe
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className="absolute inset-y-0 left-0 flex w-[86%] max-w-sm flex-col overflow-y-auto bg-noir text-white"
+              className="absolute inset-y-0 left-0 flex w-[90%] max-w-md flex-col overflow-y-auto bg-noir text-white"
             >
               <div className="flex items-center justify-between border-b border-white/10 p-4">
                 <Logo clair taille="sm" href={L("/")} slogan={t.slogan} />
@@ -199,18 +264,7 @@ export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTe
                 <ChoixLangue chemin={chemin} />
                 <BoutonTheme />
               </div>
-              <div className="p-4">
-                <p className="mb-2 font-titre text-xs uppercase tracking-[0.2em] text-or">{t.regions}</p>
-                {geo.map((r) => <LienMobile key={r.slug} href={L(`/rubrique/${r.slug}`)}>{r.nom}</LienMobile>)}
-                <p className="mb-2 mt-6 font-titre text-xs uppercase tracking-[0.2em] text-or">{t.thematiques}</p>
-                {themes.map((r) => <LienMobile key={r.slug} href={L(`/rubrique/${r.slug}`)}>{r.nom}</LienMobile>)}
-                <p className="mb-2 mt-6 font-titre text-xs uppercase tracking-[0.2em] text-or">{t.magazine}</p>
-                <LienMobile href={L("/veille")}>{t.veilleMedia}</LienMobile>
-                <LienMobile href={L("/videos")}>{t.videos}</LienMobile>
-                <LienMobile href={L("/numeros")}>{t.anciensNumeros}</LienMobile>
-                <LienMobile href={L("/a-propos")}>{t.aPropos}</LienMobile>
-                <LienMobile href={L("/contact")}>{t.contact}</LienMobile>
-              </div>
+              <MenuMobile navigation={navigation} rubriqueActive={rubriqueActive} actif={actif} accueilActif={reste === "/"} />
               <ReseauxSociaux className="mt-auto border-t border-white/10 p-4" />
             </motion.aside>
           </motion.div>
@@ -220,28 +274,160 @@ export function EnTete({ rubriques, numeroCourant, chemin = "" }: ProprietesEnTe
   );
 }
 
-/** Liens du menu principal : plus serrés entre 1024 et 1279 px (DIWAA RESPONSIVE GUARD, menu qui débordait). */
-const CLASSES_LIEN_NAV = "px-2 font-titre text-[13px] uppercase tracking-[0.05em] xl:px-3 xl:text-[15px] xl:tracking-[0.08em]";
+function MenuMobile({
+  navigation,
+  rubriqueActive,
+  actif,
+  accueilActif,
+}: {
+  navigation: Navigation;
+  rubriqueActive: (slug: string, sous: { slug: string }[]) => boolean;
+  actif: (p: string) => boolean;
+  accueilActif: boolean;
+}) {
+  const { lang, t } = useLangue();
+  const L = (p: string) => lien(lang, p);
+  // La rubrique de la page courante est dépliée à l'ouverture du menu.
+  const [deplie, setDeplie] = useState<string | null>(() => navigation.principales.find((r) => rubriqueActive(r.slug, r.sous))?.slug ?? null);
+  return (
+    <div className="pb-4">
+      <Link href={L("/")} className={cn("flex min-h-13 items-center border-b border-white/10 px-4 font-titre text-lg font-semibold tracking-tight hover:text-or", accueilActif && "text-or")}>
+        {lang === "fr" ? "Accueil" : "Home"}
+      </Link>
+      {navigation.principales.map((r) => {
+        const ouvert = deplie === r.slug;
+        const idPanneau = `menu-${r.slug}`;
+        return (
+          <div key={r.slug} className="border-b border-white/10">
+            <div className="flex items-stretch">
+              <Link
+                href={L(`/rubrique/${r.slug}`)}
+                className={cn("flex min-h-13 flex-1 items-center px-4 font-titre text-lg font-semibold tracking-tight hover:text-or", rubriqueActive(r.slug, r.sous) && "text-or")}
+              >
+                {r.nom}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setDeplie(ouvert ? null : r.slug)}
+                aria-expanded={ouvert}
+                aria-controls={idPanneau}
+                aria-label={t.deplierRubrique(r.nom)}
+                className="grid w-13 place-items-center text-white/70 hover:text-or"
+              >
+                <ChevronDown className={cn("size-5 transition-transform duration-200", ouvert && "rotate-180")} aria-hidden />
+              </button>
+            </div>
+            <AnimatePresence initial={false}>
+              {ouvert && (
+                <motion.div
+                  id={idPanneau}
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden bg-white/[0.04]"
+                >
+                  <div className="px-4 pb-5 pt-1">
+                    {r.sous.length > 0 && (
+                      <ul className="flex flex-wrap gap-1.5 pt-2" aria-label={t.sousRubriques}>
+                        {r.sous.map((s) => (
+                          <li key={s.slug}>
+                            <Link
+                              href={L(`/rubrique/${s.slug}`)}
+                              className={cn("inline-flex min-h-8 items-center bg-white/10 px-2.5 text-xs font-medium hover:bg-or hover:text-noir", actif(`/rubrique/${s.slug}`) && "bg-or text-noir")}
+                            >
+                              {s.nom}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {r.articles.length > 0 ? (
+                      <ul className="mt-1">
+                        {r.articles.slice(0, 3).map((a) => (
+                          <li key={a.slug}>
+                            <Link href={L(`/article/${a.slug}`)} className="group grid grid-cols-[72px_minmax(0,1fr)] items-start gap-3 pt-3.5">
+                              <div className="relative aspect-[4/3] overflow-hidden bg-white/10">
+                                {a.image && (
+                                  <Image src={a.image} unoptimized={!imageOptimisable(a.image)} alt="" fill sizes="72px" className="object-cover" style={{ objectPosition: positionFocale(a.point) }} />
+                                )}
+                              </div>
+                              <span className="min-w-0">
+                                <span className="line-clamp-3 text-[13px] font-semibold leading-snug group-hover:text-or">{a.titre}</span>
+                                <span className="mt-0.5 block text-[11px] text-white/60">{a.date}</span>
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-3.5 text-[13px] text-white/60">{t.rubriqueSansArticle}</p>
+                    )}
+                    <Link href={L(`/rubrique/${r.slug}`)} className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-or hover:text-white">
+                      {t.voirToutRubrique} →
+                    </Link>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        );
+      })}
+      <p className="mb-1 mt-6 px-4 font-titre text-xs uppercase tracking-[0.2em] text-or">{t.plus}</p>
+      <ul className="grid grid-cols-2 px-2">
+        {navigation.plus.map((p) => (
+          <li key={p.href}>
+            <Link href={L(p.href)} className={cn("block px-2 py-2.5 text-[15px] font-medium hover:text-or", actif(p.href) && "text-or")}>
+              {p.nom}
+            </Link>
+          </li>
+        ))}
+        <li><Link href={L("/a-propos")} className="block px-2 py-2.5 text-[15px] font-medium hover:text-or">{t.aPropos}</Link></li>
+        <li><Link href={L("/contact")} className="block px-2 py-2.5 text-[15px] font-medium hover:text-or">{t.contact}</Link></li>
+      </ul>
+    </div>
+  );
+}
 
-function LienNav({ href, actif, children, className }: { href: string; actif: boolean; children: React.ReactNode; className?: string }) {
+/** Liens du menu principal : texte plus petit et « Accueil » en icône entre 1024 et 1279 px (DIWAA RESPONSIVE GUARD). */
+const CLASSES_LIEN_NAV = "px-1.5 font-titre text-[12px] font-semibold tracking-[0.01em] xl:px-2.5 xl:text-[13px] 2xl:text-[14px]";
+
+function LienNav({
+  href,
+  actif,
+  ouvert = false,
+  children,
+  className,
+  titre,
+  onMouseEnter,
+  onFocus,
+  onClick,
+}: {
+  href: string;
+  actif: boolean;
+  ouvert?: boolean;
+  children: React.ReactNode;
+  className?: string;
+  titre?: string;
+  onMouseEnter?: () => void;
+  onFocus?: () => void;
+  onClick?: () => void;
+}) {
   return (
     <li className={cn("relative flex", className)}>
       <Link
         href={href}
+        title={titre}
         aria-current={actif ? "page" : undefined}
-        className={cn("flex items-center whitespace-nowrap transition-colors hover:text-or", CLASSES_LIEN_NAV, actif && "text-or")}
+        onMouseEnter={onMouseEnter}
+        onFocus={onFocus}
+        onClick={onClick}
+        className={cn("flex items-center whitespace-nowrap transition-colors duration-200 hover:text-or", CLASSES_LIEN_NAV, (actif || ouvert) && "text-or")}
       >
         {children}
       </Link>
-      {actif && <motion.span layoutId="nav-actif" className="absolute inset-x-2 bottom-0 h-[3px] bg-or xl:inset-x-3" />}
+      {actif && <motion.span layoutId="nav-actif" className="absolute inset-x-1.5 bottom-0 h-[3px] bg-or xl:inset-x-2.5" />}
+      {!actif && ouvert && <span className="absolute inset-x-1.5 bottom-0 h-[3px] bg-or/60 xl:inset-x-2.5" />}
     </li>
-  );
-}
-
-function LienMobile({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} className="block border-b border-white/5 py-3 font-titre text-lg hover:text-or tracking-tight font-semibold">
-      {children}
-    </Link>
   );
 }

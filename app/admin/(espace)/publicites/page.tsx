@@ -51,7 +51,7 @@ export default async function PagePublicites() {
     prisma.publicite.findMany({ orderBy: [{ actif: "desc" }, { emplacement: "asc" }, { obligatoire: "desc" }, { priorite: "asc" }, { creeLe: "desc" }] }),
     prisma.demandeAnnonceur.findMany({ orderBy: [{ traitee: "asc" }, { creeLe: "desc" }], take: 100 }),
     prisma.media.findMany({ orderBy: { creeLe: "desc" }, take: 120, select: { id: true, url: true, type: true, texteAlternatif: true, legende: true } }),
-    prisma.rubrique.findMany({ orderBy: [{ famille: "asc" }, { ordre: "asc" }], select: { slug: true, nom: true } }),
+    prisma.rubrique.findMany({ orderBy: [{ ordre: "asc" }, { nom: "asc" }], select: { id: true, slug: true, nom: true, parentId: true } }),
   ]);
   const maintenant = instantPresent();
   const enLigne = pubs.filter((p) => statut(p, maintenant).libelle === "En ligne");

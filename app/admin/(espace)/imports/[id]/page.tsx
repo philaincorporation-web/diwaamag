@@ -29,7 +29,7 @@ export default async function PageImport({ params, searchParams }: PageProps<"/a
   if (!imp) notFound();
   const statut = LIBELLES_IMPORT[imp.statut];
   const resultat = imp.statut === "A_VERIFIER" ? ResultatImportSchema.safeParse(imp.resultat) : null;
-  const rubriques = resultat?.success ? await prisma.rubrique.findMany({ select: { id: true, slug: true, nom: true }, orderBy: { ordre: "asc" } }) : [];
+  const rubriques = resultat?.success ? await prisma.rubrique.findMany({ select: { id: true, slug: true, nom: true, parentId: true }, orderBy: [{ ordre: "asc" }, { nom: "asc" }] }) : [];
 
   return (
     <>

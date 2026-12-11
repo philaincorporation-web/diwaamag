@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { exigerAdmin } from "@/lib/admin";
-import { getRubriques } from "@/lib/data";
+import { getNavigation } from "@/lib/data";
 import type { TiptapDoc } from "@/lib/content";
 import { avecDimensions } from "@/lib/dimensions-images";
 import { FournisseurLangue } from "@/components/i18n/contexte";
@@ -28,17 +28,16 @@ export default function CadreResponsive({ params }: PageProps<"/admin/cadre-resp
 async function Contenu({ params }: { params: PageProps<"/admin/cadre-responsive/[id]">["params"] }) {
   await exigerAdmin();
   const { id } = await params;
-  const [a, rubriques] = await Promise.all([
+  const [a, navigation] = await Promise.all([
     prisma.article.findUnique({ where: { id }, include: { rubrique: true, auteur: { select: { id: true, nom: true } } } }),
-    getRubriques("fr"),
+    getNavigation("fr"),
   ]);
   if (!a) notFound();
   const contenu = await avecDimensions(a.contenu as unknown as TiptapDoc);
-  const nav = rubriques.map((r) => ({ nom: r.nom, slug: r.slug, famille: r.famille }));
   return (
     <FournisseurLangue lang="fr">
       <div className="bg-fond">
-        <EnTete rubriques={nav} />
+        <EnTete navigation={navigation} />
         <main id="contenu">
           {/* Mêmes conteneurs que app/[lang]/article/[slug]/page.tsx. */}
           <article className="mx-auto max-w-[1170px] px-(--rf-marge-page) pt-8 pb-16" lang="fr">

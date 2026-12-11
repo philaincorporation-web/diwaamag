@@ -8,6 +8,8 @@ import { cn } from "@/lib/cn";
 import { imageOptimisable } from "@/lib/images";
 import { positionFocale } from "@/lib/point-focal";
 import logoBlanc from "@/public/images/DIWA_MAG_LOGO_Blanc.png";
+import { BoutonSignet } from "@/components/site/ma-liste";
+import { VignetteTransition } from "@/components/site/transition-image";
 
 type Rubrique = CarteArticle["rubrique"];
 
@@ -67,29 +69,42 @@ export function MetaArticle({
   );
 }
 
+/** Données du signet « Lire plus tard » (gardées dans le navigateur pour la page « Ma liste », même hors connexion). */
+function signet(article: CarteArticle) {
+  return {
+    slug: article.slug,
+    titre: article.titre,
+    imageUneUrl: article.imageUneUrl,
+    imageUneAlt: article.imageUneAlt,
+    rubrique: { nom: article.rubrique.nom, slug: article.rubrique.slug },
+  };
+}
+
 function Visuel({ article, sizes, className, prioritaire, lang }: { article: CarteArticle; sizes: string; className?: string; prioritaire?: boolean; lang: Langue }) {
   return (
-    <div className={cn(className?.includes("absolute") ? "" : "relative", "overflow-hidden bg-fond-2", className)}>
-      {article.imageUneUrl ? (
-        <Image src={article.imageUneUrl} unoptimized={!imageOptimisable(article.imageUneUrl)}
-          alt={article.imageUneAlt || article.titre}
-          fill
-          sizes={sizes}
-          preload={prioritaire}
-          style={{ objectPosition: positionFocale(article.imageUnePoint) }}
-          className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-        />
-      ) : (
-        <div className="absolute inset-0 grid place-items-center bg-noir">
-          <Image src={logoBlanc} alt="" className="h-auto w-1/2 max-w-48 opacity-80" />
-        </div>
-      )}
-      {article.type === "VIDEO" && (
-        <span className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-or text-noir shadow-lg">
-          <PlayCircle className="size-6" aria-label={dico(lang).video} />
-        </span>
-      )}
-    </div>
+    <VignetteTransition slug={article.slug}>
+      <div className={cn(className?.includes("absolute") ? "" : "relative", "overflow-hidden bg-fond-2", className)}>
+        {article.imageUneUrl ? (
+          <Image src={article.imageUneUrl} unoptimized={!imageOptimisable(article.imageUneUrl)}
+            alt={article.imageUneAlt || article.titre}
+            fill
+            sizes={sizes}
+            preload={prioritaire}
+            style={{ objectPosition: positionFocale(article.imageUnePoint) }}
+            className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+          />
+        ) : (
+          <div className="absolute inset-0 grid place-items-center bg-noir">
+            <Image src={logoBlanc} alt="" className="h-auto w-1/2 max-w-48 opacity-80" />
+          </div>
+        )}
+        {article.type === "VIDEO" && (
+          <span className="absolute left-3 top-3 grid size-10 place-items-center rounded-full bg-or text-noir shadow-lg">
+            <PlayCircle className="size-6" aria-label={dico(lang).video} />
+          </span>
+        )}
+      </div>
+    </VignetteTransition>
   );
 }
 
@@ -111,6 +126,7 @@ export function CarteSuperposee({
     <article className="group relative h-full overflow-hidden bg-noir">
       <Visuel article={article} sizes={sizes} prioritaire={prioritaire} lang={lang} className="absolute inset-0" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+      <BoutonSignet article={signet(article)} className="absolute right-3 top-3" />
       <div className={cn("absolute inset-x-0 bottom-0", taille === "grande" ? "p-5 sm:p-8" : "p-4 sm:p-5")}>
         <EtiquetteRubrique rubrique={article.rubrique} lang={lang} />
         <h3
@@ -151,6 +167,7 @@ export function CarteVerticale({
       <div className="relative">
         <Visuel article={article} sizes={sizes} lang={lang} className="aspect-[16/10]" />
         <EtiquetteRubrique rubrique={article.rubrique} lang={lang} className="absolute bottom-0 left-0 z-10" />
+        <BoutonSignet article={signet(article)} className="absolute right-2 top-2" />
       </div>
       <h3 className={cn("mt-3 font-titre text-lg font-semibold leading-[1.15] sm:mt-4 sm:text-[1.375rem] tracking-tight", sombre ? "text-white" : "text-encre")}>
         <Link
@@ -171,9 +188,12 @@ export function CarteHorizontale({ article, lang, sizes = "(min-width: 640px) 28
   const href = lien(lang, `/article/${article.slug}`);
   return (
     <article className="group grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 sm:grid-cols-[260px_minmax(0,1fr)] sm:gap-6">
-      <Link href={href} tabIndex={-1} aria-hidden>
-        <Visuel article={article} sizes={sizes} lang={lang} className="aspect-[4/3]" />
-      </Link>
+      <div className="relative self-start">
+        <Link href={href} tabIndex={-1} aria-hidden>
+          <Visuel article={article} sizes={sizes} lang={lang} className="aspect-[4/3]" />
+        </Link>
+        <BoutonSignet article={signet(article)} className="absolute right-2 top-2" />
+      </div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <EtiquetteRubrique rubrique={article.rubrique} lang={lang} />
