@@ -17,5 +17,7 @@ export const partenairesFixes: PartenaireFixe[] = [
   { nom: "D&C Virtuel Communication", logo: "/partenaires/dc-virtuel-communication.png", largeur: 247, hauteur: 160 },
   { nom: "Rengus Digital", logo: "/partenaires/rengus-digital.png", largeur: 194, hauteur: 138 },
   { nom: "DigiEWomen Awards Africa", logo: "/partenaires/digiewomen-awards-africa.png", largeur: 290, hauteur: 160 },
+  { nom: "DigiEWomen School", logo: "/partenaires/digiewomen-school.png", largeur: 310, hauteur: 160 },
+  { nom: "Intrav", logo: "/partenaires/intrav.png", largeur: 537, hauteur: 160 },
   { nom: "Partenaire de Diwaa Mag", logo: "/partenaires/partenaire-g.png", largeur: 190, hauteur: 160 },
 ];

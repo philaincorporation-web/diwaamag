@@ -175,7 +175,8 @@ export function EnTete({ navigation, numeroCourant, chemin = "" }: ProprietesEnT
               )}
             </AnimatePresence>
             <ul className="hidden h-full min-w-0 items-stretch lg:flex">
-              <LienNav href={L("/")} actif={reste === "/"} onMouseEnter={() => ouvrir(null, 0)} titre={t.accueil}>
+              {/* Page défilée (xl et plus) : le petit logo remplace « Accueil », qui mène au même endroit, pour garder la place. */}
+              <LienNav href={L("/")} actif={reste === "/"} onMouseEnter={() => ouvrir(null, 0)} titre={t.accueil} className={compact ? "xl:hidden" : undefined}>
                 <House className="size-[18px] xl:hidden" aria-hidden />
                 <span className="sr-only xl:not-sr-only">{t.accueil}</span>
               </LienNav>
@@ -226,7 +227,7 @@ export function EnTete({ navigation, numeroCourant, chemin = "" }: ProprietesEnT
                 </AnimatePresence>
               </li>
             </ul>
-            <div className="ml-auto flex items-center">
+            <div className="ml-auto flex shrink-0 items-center">
               <BoutonTheme />
               <RechercheInstantanee />
             </div>
@@ -390,7 +391,8 @@ function MenuMobile({
 }
 
 /** Liens du menu principal : texte plus petit et « Accueil » en icône entre 1024 et 1279 px (DIWAA RESPONSIVE GUARD). */
-const CLASSES_LIEN_NAV = "px-1.5 font-titre text-[12px] font-semibold tracking-[0.01em] xl:px-2.5 xl:text-[13px] 2xl:text-[14px]";
+// Pas de taille plus grande au-delà de xl : la barre est plafonnée à 1280 px (max-w-7xl), la place n'augmente plus.
+const CLASSES_LIEN_NAV = "whitespace-nowrap px-1.5 font-titre text-[12px] font-semibold tracking-[0.01em] xl:px-2.5 xl:text-[13px]";
 
 function LienNav({
   href,

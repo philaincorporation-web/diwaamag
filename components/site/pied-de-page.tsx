@@ -43,9 +43,9 @@ export function PiedDePage({ rubriques, lang }: { rubriques: RubriqueNav[]; lang
             <li><Link href={L("/a-propos")} className="hover:text-or">{t.aPropos}</Link></li>
             <li><Link href={L("/contact")} className="hover:text-or">{t.contact}</Link></li>
             <li>
-              <a href="/rss.xml" className="inline-flex items-center gap-1.5 hover:text-or">
+              <Link href={L("/flux-rss")} className="inline-flex items-center gap-1.5 hover:text-or">
                 <Rss className="size-3.5" aria-hidden /> {t.fluxRss}
-              </a>
+              </Link>
             </li>
           </ul>
         </div>

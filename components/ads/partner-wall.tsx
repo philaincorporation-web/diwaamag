@@ -1,6 +1,6 @@
 "use client";
-// HP-10 — Mur des partenaires : logos fixes (200 × 80, 160 × 64 sur mobile), grille centrée sur
-// tablette et ordinateur, défilement horizontal sur mobile. Logos en couleurs d'origine, sans effet au
+// HP-10 — Mur des partenaires : logos fixes (200 × 80, 160 × 64 sur mobile), en bande qui défile :
+// une seule sur tablette et ordinateur, deux en sens opposés sur téléphone. Logos en couleurs d'origine, sans effet au
 // survol. Les campagnes SPONSORS du back-office passent en premier, puis les partenaires fixes
 // (config/partenaires.ts) qui n'ont pas déjà une campagne. Sans aucun logo : `repli`.
 
@@ -22,17 +22,18 @@ type ElementMur = { cle: string; rendu: (copie: boolean) => React.ReactNode };
  * pour une boucle sans saut. Pause au toucher ; immobile (et défilable au doigt) si l'utilisateur
  * a demandé de réduire les animations.
  */
-function Bande({ elements, sens }: { elements: ElementMur[]; sens: "gauche" | "droite" }) {
+function Bande({ elements, sens, large = false }: { elements: ElementMur[]; sens: "gauche" | "droite"; large?: boolean }) {
+  const espace = large ? "mr-12" : "mr-4";
   return (
     <div className="bande-partenaires overflow-hidden motion-reduce:overflow-x-auto">
       <ul
         className="bande-partenaires-piste flex w-max items-center"
         data-sens={sens}
-        style={{ animationDuration: `${Math.max(20, elements.length * 4)}s` }}
+        style={{ animationDuration: `${Math.max(20, elements.length * (large ? 5 : 4))}s` }}
       >
         {[false, true].map((copie) =>
           elements.map((e) => (
-            <li key={`${e.cle}${copie ? "-copie" : ""}`} className={copie ? "mr-4 shrink-0 motion-reduce:hidden" : "mr-4 shrink-0"}>
+            <li key={`${e.cle}${copie ? "-copie" : ""}`} className={copie ? `${espace} shrink-0 motion-reduce:hidden` : `${espace} shrink-0`}>
               {e.rendu(copie)}
             </li>
           )),
@@ -102,14 +103,10 @@ export function PartnerWall({
             </Link>
           )}
         </div>
-        {/* Ordinateur et tablette : grille centrée. */}
-        <ul className="hidden flex-wrap items-center justify-center gap-x-10 gap-y-6 md:flex">
-          {elements.map((e) => (
-            <li key={e.cle} className="shrink-0">
-              {e.rendu(false)}
-            </li>
-          ))}
-        </ul>
+        {/* Ordinateur et tablette : une bande qui défile, bords estompés ; pause au survol. */}
+        <div className="hidden [mask-image:linear-gradient(to_right,transparent,#000_6%,#000_94%,transparent)] md:block">
+          <Bande sens="gauche" elements={elements} large />
+        </div>
         {/* Téléphone : deux bandes qui défilent en sens opposés (une seule s'il y a peu de logos). */}
         <div className="-mx-4 space-y-3 md:hidden">
           {(elements.length < 4 ? [elements] : [elements.filter((_, i) => i % 2 === 0), elements.filter((_, i) => i % 2 === 1)]).map((rang, n) => (
