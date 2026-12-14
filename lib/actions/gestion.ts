@@ -7,9 +7,9 @@ import { OPTIONS_TRANSACTION, prisma } from "@/lib/db";
 import { TAGS } from "@/lib/data";
 import { exigerAdmin, exigerSuperAdmin, journaliser } from "@/lib/admin";
 import { slugify } from "@/lib/content";
-import { echapper, envoyerEmail } from "@/lib/services";
+import { echapper, emailActif, envoyerEmail } from "@/lib/services";
 import { siteUrl } from "@/lib/format";
-import { envoyerInvitationAdmin, messageInvitation, motDePasseProvisoire } from "@/lib/invitation";
+import { envoyerInvitationAdmin, expirationActivation, messageInvitation, motDePasseProvisoire } from "@/lib/invitation";
 
 export type Etat = { ok: boolean; message: string } | null;
 
@@ -231,7 +231,7 @@ export async function envoyerNewsletter(_: Etat, formData: FormData): Promise<Et
   const sujet = String(formData.get("sujet") || "").trim();
   const intro = String(formData.get("intro") || "").trim();
   if (sujet.length < 3) return { ok: false, message: "Indiquez un objet." };
-  if (!process.env.RESEND_API_KEY) return { ok: false, message: "Service d'e-mail non configuré (RESEND_API_KEY)." };
+  if (!emailActif()) return { ok: false, message: "Service d'e-mail non configuré (SMTP_HOST, SMTP_USER, SMTP_PASSWORD)." };
 
   const numero = numeroId
     ? await prisma.numero.findUnique({
@@ -307,6 +307,7 @@ export async function enregistrerUtilisateur(_: Etat, formData: FormData): Promi
   // Modification avec un nouveau mot de passe pour un autre compte : idem (réinitialisation).
   const provisoire = !d.id ? d.motDePasse || motDePasseProvisoire() : d.motDePasse && d.id !== admin.id ? d.motDePasse : null;
   const motDePasse = provisoire ?? d.motDePasse ?? null;
+  const expireLe = expirationActivation();
   let u;
   try {
     u = d.id
@@ -317,11 +318,13 @@ export async function enregistrerUtilisateur(_: Etat, formData: FormData): Promi
             email: d.email,
             role: d.role,
             bio: d.bio || null,
-            ...(motDePasse ? { motDePasse: await bcrypt.hash(motDePasse, 12), doitChangerMotDePasse: Boolean(provisoire) } : {}),
+            ...(motDePasse
+              ? { motDePasse: await bcrypt.hash(motDePasse, 12), doitChangerMotDePasse: Boolean(provisoire), motDePasseExpireLe: provisoire ? expireLe : null }
+              : {}),
           },
         })
       : await prisma.admin.create({
-          data: { nom: d.nom, email: d.email, role: d.role, bio: d.bio || null, motDePasse: await bcrypt.hash(provisoire!, 12), doitChangerMotDePasse: true },
+          data: { nom: d.nom, email: d.email, role: d.role, bio: d.bio || null, motDePasse: await bcrypt.hash(provisoire!, 12), doitChangerMotDePasse: true, motDePasseExpireLe: expireLe },
         });
     await journaliser(admin.id, d.id ? "MODIFICATION" : "CREATION", "Admin", u.id, { email: u.email, role: u.role });
   } catch {
@@ -331,10 +334,10 @@ export async function enregistrerUtilisateur(_: Etat, formData: FormData): Promi
   if (!provisoire) return { ok: true, message: "Compte enregistré." };
   const envoi = await envoyerInvitationAdmin({ nom: u.nom, email: u.email, role: u.role, motDePasse: provisoire, invitePar: admin.nom });
   await journaliser(admin.id, "INVITATION", "Admin", u.id, { email: u.email, envoyee: envoi.ok });
-  return { ok: true, message: messageInvitation(envoi.ok, u.email, provisoire, d.id ? "Mot de passe réinitialisé." : "Compte créé.") };
+  return { ok: true, message: messageInvitation(envoi.ok, u.email, provisoire, d.id ? "Mot de passe réinitialisé." : "Compte créé.", expireLe) };
 }
 
-/** Renvoie une invitation : nouveau mot de passe provisoire, envoyé par e-mail. */
+/** Nouveau code d'activation (mot de passe provisoire valable 48 h), envoyé par e-mail si l'envoi est configuré. */
 export async function renvoyerInvitation(id: string): Promise<Etat> {
   const admin = await exigerSuperAdmin();
   if (id === admin.id) return { ok: false, message: "Utilisez « Mon compte » pour votre propre mot de passe." };
@@ -342,10 +345,11 @@ export async function renvoyerInvitation(id: string): Promise<Etat> {
   if (!u) return { ok: false, message: "Compte introuvable." };
   if (!u.actif) return { ok: false, message: "Réactivez d'abord ce compte." };
   const provisoire = motDePasseProvisoire();
-  await prisma.admin.update({ where: { id }, data: { motDePasse: await bcrypt.hash(provisoire, 12), doitChangerMotDePasse: true } });
+  const expireLe = expirationActivation();
+  await prisma.admin.update({ where: { id }, data: { motDePasse: await bcrypt.hash(provisoire, 12), doitChangerMotDePasse: true, motDePasseExpireLe: expireLe } });
   const envoi = await envoyerInvitationAdmin({ nom: u.nom, email: u.email, role: u.role, motDePasse: provisoire, invitePar: admin.nom });
   await journaliser(admin.id, "INVITATION", "Admin", id, { email: u.email, envoyee: envoi.ok, renvoi: true });
-  return { ok: envoi.ok, message: messageInvitation(envoi.ok, u.email, provisoire, "Nouvelle invitation.") };
+  return { ok: true, message: messageInvitation(envoi.ok, u.email, provisoire, "Nouveau code d'activation.", expireLe) };
 }
 
 export async function basculerActivation(id: string): Promise<Etat> {
@@ -380,7 +384,7 @@ export async function changerMotDePasse(_: Etat, formData: FormData): Promise<Et
   const u = await prisma.admin.findUnique({ where: { id: admin.id } });
   if (!u || !(await bcrypt.compare(actuel, u.motDePasse))) return { ok: false, message: "Mot de passe actuel incorrect." };
   if (await bcrypt.compare(nouveau, u.motDePasse)) return { ok: false, message: "Choisissez un mot de passe différent du mot de passe provisoire." };
-  await prisma.admin.update({ where: { id: admin.id }, data: { motDePasse: await bcrypt.hash(nouveau, 12), doitChangerMotDePasse: false } });
+  await prisma.admin.update({ where: { id: admin.id }, data: { motDePasse: await bcrypt.hash(nouveau, 12), doitChangerMotDePasse: false, motDePasseExpireLe: null } });
   await journaliser(admin.id, "CHANGEMENT_MOT_DE_PASSE", "Admin", admin.id);
   return { ok: true, message: u.doitChangerMotDePasse ? "Mot de passe enregistré. Bienvenue : tout le back-office vous est maintenant accessible." : "Mot de passe modifié." };
 }

@@ -32,6 +32,11 @@ class IdentifiantsInvalides extends CredentialsSignin {
   code = "identifiants";
 }
 
+/** Bon code d'activation, mais périmé (plus de 48 h) : le super-administrateur doit en générer un nouveau. */
+export class CodeActivationExpire extends CredentialsSignin {
+  code = "code-expire";
+}
+
 // Limitation simple des tentatives par adresse e-mail (mémoire du processus).
 const tentatives = new Map<string, { n: number; depuis: number }>();
 function tropDeTentatives(email: string) {
@@ -61,6 +66,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!admin || !admin.actif) throw new IdentifiantsInvalides();
         const ok = await bcrypt.compare(password, admin.motDePasse);
         if (!ok) throw new IdentifiantsInvalides();
+        if (admin.doitChangerMotDePasse && admin.motDePasseExpireLe && admin.motDePasseExpireLe < new Date()) throw new CodeActivationExpire();
 
         tentatives.delete(email);
         await prisma.admin.update({ where: { id: admin.id }, data: { derniereConnexion: new Date() } });

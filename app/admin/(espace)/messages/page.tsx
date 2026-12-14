@@ -27,7 +27,7 @@ export default async function PageMessages() {
       {sansEmail > 0 && (
         <p className="mb-6 flex gap-2 border-l-4 border-or bg-or-clair/40 px-4 py-3 text-sm">
           <MailWarning className="mt-0.5 size-4 shrink-0 text-or-fonce" aria-hidden />
-          {sansEmail} message(s) n&apos;ont pas pu être transmis par e-mail : vérifiez la configuration de Resend (RESEND_API_KEY, domaine d&apos;envoi vérifié et EMAIL_FROM).
+          {sansEmail} message(s) n&apos;ont pas pu être transmis par e-mail : vérifiez la configuration SMTP (SMTP_HOST, SMTP_USER, SMTP_PASSWORD et EMAIL_FROM).
         </p>
       )}
       <Carte titre={`Messages reçus (${nonLus} non lu${nonLus > 1 ? "s" : ""})`}>

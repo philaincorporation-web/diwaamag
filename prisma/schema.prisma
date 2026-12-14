@@ -70,6 +70,8 @@ model Admin {
   derniereConnexion DateTime?
   /// Mot de passe provisoire (envoyé par invitation) : à changer à la première connexion.
   doitChangerMotDePasse Boolean       @default(false)
+  /// Fin de validité du mot de passe provisoire (code d’activation) : 48 h après sa création.
+  motDePasseExpireLe DateTime?
   articles          Article[]         @relation("AuteurArticles")
   versions          ArticleVersion[]
   medias            Media[]

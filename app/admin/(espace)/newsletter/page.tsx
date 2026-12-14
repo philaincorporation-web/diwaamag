@@ -8,6 +8,7 @@ import { BoutonAction } from "@/components/admin/ui";
 import { classesBouton } from "@/components/admin/styles";
 import { FormulaireEnvoiNewsletter } from "@/components/admin/formulaires";
 import { exigerAdmin } from "@/lib/admin";
+import { emailActif } from "@/lib/services";
 
 // Page liée à la session : rendue à la demande (navigation bloquante assumée).
 export const instant = false;
@@ -34,11 +35,11 @@ export default async function PageNewsletter() {
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <Carte titre="Envoyer une newsletter">
-          {process.env.RESEND_API_KEY ? (
+          {emailActif() ? (
             <FormulaireEnvoiNewsletter numeros={numeros} abonnes={confirmes} />
           ) : (
             <p className="text-sm text-texte-doux">
-              Configurez <code>RESEND_API_KEY</code> et <code>EMAIL_FROM</code> (domaine vérifié avec SPF, DKIM et DMARC) pour activer l&apos;envoi.
+              Configurez <code>SMTP_HOST</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code> et <code>EMAIL_FROM</code> pour activer l&apos;envoi.
             </p>
           )}
         </Carte>

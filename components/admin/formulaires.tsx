@@ -468,7 +468,7 @@ export function FormulaireUtilisateur({
   onFini?: () => void;
 }) {
   const { etat, onSubmit, enCours, ref } = useFormulaire(enregistrerUtilisateur, { viderSiSucces: false });
-  useRafraichir(etat, etat?.message.includes("provisoire") ? undefined : onFini);
+  useRafraichir(etat, etat?.message.includes("Code d'activation :") ? undefined : onFini);
   return (
     <form ref={ref} onSubmit={onSubmit} className="space-y-3">
       {utilisateur && <input type="hidden" name="id" value={utilisateur.id} />}
@@ -483,7 +483,7 @@ export function FormulaireUtilisateur({
         </Champ>
       </div>
       <Champ label="Biographie (page auteur)"><input name="bio" defaultValue={utilisateur?.bio ?? ""} className={classesChamp} /></Champ>
-      <Champ label={utilisateur ? "Nouveau mot de passe provisoire (laisser vide pour conserver ; envoyé par e-mail)" : "Mot de passe provisoire (laisser vide pour en générer un)"}>
+      <Champ label={utilisateur ? "Nouveau code d'activation (laisser vide pour conserver le mot de passe actuel)" : "Code d'activation (laisser vide pour en générer un)"}>
         <input name="motDePasse" type="password" autoComplete="new-password" minLength={10} className={classesChamp} />
       </Champ>
       <div className="flex items-center gap-3">

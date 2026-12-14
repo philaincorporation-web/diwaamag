@@ -16,7 +16,7 @@ Ce guide explique, étape par étape, comment faire pointer le nom de domaine **
 6. [Vérifier les redirections et le CAA](#6-vérifier-les-redirections-et-le-caa)
 7. [Valider dans Vercel](#7-valider-dans-vercel)
 8. [Adapter la configuration du site](#8-adapter-la-configuration-du-site)
-9. [Configurer les e-mails (Resend)](#9-configurer-les-e-mails-resend)
+9. [Configurer les e-mails (boîte OVH)](#9-configurer-les-e-mails-boîte-ovh)
 10. [Vérifications finales](#10-vérifications-finales)
 11. [Problèmes fréquents](#11-problèmes-fréquents)
 
@@ -166,53 +166,39 @@ Ensuite :
 
 ---
 
-## 9. Configurer les e-mails (Resend)
+## 9. Configurer les e-mails (boîte OVH)
 
-Le site envoie des e-mails (newsletter, invitations des administrateurs, alertes de modération, formulaire de contact) depuis `redaction@diwaamag.com` via **Resend**. Pour qu'ils ne finissent pas en spam, le domaine doit être vérifié.
+Le site envoie des e-mails (newsletter, invitations des administrateurs, alertes de modération, formulaire de contact) depuis la boîte OVH `redaction@diwaamag.com`, par SMTP (bibliothèque Nodemailer). La même boîte reçoit les réponses des lecteurs.
 
-### 9.1 Côté Resend
+### 9.1 Paramètres SMTP
 
-1. Créer un compte sur **resend.com** (au nom de la structure).
-2. **Domains › Add Domain** › `diwaamag.com` › région **Ireland (eu-west-1)**, la plus proche.
-3. Resend affiche 3 à 4 enregistrements à créer. Les garder ouverts dans un onglet.
+| Variable | Valeur |
+|---|---|
+| `SMTP_HOST` | `ssl0.ovh.net` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | `redaction@diwaamag.com` |
+| `SMTP_PASSWORD` | le mot de passe de la boîte (espace client OVH › *Emails* › *Changer le mot de passe* au besoin) |
+| `EMAIL_FROM` | `DIWA MAG <redaction@diwaamag.com>` (même adresse que `SMTP_USER`, sinon OVH refuse l'envoi) |
 
-### 9.2 Côté OVH (zone DNS)
+À renseigner :
 
-Pour chaque enregistrement fourni par Resend : **Ajouter une entrée**, choisir le type indiqué, puis recopier.
+1. dans `.env.local`, pour les essais en local ;
+2. dans Vercel › **Settings › Environment Variables** (environnement *Production*), avec aussi `ADMIN_NOTIFICATION_EMAIL`, `CONTACT_EMAIL` et `COMMERCIAL_EMAIL`, les adresses qui **reçoivent** les messages ;
+3. puis **Redeploy**.
 
-| Type | Sous-domaine (OVH) | Cible | Rôle |
-|---|---|---|---|
-| TXT | `resend._domainkey` | `p=MIGfMA0…` *(longue clé fournie par Resend)* | DKIM : signature des e-mails |
-| MX | `send` | `feedback-smtp.eu-west-1.amazonses.com.` — priorité `10` | retours d'erreurs |
-| TXT | `send` | `v=spf1 include:amazonses.com ~all` | SPF : serveurs autorisés |
-| TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:redaction@diwaamag.com` | DMARC : politique anti-usurpation |
+### 9.2 Éviter les indésirables (zone DNS OVH)
 
-Points d'attention :
+| Enregistrement | État | Action |
+|---|---|---|
+| SPF `v=spf1 include:mx.ovh.com -all` | en place | rien |
+| DKIM | à activer | *Emails* › onglet **DKIM** › activer : OVH crée lui-même les enregistrements `ovhmo-selector-…._domainkey` |
+| DMARC | à créer | zone DNS › **Ajouter une entrée** › TXT, sous-domaine `_dmarc`, valeur `v=DMARC1; p=none; rua=mailto:redaction@diwaamag.com` |
 
-- **Sous-domaine** : saisir uniquement la partie indiquée (`resend._domainkey`, `send`, `_dmarc`), **jamais** `…diwaamag.com` à la suite : OVH l'ajoute tout seul.
-- **Copier les valeurs depuis Resend** (bouton de copie) plutôt que depuis ce tableau : la clé DKIM est propre à votre compte.
-- Pour un enregistrement **TXT**, OVH propose parfois le type « SPF » ou « DKIM » : choisir simplement **TXT**.
-- Le SPF de Resend est placé sur `send`, il ne gêne donc pas un éventuel SPF OVH sur le domaine principal.
-- DMARC : commencer en `p=none` (observation). Après quelques semaines sans problème, passer à `p=quarantine`.
+DMARC : commencer en `p=none` (observation). Après quelques semaines sans problème, passer à `p=quarantine`.
 
-### 9.3 Validation
+### 9.3 Limites d'envoi
 
-1. Resend › **Domains** › `diwaamag.com` › **Verify DNS Records**. Les lignes passent en *Verified* (de quelques minutes à quelques heures).
-2. Créer une clé : **API Keys › Create API Key** (droit *Sending access*, domaine `diwaamag.com`).
-3. Dans Vercel › **Environment Variables** :
-   - `RESEND_API_KEY` = la clé créée ;
-   - `EMAIL_FROM` = `DIWA MAG <redaction@diwaamag.com>` ;
-   - `ADMIN_NOTIFICATION_EMAIL`, `CONTACT_EMAIL`, `COMMERCIAL_EMAIL` = adresses qui **reçoivent** les messages.
-4. **Redeploy**.
-
-### 9.4 Recevoir des e-mails sur @diwaamag.com (facultatif)
-
-Resend ne fait qu'**envoyer**. Pour **recevoir** des messages sur `redaction@diwaamag.com` (réponses des lecteurs, par exemple), il faut une boîte mail :
-
-- **Redirection OVH gratuite** : *Noms de domaine › diwaamag.com › Emails › Redirections* (ou offre *MX Plan*) : `redaction@diwaamag.com` → une adresse Gmail existante ;
-- ou une offre de messagerie (OVH *MX Plan* / *Exchange*, Google Workspace, Zoho…), qui fournit ses propres enregistrements **MX** à créer sur le domaine principal.
-
-Dans les deux cas, les **MX du domaine principal** sont distincts du MX `send` de Resend : ils cohabitent sans problème.
+Une boîte OVH (MX Plan) accepte environ **200 e-mails par heure**. Au-delà, les envois suivants échouent et la newsletter indique combien d'abonnés l'ont reçue. Si la liste d'abonnés dépasse ce volume, il faudra un service d'envoi en masse (Brevo, Mailjet…), branché par les mêmes variables SMTP.
 
 ---
 
@@ -237,7 +223,7 @@ Dans les deux cas, les **MX du domaine principal** sont distincts du MX `send` d
 ```powershell
 Resolve-DnsName diwaamag.com -Type A -Server 8.8.8.8
 Resolve-DnsName www.diwaamag.com -Type CNAME -Server 8.8.8.8
-Resolve-DnsName resend._domainkey.diwaamag.com -Type TXT -Server 8.8.8.8
+Resolve-DnsName _dmarc.diwaamag.com -Type TXT -Server 8.8.8.8
 ```
 
 ---
@@ -252,8 +238,8 @@ Resolve-DnsName resend._domainkey.diwaamag.com -Type TXT -Server 8.8.8.8
 | Vercel indique une cible incorrecte pour `www` | Point final oublié (cible complétée par OVH) | Modifier la ligne : cible terminée par `.com.` |
 | Avertissement de certificat HTTPS | Certificat pas encore émis, ou CAA bloquant | Attendre quelques minutes ; vérifier l'étape 6 |
 | Le site s'affiche mais les liens de partage pointent vers `vercel.app` | `NEXT_PUBLIC_SITE_URL` non mis à jour ou pas de redéploiement | Étape 8, puis *Redeploy* |
-| Les e-mails n'arrivent pas | Domaine non vérifié dans Resend, ou `RESEND_API_KEY` absente | Étape 9.3 ; consulter Resend › *Logs* |
-| Les e-mails arrivent en spam | DKIM ou SPF absents ou mal recopiés | Vérifier dans Resend et avec mail-tester.com |
+| Les e-mails n'arrivent pas | Variables SMTP absentes ou mot de passe erroné | Étape 9.1 ; consulter les logs Vercel (« Envoi d’e-mail impossible ») |
+| Les e-mails arrivent en spam | DKIM ou SPF absents ou mal recopiés | Étape 9.2 ; vérifier avec mail-tester.com |
 | Le site devient inaccessible après quelques semaines | Coordonnées ICANN non validées | Étape 2 : cliquer sur le lien de l'e-mail OVH |
 
 ---

@@ -17,9 +17,10 @@ export const metadata: Metadata = { title: "Utilisateurs" };
 
 export default async function PageUtilisateurs() {
   const moi = await exigerSuperAdmin();
+  const maintenant = new Date();
   const comptes = await prisma.admin.findMany({
     orderBy: [{ role: "asc" }, { nom: "asc" }],
-    select: { id: true, nom: true, email: true, role: true, actif: true, bio: true, derniereConnexion: true, doitChangerMotDePasse: true, _count: { select: { articles: true } } },
+    select: { id: true, nom: true, email: true, role: true, actif: true, bio: true, derniereConnexion: true, doitChangerMotDePasse: true, motDePasseExpireLe: true, _count: { select: { articles: true } } },
   });
   return (
     <>
@@ -30,9 +31,14 @@ export default async function PageUtilisateurs() {
             <div className="min-w-0">
               <p className="font-semibold">
                 {c.nom} {c.id === moi.id && <span className="text-xs font-normal text-or-fonce">(vous)</span>}
-                {c.doitChangerMotDePasse && c.id !== moi.id && (
-                  <span className="ml-2 bg-or-clair px-1.5 py-0.5 text-[11px] font-semibold text-or-fonce">invitation en attente de première connexion</span>
-                )}
+                {c.doitChangerMotDePasse && c.id !== moi.id &&
+                  (c.motDePasseExpireLe && c.motDePasseExpireLe < maintenant ? (
+                    <span className="ml-2 bg-danger/10 px-1.5 py-0.5 text-[11px] font-semibold text-danger">code d&apos;activation expiré</span>
+                  ) : (
+                    <span className="ml-2 bg-or-clair px-1.5 py-0.5 text-[11px] font-semibold text-or-fonce">
+                      en attente d&apos;activation{c.motDePasseExpireLe ? ` · code valable jusqu'au ${dateHeure(c.motDePasseExpireLe)}` : ""}
+                    </span>
+                  ))}
               </p>
               <p className="text-sm text-texte-doux">{c.email}</p>
               <p className="mt-1 text-xs text-texte-doux">
@@ -60,7 +66,7 @@ export default async function PageUtilisateurs() {
       </div>
       <Carte titre="Nouvel administrateur" className="mt-8">
         <p className="mb-4 text-sm text-texte-doux">
-          Un e-mail d&apos;invitation est envoyé avec l&apos;adresse du back-office, l&apos;identifiant et un mot de passe provisoire, à changer à la première connexion.
+          Un code d&apos;activation valable 48 heures est généré et s&apos;affiche ici : transmettez-le au rédacteur. Il choisit ensuite son mot de passe depuis « Mot de passe oublié ? » sur la page de connexion (ou en se connectant avec le code). Si le code expire, cliquez sur « Nouveau code d&apos;activation ».
         </p>
         <FormulaireUtilisateur />
       </Carte>

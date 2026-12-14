@@ -3,7 +3,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { echapper, envoyerEmail } from "@/lib/services";
-import { siteUrl } from "@/lib/format";
+import { dateHeure, siteUrl } from "@/lib/format";
 
 // Sans caractères ambigus (0/O, 1/l/I) : facile à recopier depuis un téléphone.
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
@@ -37,14 +37,21 @@ export function htmlInvitation({ nom, email, role, motDePasse, invitePar }: Invi
       </td></tr>
     </table>
     <p><a href="${connexion}" style="display:inline-block;background:#cda40e;color:#111;padding:12px 22px;text-decoration:none;font-weight:bold">Se connecter au back-office</a></p>
-    <p style="font-size:14px;line-height:1.6">À votre première connexion, il vous sera demandé de <strong>choisir votre propre mot de passe</strong> (10 caractères au moins). Le mot de passe provisoire ne fonctionnera plus ensuite.</p>
+    <p style="font-size:14px;line-height:1.6">À votre première connexion, il vous sera demandé de <strong>choisir votre propre mot de passe</strong> (10 caractères au moins). Le mot de passe provisoire est valable 48 heures et ne fonctionnera plus ensuite.</p>
     <p style="font-size:12px;color:#777;line-height:1.5;margin-top:24px">Ne transférez pas cet e-mail. Si vous n'attendiez pas cette invitation, ignorez-le et prévenez la rédaction de DIWA MAG.</p>
   </div>
 </div>`;
 }
 
-/** Message de retour au super-administrateur, selon que l'e-mail est parti ou non. */
-export function messageInvitation(ok: boolean, email: string, motDePasse: string, debut: string) {
-  if (ok) return `${debut} Invitation envoyée à ${email} avec ses identifiants. Mot de passe à changer à la première connexion.`;
-  return `${debut} L'e-mail d'invitation n'a pas pu partir (sans domaine vérifié, Resend n'envoie qu'à l'adresse du compte Resend). Mot de passe provisoire à transmettre vous-même : ${motDePasse}`;
+/** Durée de validité d'un code d'activation (mot de passe provisoire) : 48 heures. */
+export const DUREE_ACTIVATION_MS = 48 * 60 * 60 * 1000;
+export const expirationActivation = () => new Date(Date.now() + DUREE_ACTIVATION_MS);
+
+/**
+ * Message de retour au super-administrateur. Sans e-mail parti, le code d'activation est affiché
+ * pour être transmis directement au rédacteur (il reste en fin de message : l'interface le repère pour le bouton « Copier »).
+ */
+export function messageInvitation(ok: boolean, email: string, motDePasse: string, debut: string, expireLe: Date) {
+  if (ok) return `${debut} Invitation envoyée à ${email} avec ses identifiants. Code valable jusqu'au ${dateHeure(expireLe)}.`;
+  return `${debut} Transmettez ce code d'activation à ${email} : il le saisit dans « Mot de passe oublié ? » sur la page de connexion pour choisir son mot de passe. Valable jusqu'au ${dateHeure(expireLe)}. Code d'activation : ${motDePasse}`;
 }

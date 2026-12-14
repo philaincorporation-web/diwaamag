@@ -1,22 +1,47 @@
-// Services externes : e-mails (Resend), anti-spam (Cloudflare Turnstile), notifications push (VAPID).
+// Services externes : e-mails (SMTP via Nodemailer), anti-spam (Cloudflare Turnstile), notifications push (VAPID).
 // Chaque service se désactive proprement si ses variables d'environnement sont absentes.
 import "server-only";
-import { Resend } from "resend";
+import nodemailer, { type Transporter } from "nodemailer";
 import { sendNotification, setVapidDetails } from "web-push";
 import { prisma } from "@/lib/db";
 
 const expediteur = process.env.EMAIL_FROM || "DIWA MAG <redaction@diwaamag.com>";
 
+/** L'envoi d'e-mails est actif dès que le serveur SMTP et ses identifiants sont renseignés. */
+export function emailActif() {
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
+}
+
+// Une seule connexion SMTP réutilisée (pool) : utile pour la newsletter, envoyée abonné par abonné.
+let transporteur: Transporter | null = null;
+function smtp() {
+  if (!transporteur) {
+    const port = Number(process.env.SMTP_PORT) || 465;
+    transporteur = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port,
+      // 465 : TLS direct ; 587 : STARTTLS. SMTP_SECURE force l'un ou l'autre si besoin.
+      secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
+      pool: true,
+      maxConnections: 3,
+    });
+  }
+  return transporteur;
+}
+
 export async function envoyerEmail({ a, sujet, html }: { a: string | string[]; sujet: string; html: string }) {
-  const cle = process.env.RESEND_API_KEY;
-  if (!cle) {
-    console.info(`[e-mail non envoyé — RESEND_API_KEY absente] À : ${a} — ${sujet}`);
+  if (!emailActif()) {
+    console.info(`[e-mail non envoyé — SMTP non configuré] À : ${a} — ${sujet}`);
     return { ok: false as const };
   }
-  const resend = new Resend(cle);
-  const { error } = await resend.emails.send({ from: expediteur, to: a, subject: sujet, html });
-  if (error) console.error("Envoi d'e-mail impossible :", error);
-  return { ok: !error };
+  try {
+    await smtp().sendMail({ from: expediteur, to: a, subject: sujet, html });
+    return { ok: true as const };
+  } catch (e) {
+    console.error("Envoi d'e-mail impossible :", e);
+    return { ok: false as const };
+  }
 }
 
 export function turnstileActif() {

@@ -36,7 +36,7 @@ Scripts utiles : `npm run typecheck`, `npm run lint`, `npm run db:migrate` (nouv
 | Éditeur | Tiptap 3 | intertitres, listes, citations, liens, images, vidéos YouTube |
 | Interface | Tailwind CSS 4, Lucide React | charte : or `#CDA40E`, encre `#111`, titres en **Antonio** |
 | Animations | Motion (Framer Motion) | respect de « réduire les animations » |
-| E-mails | Resend | newsletter (double opt-in), alertes de modération, contact |
+| E-mails | Nodemailer (SMTP) | newsletter (double opt-in), alertes de modération, contact |
 | PWA | manifeste + service worker `public/sw.js` | hors ligne, installation, notifications push (VAPID) |
 | Langues | français / anglais (`lib/i18n.ts`) | URL `/fr/…` et `/en/…`, traductions d'articles en base, DeepL facultatif |
 | Thème | clair / sombre | jetons CSS, choix mémorisé, réglage du système par défaut |
@@ -59,7 +59,7 @@ lib/
   actions/                Server Actions (publiques, articles, gestion, session)
   admin.ts                contrôle d'accès + journal d'activité
   content.ts              outils Tiptap (slug, temps de lecture, import Markdown)
-  services.ts             Resend, Turnstile, Web Push
+  services.ts             E-mails SMTP (Nodemailer), Turnstile, Web Push
   i18n.ts                 langues, dictionnaire FR/EN de l'interface, dates, liens localisés
   traduction.ts           traduction automatique DeepL (contenu Tiptap, mise en forme conservée)
 prisma/
@@ -71,7 +71,7 @@ proxy.ts                  première barrière d'accès à /admin
 
 ## 4. Variables d'environnement
 
-Toutes sont décrites dans `.env.example` : aucun secret n'est écrit dans le code. Minimum pour démarrer : `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`. Les services facultatifs (Cloudinary, Resend, Turnstile, VAPID, cron) se désactivent proprement s'ils ne sont pas configurés.
+Toutes sont décrites dans `.env.example` : aucun secret n'est écrit dans le code. Minimum pour démarrer : `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`. Les services facultatifs (Cloudinary, SMTP, Turnstile, VAPID, cron) se désactivent proprement s'ils ne sont pas configurés.
 
 ## 5. Règles de gestion implémentées
 
@@ -173,7 +173,7 @@ Modèle économique inspiré de l'analyse de Gabon Media Time (bannières vendue
 | 1. Socle (Next.js, Prisma, Auth, rôles) | ✅ Fait |
 | 2. Back-office (articles, médias, rubriques, Une, commentaires) | ✅ Fait |
 | 3. Site public (accueil, rubriques, articles, recherche, design, animations) | ✅ Fait |
-| 4. Engagement (commentaires, newsletter, numéros, partage) | ✅ Fait — l'envoi réel des e-mails requiert Resend |
+| 4. Engagement (commentaires, newsletter, numéros, partage) | ✅ Fait — l'envoi réel des e-mails requiert un serveur SMTP |
 | 5. PWA (manifeste, hors ligne, notifications) | ✅ Fait — push actif dès que les clés VAPID sont renseignées ; audit Lighthouse à réaliser sur l'environnement de préproduction |
 | 6. Stores | 🔜 Préparé : `/.well-known/assetlinks.json` (TWA), identifiant `com.diwaamagazine.app`, API JSON ; l'emballage Bubblewrap/Capacitor et les comptes développeur restent à faire |
 
@@ -185,14 +185,14 @@ Les 18 premiers articles proviennent du **DIWA MAG — Le magazine de la femme d
 
 ## 9. Mise en ligne (Vercel + OVH + Neon)
 
-> Procédure détaillée pour le domaine **diwaamag.com** (zone DNS OVH, e-mails Resend) : [docs/guide-ovh.md](docs/guide-ovh.md).
+> Procédure détaillée pour le domaine **diwaamag.com** (zone DNS OVH, e-mails) : [docs/guide-ovh.md](docs/guide-ovh.md).
 
 1. Créer le projet **Neon** (région Francfort) ; copier l'URL *pooled* dans `DATABASE_URL` et l'URL directe dans `DIRECT_URL`.
 2. Créer le compte **Vercel** au nom de Digiewomen School et relier le dépôt GitHub. `vercel.json` déclare une tâche cron **quotidienne** (5 h UTC, soit 6 h à Libreville), seule fréquence autorisée par l'offre gratuite Hobby.
 3. Renseigner les variables d'environnement (§4) dans *Settings → Environment Variables*. Le script `build` applique automatiquement les migrations.
 4. Lancer une fois le seed depuis un poste : `DATABASE_URL=… DIRECT_URL=… npm run db:seed`.
 5. Domaine : *Settings → Domains* dans Vercel, puis dans la zone DNS **OVH** : enregistrement A du domaine racine vers l'IP fournie par Vercel, CNAME `www` vers `cname.vercel-dns.com` (ou CNAME du sous-domaine) ; supprimer les anciens enregistrements de parking ; attendre la propagation (HTTPS automatique).
-6. E-mails : vérifier le domaine dans Resend et créer les enregistrements **SPF, DKIM et DMARC** dans la zone OVH.
+6. E-mails : renseigner SMTP_HOST, SMTP_USER et SMTP_PASSWORD (boîte OVH ou autre) et créer les enregistrements **SPF, DKIM et DMARC** dans la zone OVH.
 7. **Publication programmée toutes les 10 minutes (gratuit)** : la tâche quotidienne de Vercel ne suffit pas pour publier un article programmé à l'heure près. Créer un compte gratuit sur **cron-job.org** puis *Create cronjob* :
    - URL : `https://<domaine>/api/cron/publier`, méthode GET ;
    - planification : toutes les 10 minutes ;
